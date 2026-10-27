@@ -3,6 +3,8 @@
 
 Version 0.7.0 | 26 October 2026
 
+Done by Luqman Arshad
+
 ## Purpose and verification claim
 
 The verifier automatically identifies candidate correspondences between original C functions and translated Rust functions, then checks explicit input, output and memory-state contracts. It accepts source trees independently of the transpiler that produced the Rust code. Transpiler metadata and manually supplied function pairs are not required.

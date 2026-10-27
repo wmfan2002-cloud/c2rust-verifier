@@ -1,172 +1,1940 @@
 %PDF-1.4
-%“Œ‹ž ReportLab Generated PDF document (opensource)
+%âãÏÓ
 1 0 obj
 <<
-/F1 2 0 R /F2 3 0 R /F3 8 0 R
+/Producer (ReportLab PDF Library \055 \050opensource\051)
+/Author (Luqman Arshad)
+/CreationDate (D\07220261026151639\05308\04700\047)
+/Creator (\050unspecified\051)
+/Keywords ()
+/ModDate (D\07220261026151639\05308\04700\047)
+/Subject (Method\054 supported contracts\054 validation\054 repository coverage and project integration)
+/Title (C\055to\055Rust Equivalence Verifier \055 Technical and Evaluation Report)
+/Trapped (\057False)
 >>
 endobj
 2 0 obj
 <<
-/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+/Type /Pages
+/Count 5
+/Kids [ 4 0 R 10 0 R 13 0 R 16 0 R 19 0 R ]
 >>
 endobj
 3 0 obj
 <<
-/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+/Type /Catalog
+/Pages 2 0 R
 >>
 endobj
 4 0 obj
 <<
-/Contents 15 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 14 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
+/Contents 5 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font <<
+/F1 6 0 R
+/F1-0 7 0 R
+/F2 8 0 R
+/F3 9 0 R
+>>
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Annots [ ]
+/Parent 2 0 R
 >>
 endobj
 5 0 obj
 <<
-/Contents 16 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 14 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
+/Length 5576
 >>
+stream
+q
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+.729412 .788235 .815686 RG
+n 50 40 m 545.2756 40 l S
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 50 27 Tm (C-to-Rust Equivalence Verifier | Technical Report) Tj T* ET
+BT 1 0 0 1 540.8276 27 Tm (1) Tj T* ET
+Q
+q
+1 0 0 1 56 766.8898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 4 Tm /F2 22 Tf 26 TL (C-to-Rust Equivalence Verifier) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 738.8898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Technical and Evaluation Report) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 718.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 3.8 Tm /F1 9.5 Tf 13.3 TL (Version 0.7.0 | 26 October 2026) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 690.5898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Purpose and verification claim) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 630.3898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (The verifier automatically identifies candidate correspondences between original C functions and translated Rust) Tj T* (functions, then checks explicit input, output and memory-state contracts. It accepts source trees independently of) Tj T* (the transpiler that produced the Rust code. Transpiler metadata and manually supplied function pairs are not) Tj T* (required.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 582.4898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (The principal result is a scoped candidate proof: the selected compiled functions agree on the declared) Tj T* (observations for every input in the recorded contract. Matching confidence alone is never proof. Candidate identity,) Tj T* (caller satisfaction of the contract and repository equivalence remain separate obligations.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 534.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Test-coverage records can prioritize uncovered C regions. Verification coverage measures functions proved under) Tj T* (explicit contracts and is reported separately from test coverage. A function proof does not automatically discharge) Tj T* (an uncovered caller or certify a whole repository.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 506.5898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Method) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 289.1898 cm
+q
+.894118 .933333 .94902 rg
+n 0 210.4 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 194.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Stage) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 194.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Operation and evidence) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 173.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Source inventory) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 163 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Snapshot and hash both source trees. Extract C definitions using Clang and Rust definitions using a) Tj T* (conservative source scanner. Report extraction limitations.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 142.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Candidate discovery) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 131.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Retrieve and rank hypotheses using types, parameter multiplicity, return types, normalized) Tj T* (operations/constants and bounded helper-call neighborhoods. Report retrieval caps and ambiguity.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 110.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Contract construction) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 99.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Propose typed argument relations, bounded region relations or complete logical-field bijections. Reject) Tj T* (unsupported or incomplete relations before compiler/solver checks.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 79 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Original-context compilation) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 68.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Build fixed typed adapters around original functions. Compile Rust in its selected complete library crate.) Tj T* (Preserve supported C per-unit settings and link selected translation units when configured.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 47.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Symbolic verification) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 36.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Translate supported LLVM instructions into SMT constraints. Require operation/memory safety and) Tj T* (termination throughout the declared domain, then compare return values and all declared final state.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 15.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Evidence validation) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Replay saved SMT queries and compare formula results with native compiled execution. Accept) Tj T* (differences only after native replay. Retain logs, contracts and hashes.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 210.4 m 495 210.4 l S
+n 0 0 m 495 0 l S
+n 0 0 m 0 210.4 l S
+n 495 0 m 495 210.4 l S
+n 0 189.6 m 495 189.6 l S
+n 0 158 m 495 158 l S
+n 0 126.4 m 495 126.4 l S
+n 0 94.8 m 495 94.8 l S
+n 0 63.2 m 495 63.2 l S
+n 0 31.6 m 495 31.6 l S
+n 112 0 m 112 210.4 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 280.1898 cm
+Q
+q
+1 0 0 1 56 253.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 17.1 Tm /F1 9.5 Tf 13.3 TL (Optional LLM assistance can propose correspondences, subject to validation. No live model provider was used in) Tj T* (the reported evaluation. Source-level call graphs are retrieval hints, with unresolved calls and truncation retained.) Tj T* ET
+Q
+Q
+ 
+
+Q
+
+q
+0.0 0.0 595.2756 841.8898 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 8 Tf
+9.6 TL
+ET
+0.305882 0.388235 0.427451 rg
+BT
+1 0 0 1 50 13 Tm
+(Done by Luqman Arshad) Tj
+T*
+ET
+Q
+
+
+endstream
 endobj
 6 0 obj
 <<
-/Contents 17 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 14 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
 >>
 endobj
 7 0 obj
 <<
-/Contents 18 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 14 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
 >>
 endobj
 8 0 obj
 <<
-/BaseFont /Courier /Encoding /WinAnsiEncoding /Name /F3 /Subtype /Type1 /Type /Font
+/BaseFont /Helvetica-Bold
+/Encoding /WinAnsiEncoding
+/Name /F2
+/Subtype /Type1
+/Type /Font
 >>
 endobj
 9 0 obj
 <<
-/A <<
-/S /URI /Type /Action /URI (https://llvm.org/docs/LangRef.html)
->> /Border [ 0 0 0 ] /Rect [ 304.159 129.4898 420.3345 140.8898 ] /Subtype /Link /Type /Annot
+/BaseFont /Courier
+/Encoding /WinAnsiEncoding
+/Name /F3
+/Subtype /Type1
+/Type /Font
 >>
 endobj
 10 0 obj
 <<
-/A <<
-/S /URI /Type /Action /URI (https://llvm.org/doxygen/group__LLVMCLTO.html)
->> /Border [ 0 0 0 ] /Rect [ 441.4625 129.4898 536.5005 140.8898 ] /Subtype /Link /Type /Annot
+/Contents 11 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font <<
+/F1 6 0 R
+/F1-0 12 0 R
+/F2 8 0 R
+/F3 9 0 R
+>>
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Annots [ ]
+/Parent 2 0 R
 >>
 endobj
 11 0 obj
 <<
-/Annots [ 9 0 R 10 0 R ] /Contents 19 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 14 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 
-  /Trans <<
-
->> /Type /Page
+/Length 7478
 >>
+stream
+q
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+.729412 .788235 .815686 RG
+n 50 40 m 545.2756 40 l S
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 50 27 Tm (C-to-Rust Equivalence Verifier | Technical Report) Tj T* ET
+BT 1 0 0 1 540.8276 27 Tm (2) Tj T* ET
+Q
+q
+1 0 0 1 56 777.8898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Supported function and state contracts) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 549.6898 cm
+q
+.894118 .933333 .94902 rg
+n 0 221.2 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 205.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Contract family) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 205.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Supported scope) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 184.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Scalar functions) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 173.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Fixed-width integer/boolean returns, checked scalar argument relations, optional explicit integer input) Tj T* (ranges and supported floating-point inputs. Floating-point return observations are unsupported.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 153 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Logical records) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 142.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (One borrowed C/Rust record argument, 1-8 flat signed/unsigned integer fields, scalar arguments, return) Tj T* (values and every final logical field. Type names, field names, field order and ABI layouts may differ.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 121.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Typed memory regions) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 110.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Up to four disjoint initialized integer regions, C pointers and Rust slices/references/raw pointers, scalar) Tj T* (arguments, void-return updates, return equality and final-byte equality.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 89.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Internal stack memory) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 79 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Bounded temporary allocations with path-local initializedness, liveness, alignment and bounds. Internal) Tj T* (stack contents are excluded from caller-visible observations.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 58.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Control flow and arithmetic) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 36.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 24.4 Tm /F1 8 Tf 10.8 TL (Supported branches, integer switches, bounded loops, integer operations, overflow aggregates, selected) Tj T* (bit intrinsics, constant vector stores and checked compiler flags/assumptions. Unsupported forms remain) Tj T* (unresolved.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 15.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Repository build context) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Complete selected Cargo library crate with modules, dependencies and features; supported) Tj T* (compilation-database settings and separately compiled, linked C units.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 221.2 m 495 221.2 l S
+n 0 0 m 495 0 l S
+n 0 0 m 0 221.2 l S
+n 495 0 m 495 221.2 l S
+n 0 200.4 m 495 200.4 l S
+n 0 168.8 m 495 168.8 l S
+n 0 137.2 m 495 137.2 l S
+n 0 105.6 m 495 105.6 l S
+n 0 74 m 495 74 l S
+n 0 31.6 m 495 31.6 l S
+n 112 0 m 112 221.2 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 540.6898 cm
+Q
+q
+1 0 0 1 56 487.4898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (Record adapters construct the C and Rust objects independently through typed named fields. A complete field) Tj T* (bijection preserves integer width and signedness. Source declarations and function bodies are rebound before) Tj T* (verification. Padding/representation observations, incomplete field relations and escaping record addresses are) Tj T* (refused.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 459.4898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Exact proof domain and bounds) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 412.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Integer elements and record fields may be signed or unsigned, with widths 8, 16, 32 or 64 bits. All supported field,) Tj T* (element and scalar bit patterns are quantified within the declared contract; native validation samples do not supply) Tj T* (the all-values proof.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 351.3898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (Buffer regions are live, initialized, nonnull, 16-byte-aligned and pairwise disjoint. The default extent bound is three,) Tj T* (checking lengths 0-3. Reference contracts denote one element. The selectable maximum extent is 16, with at most) Tj T* (256 Cartesian extent combinations. Caller validity, lifetime and aliasing assumptions must be established) Tj T* (separately.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 303.4898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Local stack allocations are limited to 256 bytes each, with a 4096-byte modeled-memory budget. Constant vector) Tj T* (stores are limited to 128 bytes and integer switches to 256 unique cases. Dynamic allocation and general aliasing) Tj T* (are unsupported.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 242.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (The default exploration bound permits 16 block repeats. Every declared input must satisfy executed-operation) Tj T* (safety and terminate within the recorded bound. Reaching an exploration limit is not success. Explicit acyclic) Tj T* (contracts retain their restriction. Unsafe or unsupported inputs are not silently removed from the declared domain;) Tj T* (the result remains UNKNOWN.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 214.2898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Results and interpretation) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 91.68976 cm
+q
+.894118 .933333 .94902 rg
+n 0 115.6 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 99.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Result) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 99.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Meaning) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 79 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (PROVED_SCOPED) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 68.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Safety/termination and observation equality were established for the recorded candidate contract, with) Tj T* (required replay validation.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 47.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (DIFFERENT) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 36.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL -0.023333 Tw (A solver-generated difference was confirmed by native replay. The candidate, argument/field relation and) Tj T* 0 Tw (translation must be diagnosed before attributing a defect.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 15.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (UNKNOWN) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Build context, unsupported behavior, safety, termination, resource limits or evidence validity prevented) Tj T* (the required conclusion.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 115.6 m 495 115.6 l S
+n 0 0 m 495 0 l S
+n 0 0 m 0 115.6 l S
+n 495 0 m 495 115.6 l S
+n 0 94.8 m 495 94.8 l S
+n 0 63.2 m 495 63.2 l S
+n 0 31.6 m 495 31.6 l S
+n 112 0 m 112 115.6 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 82.68976 cm
+Q
+ 
+
+Q
+
+q
+0.0 0.0 595.2756 841.8898 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 8 Tf
+9.6 TL
+ET
+0.305882 0.388235 0.427451 rg
+BT
+1 0 0 1 50 13 Tm
+(Done by Luqman Arshad) Tj
+T*
+ET
+Q
+
+
+endstream
 endobj
 12 0 obj
 <<
-/PageMode /UseNone /Pages 14 0 R /Type /Catalog
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
 >>
 endobj
 13 0 obj
 <<
-/Author () /CreationDate (D:20261026151639+08'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20261026151639+08'00') /Producer (ReportLab PDF Library - \(opensource\)) 
-  /Subject (Method, supported contracts, validation, repository coverage and project integration) /Title (C-to-Rust Equivalence Verifier - Technical and Evaluation Report) /Trapped /False
+/Contents 14 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font <<
+/F1 6 0 R
+/F1-0 15 0 R
+/F2 8 0 R
+/F3 9 0 R
+>>
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Annots [ ]
+/Parent 2 0 R
 >>
 endobj
 14 0 obj
 <<
-/Count 5 /Kids [ 4 0 R 5 0 R 6 0 R 7 0 R 11 0 R ] /Type /Pages
+/Length 9049
 >>
+stream
+q
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+.729412 .788235 .815686 RG
+n 50 40 m 545.2756 40 l S
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 50 27 Tm (C-to-Rust Equivalence Verifier | Technical Report) Tj T* ET
+BT 1 0 0 1 540.8276 27 Tm (3) Tj T* ET
+Q
+q
+1 0 0 1 56 766.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 17.1 Tm /F1 9.5 Tf 13.3 TL (A successful process exit means the run completed. The integration hook retains can_accept_verified=False) Tj T* (because candidate results do not certify an entire translation phase.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 738.2898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Validation on the MacBook) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 678.0898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (Environment: macOS 27.0.1 arm64, Python 3.12.14, Apple Clang 21, Rust 1.98.1 and cvc5 1.3.1. The final) Tj T* (standalone executable passed 184 regression tests with zero failures, errors or skips. All seven automation) Tj T* (acceptance checks passed. Six fixture/mutation runs and 11 repository runs completed with source integrity) Tj T* (established.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 458.8898 cm
+q
+.894118 .933333 .94902 rg
+n 0 211.2 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 195.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Validation case) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 195.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Recorded result) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 174.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Memory and scalar fixture) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 163.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (13/14 functions with scoped candidate proofs; allocation remains UNKNOWN. The defect variant yields) Tj T* (12 proofs, one function with replayed differences and one UNKNOWN.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 143 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Logical-record fixture) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 121.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 24.4 Tm /F1 8 Tf 10.8 TL (3/3 functions proved with different C/Rust type and field names and field declaration order. Mutation,) Tj T* (readonly observation and void reset are covered. The defect variant yields two proofs and one confirmed) Tj T* (final-state difference.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 100.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Linked C fixture) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 79 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 24.4 Tm /F1 8 Tf 10.8 TL (Both intended entry/helper candidates proved across separate translation units with colliding private) Tj T* (static names and a per-file macro. Two unrelated static functions have no matching Rust interface. A) Tj T* (changed helper yields replayed differences for the helper and its caller.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 58.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Native/model agreement) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 47.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Stack-array checks across 133 vectors, switches across all 256 byte values, six checked-overflow forms) Tj T* (across 600 boundary cases, independent integer oracles and constant-vector byte-layout checks.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 26.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Negative cases) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 24.4 Tm /F1 8 Tf 10.8 TL (UNKNOWN retained for uninitialized reads, expired stack lifetimes, incomplete exploration, invalid) Tj T* (bounds/alignment, unsafe arithmetic, malformed switches, poison/undef lanes, unsupported record) Tj T* (features, stale/fabricated inventories and escaped addresses.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 211.2 m 495 211.2 l S
+n 0 0 m 495 0 l S
+n 0 0 m 0 211.2 l S
+n 495 0 m 495 211.2 l S
+n 0 190.4 m 495 190.4 l S
+n 0 158.8 m 495 158.8 l S
+n 0 116.4 m 495 116.4 l S
+n 0 74 m 495 74 l S
+n 0 42.4 m 495 42.4 l S
+n 112 0 m 112 211.2 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 449.8898 cm
+Q
+q
+1 0 0 1 56 423.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 17.1 Tm /F1 9.5 Tf 13.3 TL (Saved safety and equivalence queries are reparsed and replayed. Compiled native samples validate agreement) Tj T* (with the symbolic model; SMT establishes the quantified claim within the recorded domain.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 395.2898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Independent retrieval evaluation) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 335.0898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (A synthetic inventory contained 10,007 Rust definitions and six authored intended correspondences, including) Tj T* (renamed helpers, differing arities and a deliberately buggy translation. All six intended candidates ranked first in) Tj T* (this local run. Retrieval was capped at 32 candidates and 1,024 posting visits per query. Labels were used only for) Tj T* (evaluation.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 287.1898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Index construction took approximately 0.92 seconds and the six queries approximately 0.010 seconds on the test) Tj T* (machine. This is a bounded retrieval experiment, not a measurement of real-repository matching accuracy,) Tj T* (semantic identity or proof scalability. Broader labelled repository data remains necessary.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 259.1898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Repository verification coverage) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 212.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Each of the 11 supplied projects used at most 10 selected C functions, 60 compiler/solver checks, an initial) Tj T* (top-three candidate set, two search rounds, 30 seconds per check and a memory extent bound of two. Unproved) Tj T* (and budget-excluded functions remain in the denominator. Extraction completeness is unestablished.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 79.48976 cm
+q
+.894118 .933333 .94902 rg
+n 0 124.8 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Project) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (C definitions) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Functions attempted) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Checks) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Functions proved) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (bzip2) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (43) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (6) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (onetrueawk) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (61) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (3) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (xxhash) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (88) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (9) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (60) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (chtrie) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (4) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (csyncmers) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (5) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 124.8 m 495 124.8 l S
+n 0 0 m 0 124.8 l S
+n 495 0 m 495 124.8 l S
+n 0 0 m 495 0 l S
+n 0 104 m 495 104 l S
+n 0 83.2 m 495 83.2 l S
+n 0 62.4 m 495 62.4 l S
+n 0 41.6 m 495 41.6 l S
+n 0 20.8 m 495 20.8 l S
+n 105 0 m 105 124.8 l S
+n 195 0 m 195 124.8 l S
+n 295 0 m 295 124.8 l S
+n 365 0 m 365 124.8 l S
+Q
+Q
+Q
+ 
+
+Q
+
+q
+0.0 0.0 595.2756 841.8898 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 8 Tf
+9.6 TL
+ET
+0.305882 0.388235 0.427451 rg
+BT
+1 0 0 1 50 13 Tm
+(Done by Luqman Arshad) Tj
+T*
+ET
+Q
+
+
+endstream
 endobj
 15 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2330
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
 >>
-stream
-Gatm<?$"a[&q'GWR)e!J9p:f0;>YP&nm:.;IG%=oq[QJrLb)+O+Qu3ppZ&F^i.kj`<0d0?MTq5*Au94<Vnn0Ur/KLXX<RLP9D?1j'ZIH(.9ZpKg-3pEp?([8Y`:Y8g^htM)D>,*UsUY`'Dh?^S!mA$/OQOO[9Nn*HBn""9)<qaDjU$4RiprS_qh9#M\kD2D(GJPE+ek"VlmH"ppF$RU6KdIkmqK-Y,%ckdT0sKXYNc%-eW0Cs$k`r[/K7^L<D8Aj)m+n)kAPW*FXom&m?YSOJ\K]JTH2^LUEct?EV2rL4Y-V6fr@!4lYO>msg<GFr81NW!hISq=**r7='Y(Mnt<8;_.%M"HfYWoE[B:@?n"Q,50TI-k04P)khWJ`b:H[ZOrA2Ecr88_HB@(/K5%LFV#a"JE:9Qoa[CJ_`4'jS8?%UbC9tOh`B6M<k@d-*;Gp,+=i/GB"_<"_;[fZb=/Xa%tJL?H]&/4FB2HsN(fI+;L;PNIaCssa4+Et8XVJ+[Z.Ha>U_8lV#;WO:"lOuWfb+&b.B]Ek?Aa_254t]]XfJnZQYVFj/Q=h"ZFF/RJkg%r8*Yf;jLD=FS;#BBCXaD<67b%j'?H6+#S5eC`C_cnMn^&@p<\jB2H@o8@YPT@jBZ(MeI2rRYEuo<hi8TD$sdO0m__gE0;<SL<0!n#.0rP<RM4^+M9M)mMni9f>(n/3!;X/:^40D8[Y/L2%g@1j?AsSjsl@CjeZ]%KB6>r)l)[l2+Rl`eWiB4c;:"p##7pM7)1k`fnJ2';J)Gl9NN5!r\T<6?qH03([`U7&M]51l!5gaMssA\D+LCeN]q[^l!?+X27%M=qih9V/8S@cqS9R\jXQ*TWGBVif"?c^0;+*J?XJfdGWQi,.`KOGk1a-cluh`4%]3L2$qR0o(:?O#K]J)n"C,bS,7GO<]2BYs..]H&/2&g)>`N?1mkTkF`F2$PFVna$D.M1H,QWC$!Rr0pjPZQnBmF*@@>@I4[R7&jOp:D^n7ma4+$'8:fND_M3-9\\E@d"a"tWU%\^;-pl2&17$L$q+29tH[]nTZ(q((IWX#;J]3QTT+Jt!tLo7h#%U]J:O;4cYP?-8@)c"A.mrbp$X/8_*TF4T>m'1A%l'P\ga.G/kq_.L4a@lB&b6?0r#?Z&nd(Ls$]+Nf0pWtD7-6K^TrC6ZP<6IBBO\M7#cnMJFZ3f2Jt#P-Q*$1KlnYfkYerNSWl\@cn%a;<a>mi"P1CS&(<L#EnSeLtT['Z,5ca^WO$=tY*@8hHL?d%2<dd2'+<[Q#3J!Bko+*:a*db>kZlDfmWFf0_"VPM^Piip?e%d1gJEP'iCEKbj&^9,$q!#?/s:@Y@BS.=6o+JFG<(ii<W^.$a[oHh%6ZM[21g(!N;G2%"HnBirl7;K6LQZu"iSP<Cf:&qG64o9H4)7[EU=FhC-Fg!8*bW`klaPi0TG#rIlYHd=r];>7`3dnG84Xt6j=N_'JN73.8V2MK`ZFp-]I0/5.:</#[%<',6di5'4:&Ee37oIu4OkHa>Wk%Bm^g!'3>q`4GrBI>AL63Lm1?%pQjd&#sff79*X1Xd#Xcqjiknj90:0Y?4.%[I)rI?B!00T(6@-D[\F&c$^(%A6.E/Z+MO&m@R2El6\A]&]:J-/]d(lcjSMeVhm<*e!7[hQjWsH]lZ5g&&#RdOF+=X7%Sg4nO*KTYO\J1>n@**p5HBN^q$O$H.d19m`ncHnNpo#cO/MBCuNH1+eo-,Y\Si+KkYQe:_\?7Dnrt/er\Pgj"qES:+_u@N;]uB5r+YAi2)6bj0OtGb=5]eP;mccON(DfiTNkrUt[u[_j9L"Il<e5G!GrfRJ9VYaRa?Du6tr3jc'(ST(KhC$tpc"Mus]p;hJR-OXW<jO>>e$fq+[huIhqSKXG(G7LMljHNFI4jWZ?=8!=2^)GnN?(nclcR^<CY+3(arCCQ+GW&gL`9Q'%d$0-5@s,pZJ*i?p52ZGK:]k<[kYEk17>8igqscZf:ulhgFmLGSWB:!:.G1[`LWjjq;dDbMMO_^Z^O^AGE)J9GJ$9gsn6?O2*0<BqTmu%YQamW!;#&pCFC=3pTYKWm9!s;mh[Rp"KP.@`o,kXT*=?W]'7W//=f'#a>`EsfAG!cH%o8i%LDSb-E'IKUnbdfZ3S]Aq(_"#LIm3uElm_t+4T54K,!$]4o]o#J`PqFJZjri)c;Pf(Xol&Oe'g+0[T+j[:s/c*jbM`oY84U?JK7N<6GlSF+4.b[W"ET=iTsp_@hedVco8d]"_FUsZ]>CP_+BZZX9.r"p9'):.G\-^%Rr:/rus.2NIojFelR&s_`OH@rbs]A35Jkh<+9+?^?&e7q&cj7!+>~>endstream
 endobj
 16 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2960
+/Contents 17 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font <<
+/F1 6 0 R
+/F1-0 18 0 R
+/F2 8 0 R
+/F3 9 0 R
 >>
-stream
-Gau0D?#uMs&q0MXkXY*D)%=`5jXG39XmBZkiCrZ'D@+[KPlN!6`h'=2nU"I!CKrbmfl`L99a%D!Vn5`s-6OC["8an"Lu*"5i]<_TV!X1o\MpGR8%REGrAsONiF\*mDm`o,ZNYX?@'Nril/qGI3A#WIqioK;^@9"i@`eXCl.]@Ih3rQBGfs\TX9OYi]GRebS'h&n[*mEmg/N1eX&]Ifaul!^V_$@naccWn>8c>\.MaJha?l6Dhe;n>[XUEpE:/)=E4'Mk%0qrB`A+seQF'ht]_-TW`khIu4s+Q0?8u<fM[aqfqhN>mE-n3h]^<[\fOD5G6_/_-$hd.=[&`f.;E?1f-Y+](8W%XsPp3BTM(]CP=j-nCn')bY#A`lgc3nPHhtS?VPN.?N%(q\aRfuMR*1'8h]0FSg]:&9B#19miL0Y'hCB2C^+LK_Jn?)\S+a19VCk<J-)*[7qEu*Jd9VocW:W1Pnge&*TM00u6['HK84\&hla9GO6P[1qn%LsR,=O"MOR$h@%l2@!?CNV:ol((GH>>f_mpThGfZqdI=&\+hnF#0Nb<lRAkENN06gt.t<.m/n#leR59_&#XlH!d?s<`QaNIM[-.%d0\0pX6SDla&@sfI,QP$]VXN)oeZ=dq.\Pl,^s:i9\;q8TinWjGh+[jn"X+I+3LIf;4FKR62.=H&0t";'8'cOs41tq@8$\?<F@M-9Jjf'MR*Y92oHO5*s@pNc$L2Ye`eCJoEi.'NQ3">oZ+<FV>"*OQ@'mEqIfBY]_+L[`:^4/i&7mm*b-Ji#HS(*cKqaTMumgi^T=q;PJ=r=cS4=/Fg%:A#Bs^A>\=/.JM/T#@8FQ_Pa1"]qA!H:=gePA:?B"W@B2lp"of<N>iPB,b(m@FP,;$)AIi](Sq6[gc'1$m^hT8@!/.\"RVj^12ZTr/eZNR(J0e)C,f'2XW8@oBljKM\*IP^Y;bKhnKdfMfO[eloT&]Z'806P=.>O"s%_0k!e`(lTsb+k/^dV=:#4\Un5UX3gF9>&_jKN5!2NR7Uq=M/5.>XQ5Xi=;\>;>ZLUoPY2a`>V&rXD`e!b^;Pr^.W8S'nF.&3M9T$Yh$e;NuZ,E2@PSME4^=k?*!6YE]&nL3>%jYJL/lDF*c(4i>KqEV5YE!+&79%3tje[cS[J4<XablE^^gtqKs)(occ9P'1-42`Aq,YA4QMn.$hh+Aeb#<\nm&jI:lC)^!NZU1M4F/df]$Xl`"'eTX]4WcKp?"O:pOpTZ;?CbRfSK=A<'/(mGepU"f9M/0ad_t7qI5MqE`QO/!&ic["`SQ2=QXC8^XH.1s`$Hoq>9oV3lBLg7A0DPp4B;oi4"3E?d_+g+EJKe]g;\1@g(BH$ColW>giRI;#e#m;gScB&FZG6A&j9AtO-[aLnF+Db>k_iP2is/i'pA!R21'5gENB)\MLY2]]DpO<U$n`VRQL5S]b;sK^t7C^fA3"NWq428GB]](QgGf?h;2;B7TR3V=jT<J0AUpS,hQ2th>@'A0bs,#.f@,bq0M/I4+[BU50[`sWm.H$\$-`-"5YYWS^^1u@@NT8`j1>`Y&5Neg,1Z,rBS@?<,S1%'iL^9/TnbAV98LD((!R-76Gm3'?$cK>oF7SDoL0rJM[M!9%21E;ku>!XMSBupZNP71$5W,`i1@j$()7CRReea]trR%ZqNoN"<5Egpt2"Zob!8!La58YUGlBno#e,-O?6CrklH+dlgtkeGC`IL\X"Mnb;_G,i@B,[)5A5_iaO\Lip13jX*^FjMGia\-(9[0d/QS+#XWJ"9IA$^^5"hpU^p0&_+^84V0UKUj&3`D`(2eKKo2[,a%dUeg#*fQ6gu]U1^j,Ajd[OW'RH7G_pO$ZS9-/<7U>"5%ErYn8qGa19+:$Z]]-IbZ.8m`Vmso!R<8&i)l.HW'g[r(.WK`B"Qt=:TTncb]$X<AkI_6l_R._A(AlL(cPD'jHUZ>rX''#CimSs/FjFSHLF2LIcg*E!0Wd[3>"++.1.[*qjdcI`\+1</hkI@hF]q'4YoIde6csA=9A.4"q_G'u.e>fYbb*0C\nQk9s(qcU!\gQ"9K>h+S0?M""=pKGgoIO%>+;b9dC0F5M'pcLT-?XQLQ2UFTeNB&0;(i\PrFR/[oolEi'@fnDq[K=A^Y:l<!gI&%jV9hb\tQqC"OS?D?gWUDg14Rok2V!n6#4.Zte0+d@oE>U!4:L49cE^5DR[K'_-#J'$^B7$ScjR!1QZO.4M9\]`d>]V\3bfI\"tL[1\/Y`X5*,:^ORZT[j(B&S`]s_#F<=nlP@sH2I.R@_BY$>20A#c>O3^YS?YMrJGVU:$a(SY(\^c%K20JF4*nghg_B%$7I0il,jLW*C8?('/!Dr2DD`fG*?nTpSXPhm\(@d4#`s8Ca!_^=i3=]).g_0>Wdh@c-6+(8K/Hu$:d3uC`DA6qmAl2a#NH6KCchJ0J3]F9/0G>X/jl15:C,'fC3_!W:&u0blqkib0IG?W+kJlAf*R;9\3V-SF@X01!ECE)uBQuT:\=IqpTe7KD?Y&YNpWrepO+"A\g&/"7qlbRt0VNCABqu3J2k$hCH<\DI,AV]<dKW'eeG@?W,s;npFt3)P?2bh"](;k<H0,s6&.uk:]p*7t"`.1GD$V'n*EbG0uUYb<5q^f7,WfPN<+uo>l/[O"oMQ^>F,ha0Pk:pT%>brud15MPeu3A+Sf0oto$]mlt&a?ent8g:h=uIhKGon+i[%oBdQh^EkrjQW$E0bR<j&So*e;_@?i5<O0o2Nic3"5e+hj_)LVm6=-1^B+@[`(>i:!b.25([`pd/@\7E\>9OM/!!\AHb&Sd!3Ek*C1=.tMoiKB+mtMni-7AF)a]ia]\t"lJ*"s7O1Oo<YD?dEF^bC&WK1]r^>-5^&e,ae)jGV4J-=:1?:2BGhUAk.FmO5<-I=pMFqp^9_HtkX7T>&",G@S.rCtG#[D@!_<^HY`mq`ci9YJZt)^Rij+rrFL#$FB~>endstream
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Annots [ ]
+/Parent 2 0 R
+>>
 endobj
 17 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 3140
+/Length 8958
 >>
 stream
-Gau0EgN)%.&q/)-oOE&:U3Y4)VtM9RA[Zb@airD/fuGOtJgA>]T`C`:V=rsD1dFsE@kfDZ8Rbm._<sdb^77Y:$Lp&qhm8L0oc7?:&lB@lh3t&p8EoOo]t&L[nO5-i(FdpffmFhg'+3mLA3-@2bs,Q71^PT?WME*H$0'WKb.e[5qk=Z]B5*93g'GT2eEFl0nVlm.H?hZ^C4&r!95d#Fq-Fc@as?p7FhZ.tVZ5&7bdLNCM1TX+:20Sa])+a:5<TaKL;?!D9j=mEfs]dXN,IO;B%(H*cPLXB*"PC15]=r%iG02s/;I$+#U[hI8W`F-?G7U^B:1Sg>o0lsMEd7djH`Ce.RSA08_4\gWn\?;b#L]N=NW-E2d4j=<O>ckT!YjKa8Sb3IgHD9ft[7[fW0N"+poRL,J7:(9[lQ&c;hRk(@n<$$YsFPW)Ap:WGT@5P,LoP2V4+nL+.i.[bD-6K1?DslB5\,k)pitU_=*pF;@Ue'I<+mB22(3LZ14.-I+c(MLo\U`V@L!GUKfK3,kJje(G^Eq_:[+@!2j?2q:+DW[`#b^JcSe?Z-M^5mS$U/uRriIQQ78bXmC7%O1iMC'SS=\e*DHib1_4!i'-Xk?"YuAc$:qhm)(6\'?L$FFY3d4ebc<"Rn1IX]RpD:)G3W'[9S7ZN3IKSRA8p:_1+mdO2"/X[QRGGW6nH[F0eo-?GgJ9L,e=JrJL.MF;;]l($DjoH>D<40l!4mS0H0T\KAEq[OB>Y=dI,I#eOimNbX4CNdk]<p?AdmNU,LAQ5e<2F)>1lr:iB*%X$QB^%l;S]l`^.=C8+(t"k*Kb'Y\OY4M<iN2N8*(<.el!d!>(b#jIB`6C)`*FMn*P?AnL0AFmMA?kiVk,l)+ghUi=+DJqo-?(IED!F\:;k-_f5`)lV-!/gcd@YSE0=@]g,ML@4'=>+%'Ms.'Y;8us%Llekc]:=fBVN57`eYpd^lS:G$bp.-<!!ro2LuO%+X)09VNq7eqB_J?'5$ErI<](qVV$2R9">[1J<(gF&?($k-A*W0'[tu(Gm=2YZ@aTM,5hC&R&93H7_!5$QnND[8kZ<o/%?Gn[E8N4_Uo;\mOXg3;PrI\N]n\[cAnuF#L\9Df`<L[\`:?=0q75-_1@jlp[pBff6qM^60ANUFF4h9-)BkVF6A(O)$1FW[a%)Q:C/Qhp!qM.X,k`/a=bL%d_PZ5C4/6Z4Es$Y<sU7eN2<Y>]omJ0cd%!+D+A.p;.T""&n;u?JWMEf3\^7CbZ@%f*]lDrN&!KJW;p#D.TsSJa'J8_bjrJJMA"P@pg@elFP-mAs'%ojXNcMg1g%#/'khgc*K4)"[UU^SYHFT/0+]kL:YeG@\L&Pi=o-nZ'QRCfPRrHX)OcN#LI5e,j87+/DHmf6:Q$d#3KRIE/dW4rP$t-QLS[N2?i*C#@4]tGS%CRENVHnSm'6f"Bqs=#1*`t3pTSab;Je?MX5dCZkg]j"#j%Gk]2"q"1n;a%+)oPmNG>$0q.1o#ctj\CMs(T/_eC/X"c!P\kiq(^XAYFHh[@n$u)\Ucj^\:DHh?I8!r['eg_3a#2WBaA47.Ba>dc[G3k3/WlMnJe[D`q%ukfp0\,%'NPiZ'fo*^X=IqAR^7igX57T^7%'h3MF8t=4Y#mEf3p]+a?0Gqq<9.h/o@!N=AO!i*:qejYqOZrfM0$#Lbn\efN`M15a+uTf/L]&UKXbiOr$`I>f$g9UU7KGdWikj">SHlYYMn#Xa2<fkO?:O_(.r!u*JCDG]NU5i7]5490F<W%c5Tk3H9F2lZ!&lmPg?*!DgZusS(bZF+3p6Ul+!,\bbJD(@.:5UUQt>r0)tj[\"c@tr;76.\U21UZ$kUqG>FstkoKN/I55T)B;`-omP_\<IQbPnfcpE@ZKV$qk\@]mkj$VeEUli1iN;#FcZ*DW4d0MGmDiCV/2[rWW;\n2n><X_#'>jW6lG/OmP;liN`AGn:L3)F7II!f(0l%-Z!=:1Fl&D$TBZ(**M"%[T1_E"-jsq2,k-DuFKHnaA"%:llUimElXfu#kjeBc)#n_Zc&gRs&Pc!sXaW)-4_mPCq51\7Zi%)FiOM+[l#u.ag!l?:*/3@q[n#Mc.l=7DXLO!p:>78cEj]W\n0*s9Vt`AW;fIV_qtM&bimuqo<,D)!Pl!-NQb;YLJ2(D'-4/UBbBgKTSs+k??A'%@jX7?bIE[&R]Nf+<PQPej9[=*<"Tu@#4T6J5=79CJZ'<2idbGs*$KDi^buhDrT,V\9gupc$Nrcp/93HeXJ.>E#U$X6SlJlTMlnIf9Y'>s8qZ<]fGj5l:603VXpa2qT5<Du]E5C573om.3B,E1/O>(KTq=D-:JiC:uIBl#S:tk>UDDlaJmnO,QKiF5ZNo=IF'>AIuRbrhl!?TF46fFLR_3[Uq%=jd9XgrrOPgKs,*C[mD?_bX`:UJqc[]3TnEpd=SkGn_U^AV$@bR5s+oNEaGk)X*WJ-opa-Q_c7DFgfRhdq@PoYWIfSAFf6\US\+`8>u#A##MM`9&gZB02j_Mm^,L9\ob&p,E-l7Dp4Xi5,a1IK4:A5)>=.V;f*1#/@sb+!t/@4T[ojpF3&pqT>aGc^`m4X:\g[2:U]OIVLgM>L`/KYo2TPa:1m6$4WK3UE1Wsho4?QQ.f2ldU*!qKB9=W@HNU@!:KkWjTgbYPJk@M^"Q"=Q3T$3>SjtS^k5EW'0mhB'&siP$0]V7jX+aCnYE/Db>-!!?%),%ctj;io>PPB24$ZBW8INB/r.=C$18FKrQSj/_c`bNZEMS9a$gGW3*a?S*LO]I=mkV_r6P!\hk9/d`V!fiZgVmea2.YsHnld)/M99L]=8[:_4oDS(YHQEUL"oFMk0QNp]IVZ)ubE_WN&;VXJL0Or#Z1Qh-g'-b>pE@KB;eo2d#G.5\'!^M[b$+98?gZ*"H1][_8mSQ9Cl7_DYNaU)18S@],P5bd\+JgQusNV#S%+U<m`"FL;po_6VNrfER9$EUODN48U11VdHqP]*K;:fW<"Jfo+Q<fooa`L<8ecNo+.)CoGS@OS\f(2U?$*CG#;VnV,]mgA-HVkBe:Xa$jE\=VdU3`TBa9TBADHldO=*febn)>"^(SS`UiM5ITm<H8dd0@:r(EHMdL#\U@=bGP&iA\64lbX=$r]c9G+jrgJjRr#],t%;P~>endstream
+q
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+.729412 .788235 .815686 RG
+n 50 40 m 545.2756 40 l S
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 50 27 Tm (C-to-Rust Equivalence Verifier | Technical Report) Tj T* ET
+BT 1 0 0 1 540.8276 27 Tm (4) Tj T* ET
+Q
+q
+1 0 0 1 56 626.4898 cm
+q
+.894118 .933333 .94902 rg
+n 0 166.4 495 -20.8 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 150.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Project) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 150.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (C definitions) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 150.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Functions attempted) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 150.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Checks) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 150.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Functions proved) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 129.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (kd3) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 129.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (26) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 129.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 129.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 129.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (lib2bit) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (22) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 109 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (libvcd) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (8) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 88.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (quadtree) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (29) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 67.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (rect_pack_h) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (12) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 46.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (rubiksolver) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (39) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 25.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (0) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Total) Tj T* ET
+Q
+Q
+q
+1 0 0 1 111 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (337) Tj T* ET
+Q
+Q
+q
+1 0 0 1 201 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (12) Tj T* ET
+Q
+Q
+q
+1 0 0 1 301 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (70) Tj T* ET
+Q
+Q
+q
+1 0 0 1 371 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (2) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 166.4 m 495 166.4 l S
+n 0 145.6 m 0 166.4 l S
+n 0 0 m 0 145.6 l S
+n 495 145.6 m 495 166.4 l S
+n 495 0 m 495 145.6 l S
+n 0 0 m 495 0 l S
+n 0 145.6 m 495 145.6 l S
+n 105 145.6 m 105 166.4 l S
+n 195 145.6 m 195 166.4 l S
+n 295 145.6 m 295 166.4 l S
+n 365 145.6 m 365 166.4 l S
+n 0 124.8 m 495 124.8 l S
+n 0 104 m 495 104 l S
+n 0 83.2 m 495 83.2 l S
+n 0 62.4 m 495 62.4 l S
+n 0 41.6 m 495 41.6 l S
+n 0 20.8 m 495 20.8 l S
+n 105 0 m 105 145.6 l S
+n 195 0 m 195 145.6 l S
+n 295 0 m 295 145.6 l S
+n 365 0 m 365 145.6 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 617.4898 cm
+Q
+q
+1 0 0 1 56 564.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (The Rust inventory contains 1,398 functions. Retrieval considered 96 C functions; 12 reached compiler/solver) Tj T* (verification after typed preflight. There were 460 preflight declines, retained as unresolved hypotheses. Two of the) Tj T* (337 extracted C definitions have scoped candidate proofs: 0.59%. The remaining 335 are unresolved. No) Tj T* (logical-record or final-memory proof was established in this standard repository run.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 399.0898 cm
+q
+.894118 .933333 .94902 rg
+n 0 157.2 495 -31.6 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 6 130.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Candidate-attempt) Tj T* (diagnosis) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 141.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Count) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 109.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Scoped proof) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 109.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (7) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 89 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Build or configuration failure) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 89 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (53) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 57.4 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Unsupported feature or) Tj T* (contract) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 68.2 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (7) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 36.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (Unclassified parser failure) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 36.6 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (1) Tj T* ET
+Q
+Q
+q
+1 0 0 1 6 5 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 13.6 Tm /F1 8 Tf 10.8 TL (Replayed candidate) Tj T* (difference) Tj T* ET
+Q
+Q
+q
+1 0 0 1 118 15.8 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2.8 Tm /F1 8 Tf 10.8 TL (2) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.729412 .788235 .815686 RG
+.3 w
+n 0 157.2 m 495 157.2 l S
+n 0 0 m 495 0 l S
+n 0 0 m 0 157.2 l S
+n 495 0 m 495 157.2 l S
+n 0 125.6 m 495 125.6 l S
+n 0 104.8 m 495 104.8 l S
+n 0 84 m 495 84 l S
+n 0 52.4 m 495 52.4 l S
+n 0 31.6 m 495 31.6 l S
+n 112 0 m 112 157.2 l S
+Q
+Q
+Q
+q
+1 0 0 1 56 390.0898 cm
+Q
+q
+1 0 0 1 56 363.4898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 17.1 Tm /F1 9.5 Tf 13.3 TL (Counts refer to candidate attempts. Multiple proofs for one C function do not increase function coverage. Test) Tj T* (coverage is not inferred from these results. The repository-level semantic-equivalence result remains UNKNOWN.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 335.4898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Failure diagnosis) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 288.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (For onetrueawk pgetc candidates, C native linking reports unresolved project symbols. The standard run has a) Tj T* -0.094927 Tw (single-unit C scope without a complete compilation database. This is a build-context failure; no semantic conclusion) Tj T* 0 Tw (is established.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 240.6898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (In xxHash, XSUM_clockSpan reaches the system clock, whose behavior is outside the present return/memory) Tj T* (contract. A XSUM_findMaxMem candidate reaches an unmodeled nonnull pointer-attribute spelling in a Rust) Tj T* (lifetime intrinsic. Both remain UNKNOWN.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 166.1898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 57 Tm /F1 9.5 Tf 13.3 TL (C XSUM_findMaxMem was also tried against Rust hash avalanche helpers. Native replay confirmed differences,) Tj T* (but the memory-capacity routine and hash helpers are poor identity hypotheses. For input 895788891, C returned) Tj T* (939524096 while XXH3_avalanche returned 16783254334390915686 on the compiled host. This diagnoses a) Tj T* (candidate mismatch; it does not establish a transpiler defect. The intended Rust memory-capacity function requires) Tj T* (a supported allocation/state model.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 118.2898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Pointer-rich structures, nested records, field arrays and floating-point state prevent many structured-data functions) Tj T* (from reaching a supported contract. Their preflight declines and budget exclusions are retained in the coverage) Tj T* (evidence.) Tj T* ET
+Q
+Q
+ 
+
+Q
+
+q
+0.0 0.0 595.2756 841.8898 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 8 Tf
+9.6 TL
+ET
+0.305882 0.388235 0.427451 rg
+BT
+1 0 0 1 50 13 Tm
+(Done by Luqman Arshad) Tj
+T*
+ET
+Q
+
+
+endstream
 endobj
 18 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2627
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
 >>
-stream
-Gau0E=``B.&Ur?8ka,6t>8it)&O477FZ.oTfp0U7hcq!2UOgB-BTO3:<Vc1\!1k*U.#6OH+d"b\DY2PR6T4p)k%D7QHF'JMD]Nk'>&VOQ/YCVoUn?6T?S8G$9mhn(;&m2S5Z[4S@3!__h_#6CD";Gs;r@nH)[2pabN\so7kWBB&hE=)@FXQ:@\XmiH;BmZX'2ZDS#W?X^GOrcEaGQ3rlp_\$EiU-[-$VU&1PfeQBtM"J#;mO>5r\<d'p.0NP_9g5?[\Ae/6bj'Y:""a%6]Y[=0j[F(2Ef:]J7L5I"KlG>Jeh6EDIt$#&FP!@^duT.XqI$qkoQfu@jr@'lM085<P[J&?!3b8K[8JgpmEbiNLrTQBpuP+R#'5LEu@M;pQKTRKTQhhjbM65J*C*j5GS*cIMl2=uaU2;a`XcVANO?Gu)Sa4'q7C3\,JUIM6D@7CKHgJ+bo&X3+9S+lPab&03-hSk08H"W_$DKHr2E1EIMU7$q!]+N@7ksF+,47B\5A=mkr+&=aT#M"pqfQ*>Tm#[ga@dUJ?[,Y;U/LERJZZD4fc9`;c2aTZ56M*pgZ<D63laOj_h.5)VMs8MKmMoc4Z]G?r$Q#+)"VC:)AEj&jh5p&\1N;L&ai/AbI<Q1,d94Nl'*en<VJ8$K^68;CX'+=3B&Lqsh.!te^,lSQkU^73$5QKDbF7P!/mCfso:fBC/Yb@j_;8XqdCcfO&cJ;os1nZ\F+(@UdDMcLgm`buIFcZKR6^oq@`CSM\(`VngQ%]8h<JK2qVCS[-[Y2geGb3_nQNsSl'piBI:pFO3TBF$k1l^l0-'0!o2FIN+4fg)1!dar4]olKf>eqO8NU`0qsi#RN,'L3EShWJ237^GC$=;ko/Q#RpUX/fdb323ZBs=*]1:mb:V55&)#sO_'(pC#'+NP*7oM_;>OHH/nbl;W4Y,f-26d2rXWA\3S,tcIk%[=!#@>nX4]3bfRL/VlcBSXOgV1/)ka'gmn,pl,RS%*qnViWmY/`u7oc8hI/DX_aQ2=J?>ePGe+"e)dl6^(g#I/-j("J?k2O');F)e[i/V7Afdt@YYL\<\p),G<NnEL?s[%,dg.V]=0%@<#sO/8q%]],#tr?+[L$*OGPS57)<er$:](-f@jTH-+5W`#g-8Qh14N7D2-oQ"17Kkr81ra[8VlTJ@.if6,H14t[`!#FD3JQjbqoYo;e&4`aZU`scqqk!8aXUSujJ-*B`fd7N#[[SZfZ)@pq7E2Q+nPWE)GXjWFFn4$K5^5k0ffse*'gtS&F*6U/YlFa,Y.SCb9FtjqM>N[s]W:J_B/!I8fNeN#:LD[dN>s5/1'i4YS)SNODArJ-7J_EO3QA&i_CoM@]!e?h?.M<VBgch_'1okPGE$A/Em$l-W4?Li?HOu^I?B3sm?uPdF@^g.Wi";?^[T(*ZPq7ZXWak>\Yc]^<hjVJ7m#lND^f/q:o$+P.XfX&Y[XWL8bjT[=j55q$8YJ)jd)5nH^l.UP>'kOEPNCT]Je&5d/63YAkpAV>aX^':oOP*P>tD/es"pM4+UE"'S6A&N%i;D_OS,k/b'*MJe?30;_[6k@)a/%N!!o+35P&\T'q1=0<p96E]b(_PKtF#![4k>;ddM5]G8T5<`aZ/.C!.f5fJ3(jL$E-^?X,^#Ep_6"Ck7TWK8%'U];;J+"'qmAAR[nC,F)t,k9Vt6:l#QK"m$m>:'#STE8Z(^pr[1HXCYl3C!#'.[9h)(?p]P5!ZM[3[dhPLRVXhrq2nQq;U`Ee*fo;N]e(ff8o8@+j4YZoW_!$et-dZm4E"d3OIrL4^ThXfSsAkGfFg'jo-^T]ktGZX+ms9HReK/SW<+?(;$FFAHV-&f^)r),%\L,4TT/+qmhTaa8JKiSZPD@dhKT)'sV)+(#fdD7=VFdTZ[[1F1uAhe\KC:1jT`+:,XsaK/@Y05\_HT>JVF#gE8a<,Iefp(i=B">No#c%+q2KY7VP&O*)=6o;2SC?4u!`+J++j=[0M^E7#';rV(oXIf4t#].<aQrkl?DBeIm3pE_=NBO0l$KcM[S%@P<gHItg-nV..`$?us,_DE1,S$g&X(%AoVb`+)Y[IEdWdV.$8>D<-WffSp#SL-QHC!R`-1rWd54GQiC=VOT%;^hldW\g/C@ae_1<Ur9(T`@'q9Tq3*@^5%&fHVWW(Wdn"Mr"H@GKKJE\YM;Tk8>3D-i9M$DtMO%SE6"]h;b0+\C4Sd\'5NEE^pOpcO*d)G!%Fg63,oM0s=9-C[mVBA+NgTWiJF"(ra"Z[J_Rd,tgZ96k;MUNIb6=Q;L0/Zk]Fe^<GLr]l_u^k`ccM$)2DPTT$jHUXQGinG!=\1@^M-nVB*j@>AHR5(<FKq_[TdYD599fQ./Po6cdQUofEX0Ht_#*9<;`h5+%omdNff?B2:r(Y,,-l0^DP?SfgYPBY(i"9\e/W(_Q:>;2YW4eI`??=[GT%"E)oiM]iS,XtH<X;R#UO6&n=EsB8Y6S49-f(j!"ib//P\W$Kh$\'JN*R6LlU`+^A?ppom7;D]a]E?:WD)8$@@qAoZbp>b0mT(ZeW"g06WnVO1On:Vrb?"I1)k64\GuMdXHKomIRUXKW(g![)o[--a9p=O,7pk&BHu8?^%CYK<TIlrA?[g@qRIXk:d`)4dS"E];~>endstream
 endobj
 19 0 obj
 <<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2834
+/Annots [ 20 0 R 21 0 R ]
+/Contents 22 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font <<
+/F1 6 0 R
+/F1-0 23 0 R
+/F2 8 0 R
+/F3 9 0 R
+>>
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Parent 2 0 R
+>>
+endobj
+20 0 obj
+<<
+/A <<
+/S /URI
+/Type /Action
+/URI (https\072\057\057llvm\056org\057docs\057LangRef\056html)
+>>
+/Border [ 0 0 0 ]
+/Rect [ 304.159 129.4898 420.3345 140.8898 ]
+/Subtype /Link
+/Type /Annot
+>>
+endobj
+21 0 obj
+<<
+/A <<
+/S /URI
+/Type /Action
+/URI (https\072\057\057llvm\056org\057doxygen\057group\137\137LLVMCLTO\056html)
+>>
+/Border [ 0 0 0 ]
+/Rect [ 441.4625 129.4898 536.5005 140.8898 ]
+/Subtype /Link
+/Type /Annot
+>>
+endobj
+22 0 obj
+<<
+/Length 5903
 >>
 stream
-Gatm<?#SIW(4GYT\1\5#G%942r7PO#g0hKr+>`7/`]OtABSs+K8u*q/DS4UD^ZUcCXCN\R\$HBK>82@.5L)FdOtf]#+8\i:&A?iFpjGj+PVsDuZY2gtC\hW6lKbKa3F0rb*\CHoBelT"(!d\s"l91VQ(e#,AeQY-5+>'kja=m?3ShA``N<7r3a/o-0H.Ft@c;E#Rt<8q7^X8m2Qioa^,Gg1Eb2&@hc6L/XXa0+D3Wfp/O`FDWjGe)'5]q^k-%Pac6gqR\m0>dkC[LKKGja$"YH(aBXM$I?oZn"@C$T(VR,Ap^8<=KIoPfii[9tpf^\iQkG($VFn)`BT9ZKLRp,2/;/9r<R$9(#<]4e?%m8;$W@l:<>5,U%r/:U/H,AMg]LUT$h!^h&M;S>6_.f/aPc<JSqKT+9:`tVSpi#fh!oHqVQ)dp]l).1cb(\MS')R!&-*!O/R`^8Q;]K4`7%:la65?pidT4FBarB>!E$RJ#/f(e@<nET%]$Ah3PI*$N\#t`>LtssM:EA+>bI(36j=HS)CiWB'd^>iLPur`"+%Zfr4guoIQ(imA](B<fkZXJ<J\DF\`qD^5:_-/V0F/_tHES><5c4'EhEWCY"g>'i%I1WYf[^1g[O<kMRk)YQ6S[TRdFmGOJDHQD'<RjabuLUm@OOOb*->a$LFL$60n*@a[4S&8,e--hENd]fZWO;TFoLs:@\7'\I.:'5iXaRDdWF>S-_Vh6,4pf,G,<6:LWHEElcju)rp2f8T>k)P`aL>m.s20=]3=:+#L:X[HfR<(7SYJLmJbJ0F&X2p1ib(l7Z:"<[S9I6n?qummeNqiJ7=Z`&'!A*#+O,-0J<*5\Kk_L6)Pkk[aI6S^bJoXUK#;Ci$DH\TP(0-D_$CWON;Hb2GWjddVJ]mECq"m`Td8)>.-Om*;cA#54r>-b`JUBg7$#PJc3*e@u2oUoOQSbGoN@_3(4/r9o_=WN<37A$LofJH!hd,jcbD/[H2(;)n7_2i47Em@UY2:o?j.^o\p[]4\MO2F5_Rd/*+CN<U0CqWOgYmk:T?%.6@X*eK?Mm(C7Df\0\eun(pI)*L"lT,UsNEBOTJ2jI26IO\0sn;c/ITE/GP9Nf1QjH1&bWEnENfQk?5+&c`LFVh3Se;5>8U>YB%9k:L`&Q7AW@D@\3s2.EhTj^RC836MZ:Z<$qta@W6@G:^0\-c"Hc]%5*[ScNU--;Ges0iSF(F*@q^YCQBg2%GfMmd&+,_J9OO%REC(*S66&j]c3n%Guric7!hG34;F^S'd!q0Kdi`IiserjY,-'>b*1u);+ARb'4Bs+5?/U,q/o?k*PJD_1B/YQD-$$m&Je-'ZU<Yp\K3dJHDBnR_T^fM.3AFEFck@(R'F1)^Ii?NeTpGdH>pJVq'To0;Ta-8:rS+Au,CK<r<mF(ct>i-BNN/W$?`E[msssmlZIeBN;r1);5^?ADX+uIHuYcE5B!2.I/5-,@Ed:d*?oc["`@.WclO0:jWXMm0"p&$24Za$LISlYR.hbHO\-JQ1c@+*.2a9^M\d.OOdrgf<efs8pQc-kA`4ZU)!WH>hh/Y$1]O4e$ge\R^W]ij;9RTj<RopVEu6E[/dc8_75ZuJ?jULM:R2J@&8.uZ&DmjoSdcMnBYLbn,_U&7mJ4KGUt@\N-m`Z\q=)Ud584:4(FDh/PY't7.9lY>GnKRT*dn@W.#@M7+KB-1#V00!O%9sG*f>]j1n!.iV!V2GJA%ZCP,pg5s<_+9rJ&nOR[EXJHekt)CHUfq6R>"ArC@%-WrXsgniQ*&I5,"Ctg"(m\@V1W'nCH5A19g4U$h!5%1W]YJ@Q=K#`g^B)i79:/jc`9),'5$C=ULaO<lL6!LdH%;#)OAb*PcPF'4!n_TU$.!j49ing"/piO<RS.U29>f\&7GuK:>I2a'nkTf')J^XrjFijm#Ma7ks*H8+.2tUs*_#Pd5XI`N>GQj*A!0ZZsrHoIBeKBg#mQbos$QTL'fMloZU-^X?68D>?`$_!IQgr6>qjHKoDuQuj&s6s."XUMg7lN%P"/s'jf[.YR`umUaL#Sbe<OptST`k8;@*'I<Zc?#."iKW=''7703O<^U/I3.Q&*2kVE&GI&DRUh1RLeEtn!:ucI,>RM$pG&M_gA2Xbn"%hXrnZ+G*),IiTK09f'f\7VQ)-8EBkC_0fg!*+L?U-'b'c[0+R0WH64?[Bur>h%L5ki**@uNA"_[]j@lJnMe%8h?J""acZ^Fj9ouBl&Y*AA>"h`2"s"hF*Zb<m7d['grPR$GiQb"peP1mDYrA5AYJR['DrEt>=YW&X;%1#hL'\,TpX]Gi6_4r\mKeI\O)&+l=]^*?HXnaN&VYkXORW.lAV6)43^4)akU0j^SQ4MHV?Tg@C[uX^!0cl0;nSV2Y"\ih38FauCn'_t5G5`lNH,%m_RZQ-fJ:ndYX,(Z%,(?MT=DW7rR]W>+@9(6L+<[.(78eWGGfB:IHZW,WJ&H?fCma3b6lVG_9$Q7bj]8sjI-l=l1SZAHH_($*?ANlW_]nao'"?_#`7ifGi5&+27Vf&LYE8W1R\W;#k2i-Gp+$2s53e*X[;Tb.W$0X%>+&T_?&Y@<f_J@9m]#ED&+e"R.onH0Yg']*kGa_UACi=5B=qP.(MjWm"u@*e4SVjFB:V_muq]]6DAe&U<.]oY8=F0Y9RKUI(#V?]jQn_CE-RtmKe+PrNaoGhVdi9Kqm$1:]mr<3D\c/Z!r>*LUq\DC411+\rPa`8i%[fY5E+/f2Fj6/JgWrjfo-2Cd;c[s*-Vr04#m4ii-$3PBAXGZ`R3KA<AF,<O,o5k=M,aCmN3=<[K#Kj4.&Koi<A2D5EK'Pn4W%6tpu?+3M"H(B~>endstream
+q
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+.729412 .788235 .815686 RG
+n 50 40 m 545.2756 40 l S
+BT /F1 8 Tf 9.6 TL ET
+BT 1 0 0 1 50 27 Tm (C-to-Rust Equivalence Verifier | Technical Report) Tj T* ET
+BT 1 0 0 1 540.8276 27 Tm (5) Tj T* ET
+Q
+q
+1 0 0 1 56 777.8898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Project integration and reproduction) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 730.9898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Requirements: Python 3.11+ \(3.12 tested\), Clang, Rust/Cargo and cvc5 1.3.1. The memory backend requires a) Tj T* (64-bit little-endian host. Cargo builds offline, so populate its dependency cache before verification. Linux was not) Tj T* (executed in this evaluation; linked C builds there require compatible llvm-link.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 709.6898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 3.8 Tm /F1 9.5 Tf 13.3 TL (Create the environment and run the automatic checks:) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 668.6898 cm
+%PreformattedPara
+0 0 0 rg
+BT 1 0 0 1 7 25.4 Tm /F3 7.6 Tf 11 TL (python3.12 -m venv .venv) Tj T* (.venv/bin/python -m pip install cvc5==1.3.1) Tj T* (.venv/bin/python c2rust_verifier.py --self-test --out fresh-tests) Tj T* ET
+Q
+q
+1 0 0 1 56 645.3898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 3.8 Tm /F1 9.5 Tf 13.3 TL (After translation, provide the original C tree and complete Rust library crate:) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 593.3898 cm
+%PreformattedPara
+0 0 0 rg
+BT 1 0 0 1 7 36.4 Tm /F3 7.6 Tf 11 TL (.venv/bin/python c2rust_verifier.py --project my-project \\) Tj T* (  --c-root /path/to/c --rust-root /path/to/rust-crate \\) Tj T* (  --out fresh-results --memory-max-elements 3 \\) Tj T* (  --loop-bound 16 --timeout 60) Tj T* ET
+Q
+q
+1 0 0 1 56 530.1898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (For recorded C settings, add --compile-commands /path/to/compile_commands.json. Auto mode links supported) Tj T* (database units. --c-link-mode single or all selects another explicit build scope. Supported per-unit flags and private) Tj T* (static symbol identities are retained. On macOS, merging uses libLTO from the selected Clang installation. Native) Tj T* (replay and proof IR derive from the selected merged module.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 468.9898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (Provide Cargo.toml, modules and local dependencies together. Select the manifest, package, profile and features) Tj T* (using --cargo-manifest, --cargo-package, --cargo-profile and repeated --cargo-feature; --no-default-features is) Tj T* (supported. Build instrumentation includes a module-local bridge, cdylib emission, one codegen unit and disabled) Tj T* (vectorization for the restricted IR checker. The selected configuration is recorded.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 407.7898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (Output must be fresh and outside both source trees. Inspect run_status, then verification/results.json,) Tj T* (verification/verification-coverage.json, verification/function-coverage.csv and verification/diagnoses.json. Retain) Tj T* (observation_contract, field/argument relations, source/build hashes, SMT queries, extent results and native replay) Tj T* (evidence.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 346.5898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 43.7 Tm /F1 9.5 Tf 13.3 TL (For source-package integration, call automatch.integration.post_translation_verify after the transpiler finishes. It) Tj T* (accepts source roots, Cargo/build options, memory_max_elements, loop_bound, c_link_mode and) Tj T* (record_contracts. The returned run status and saved candidate evidence must be inspected; whole-phase) Tj T* (acceptance remains disabled.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 318.5898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (Limitations and trusted components) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 271.6898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Nested records, field arrays/pointers, unions, bitfields, packed/aligned records, ownership transformations, heap) Tj T* (allocation, general aliasing, globals, I/O and unsupported instructions remain unresolved. Caller satisfaction of) Tj T* (inferred contracts is not proved. Arbitrary lengths and general loop invariants are unsupported.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 223.7898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Linked C proofs concern a closed selected set of translation units. Original executable startup, arbitrary external) Tj T* (libraries, dynamic symbol interposition and all build-system configurations are outside the claim. Rust verification) Tj T* (currently requires a selected library crate; binary-only crates remain unsupported.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 175.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 30.4 Tm /F1 9.5 Tf 13.3 TL (Source compiler correctness and assumptions, fixed adapters, the restricted LLVM interpreter, cvc5 and the native) Tj T* (ABI remain trusted. Independent proof certificates are not supplied. The evidence supports scoped function) Tj T* (contracts; complete repository equivalence has not been established.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 147.8898 cm
+q
+.082353 .247059 .333333 rg
+BT 1 0 0 1 0 3 Tm /F2 12 Tf 15 TL (References and artifact identity) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 114.2898 cm
+q
+BT 1 0 0 1 0 17.1 Tm 13.3 TL /F1 9.5 Tf 0 0 0 rg (The underlying mechanisms are documented in the official ) Tj .090196 .356863 .54902 rg (LLVM Language Reference) Tj 0 0 0 rg ( and ) Tj .090196 .356863 .54902 rg (LLVM LTO C Interface) Tj 0 0 0 rg (.) Tj T* (These references do not certify this implementation.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56 92.98976 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 3.8 Tm /F1 9.5 Tf 13.3 TL (Tested executable SHA256: ad12a873932c4bce30637383b7953dfcf4fc5bc3af1187ac9be3eebccc48aa0e) Tj T* ET
+Q
+Q
+ 
+
+Q
+
+q
+0.0 0.0 595.2756 841.8898 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 8 Tf
+9.6 TL
+ET
+0.305882 0.388235 0.427451 rg
+BT
+1 0 0 1 50 13 Tm
+(Done by Luqman Arshad) Tj
+T*
+ET
+Q
+
+
+endstream
+endobj
+23 0 obj
+<<
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
+>>
 endobj
 xref
-0 20
+0 24
 0000000000 65535 f 
-0000000061 00000 n 
-0000000112 00000 n 
-0000000219 00000 n 
-0000000331 00000 n 
-0000000536 00000 n 
-0000000741 00000 n 
-0000000946 00000 n 
-0000001151 00000 n 
-0000001256 00000 n 
-0000001441 00000 n 
-0000001639 00000 n 
-0000001870 00000 n 
-0000001940 00000 n 
-0000002328 00000 n 
-0000002413 00000 n 
-0000004835 00000 n 
-0000007887 00000 n 
-0000011119 00000 n 
-0000013838 00000 n 
+0000000015 00000 n 
+0000000470 00000 n 
+0000000557 00000 n 
+0000000606 00000 n 
+0000000859 00000 n 
+0000006487 00000 n 
+0000006594 00000 n 
+0000006701 00000 n 
+0000006813 00000 n 
+0000006918 00000 n 
+0000007174 00000 n 
+0000014705 00000 n 
+0000014813 00000 n 
+0000015069 00000 n 
+0000024171 00000 n 
+0000024279 00000 n 
+0000024535 00000 n 
+0000033546 00000 n 
+0000033654 00000 n 
+0000033924 00000 n 
+0000034131 00000 n 
+0000034356 00000 n 
+0000040312 00000 n 
 trailer
 <<
-/ID 
-[<7a60c6bbbd7d25216102e30bfacefb7d><7a60c6bbbd7d25216102e30bfacefb7d>]
-% ReportLab generated PDF document -- digest (opensource)
-
-/Info 13 0 R
-/Root 12 0 R
-/Size 20
+/Size 24
+/Root 3 0 R
+/Info 1 0 R
 >>
 startxref
-16764
+40420
 %%EOF

@@ -2,6 +2,8 @@
 
 Version 0.7.0
 
+**Done by Luqman Arshad**
+
 Automated correspondence discovery and scoped equivalence checking for original C source trees and translated Rust library crates. Matching is independent of the transpiler; all proposed matches remain hypotheses. The verifier checks supported input, return-value and observable-memory contracts and retains UNKNOWN when the required conclusion cannot be established.
 
 See the [technical and evaluation report (PDF)](docs/Verifier-Report.pdf), [report source](docs/Verifier-Report.md) and [recorded validation evidence](evidence/README.md).
