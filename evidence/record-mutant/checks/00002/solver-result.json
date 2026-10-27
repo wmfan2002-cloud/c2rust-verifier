@@ -1,0 +1,35 @@
+{
+  "status": "PROVED_SCOPED",
+  "allocations": [
+    {
+      "bytes": 5,
+      "elements": 5,
+      "element": "u8",
+      "mutable": true
+    }
+  ],
+  "loop_visit_bound": 16,
+  "c": {
+    "paths": 1,
+    "blocks": 1,
+    "body_sha256": "564631c9bce44127cceebc773012585c81cddf0866063909a19dd3889cdef2f8"
+  },
+  "rust": {
+    "paths": 1,
+    "blocks": 1,
+    "body_sha256": "057df84aea295717c6a65014702c1cd403328b0fa3fd087e276c9edd1c25bf72"
+  },
+  "input_types": [
+    "ptr"
+  ],
+  "flat_types": [
+    "i8",
+    "i8",
+    "i8",
+    "i8",
+    "i8"
+  ],
+  "cutoff_paths": 0,
+  "memory_safety_query": "unsat",
+  "solver_result": "unsat"
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "project": "memory-suite",
+  "c_functions": 14,
+  "rust_functions": 14,
+  "statuses": {
+    "PROVED_SCOPED_CANDIDATE": 13,
+    "UNKNOWN": 1
+  },
+  "checks_attempted": 20,
+  "verified_candidate_attempts": 15,
+  "agent_call_budget_debits": 0,
+  "source_integrity": true,
+  "extraction_diagnostics": 0,
+  "rejected_provenance": [],
+  "unmapped_coverage_regions": [],
+  "region_obligations_discharged": 0,
+  "whole_project_equivalence": "UNKNOWN",
+  "seconds": 68.25,
+  "scope": "Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof",
+  "toolchain_scope": "Recorded in per-check artifacts; original source trees snapshotted",
+  "llm_live_requested": false
+}

@@ -1,0 +1,108 @@
+{
+  "status": "DIFFERENT",
+  "solver": {
+    "status": "COUNTEREXAMPLE_MODEL",
+    "allocations": [
+      {
+        "bytes": 5,
+        "elements": 5,
+        "element": "u8",
+        "mutable": true
+      }
+    ],
+    "loop_visit_bound": 16,
+    "c": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "e0dde963f6ef688dc71a12dc26bc2b67336d63ddb1b196e60c1edb3ea947b3f3"
+    },
+    "rust": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "aed00e04b44d5428dd727ee03e9e89386ce5d990e4c55b43bd1623c98b6cafd3"
+    },
+    "input_types": [
+      "ptr"
+    ],
+    "flat_types": [
+      "i8",
+      "i8",
+      "i8",
+      "i8",
+      "i8"
+    ],
+    "cutoff_paths": 0,
+    "memory_safety_query": "unsat",
+    "solver_result": "sat",
+    "input_bits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "c_result": "#b000000000000000000000000000000000000000000000000",
+    "rust_result": "#b000000000000000000000000000000000000000000000001"
+  },
+  "ir_sha256": {
+    "c": "d312a7e1f5331a112b514846512fdd04cf74c1a17cbd1b13af466560ed7c8119",
+    "rust": "19531df73ae16168f478ddb547987ebe00b5d73017821c587de4492ffa1cd86d"
+  },
+  "native_validation": {
+    "vectors": 135,
+    "unique_vectors": 133,
+    "all_agree": true,
+    "final_memory_compared": true,
+    "canaries_intact": true
+  },
+  "query_replay": {
+    "matches": true,
+    "result": "sat",
+    "memory_safety": "unsat"
+  },
+  "counterexample": {
+    "confirmed": true,
+    "input_bits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "initial_region_bytes": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "scalar_input_bits": [],
+    "c_observation": {
+      "return_bits": 0,
+      "region_bytes": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "rust_observation": {
+      "return_bits": 0,
+      "region_bytes": [
+        [
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "difference_kind": "memory"
+  }
+}

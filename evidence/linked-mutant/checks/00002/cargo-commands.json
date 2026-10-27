@@ -1,0 +1,48 @@
+[
+  {
+    "command": [
+      "<HOME>/.cargo/bin/cargo",
+      "metadata",
+      "--offline",
+      "--no-deps",
+      "--format-version",
+      "1",
+      "--manifest-path",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00002/crate-source/Cargo.toml"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00002/cargo-metadata.log",
+    "seconds": 0.041
+  },
+  {
+    "command": [
+      "<HOME>/.cargo/bin/cargo",
+      "rustc",
+      "--offline",
+      "--manifest-path",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00002/crate-source/Cargo.toml",
+      "-p",
+      "linked_context_example",
+      "--lib",
+      "--profile",
+      "release",
+      "--target-dir",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00002/cargo-target",
+      "--crate-type",
+      "cdylib",
+      "--features",
+      "changed",
+      "--",
+      "--emit=llvm-ir,link",
+      "-C",
+      "codegen-units=1",
+      "-C",
+      "no-vectorize-loops",
+      "-C",
+      "no-vectorize-slp"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00002/cargo-build.log",
+    "seconds": 0.342
+  }
+]

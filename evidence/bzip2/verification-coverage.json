@@ -1,0 +1,800 @@
+{
+  "denominator": "extracted C function definitions, including budget-excluded entries",
+  "inventory_complete": false,
+  "inventory_diagnostics": 7,
+  "functions_in_inventory": 43,
+  "functions_attempted": 1,
+  "relations_rejected_preflight": 83,
+  "functions_with_scoped_candidate_proof": 1,
+  "scoped_candidate_coverage": 0.023255813953488372,
+  "functions_with_bounded_buffer_proof": 0,
+  "functions_with_unrestricted_scalar_proof": 1,
+  "functions_with_restricted_scalar_proof": 0,
+  "functions_with_final_memory_proof": 0,
+  "functions_with_record_state_proof": 0,
+  "proof_families": {
+    "scalar": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    }
+  },
+  "unresolved_functions": 42,
+  "test_coverage": null,
+  "uncovered_regions_discharged": 0,
+  "repository_equivalence": "UNKNOWN",
+  "diagnosis_counts": {
+    "scoped_proof": 6
+  },
+  "diagnosis_detail_counts": {
+    "scoped_proof": 6
+  },
+  "functions": [
+    {
+      "c_entry": "c:63d1910db60f99c79a08227c",
+      "name": "mmed3",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        },
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        },
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        },
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        },
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        },
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        }
+      ],
+      "preflight_rejections": 12,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:28f275afd4c1f1d91a0b4d6e",
+      "name": "main",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 5,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:71fc7abc94e420a0ddf7c64e",
+      "name": "BZ2_blockSort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:1b560582cd1c743be44070ed",
+      "name": "bsOpenReadStream",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:9c2926ffa8ef9834a3825681",
+      "name": "bsOpenWriteStream",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:06ee495de77651349b74c31b",
+      "name": "bsPutBit",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:927103476ac697785c9f11f4",
+      "name": "bsGetBit",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7c3001f5e1a05586a2b4841e",
+      "name": "bsClose",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:debb70bc580044244d93dee2",
+      "name": "bsPutUChar",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:0926ee64549e69396df50429",
+      "name": "bsPutUInt32",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:4f26ef2b4b6b0a88618aacad",
+      "name": "endsInBz2",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:3e12fda8787d2d7f9c57271f",
+      "name": "BZ2_bsInitWrite",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b9fa7f85df53d8c7d0319151",
+      "name": "bsFinishWrite",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d16e928d819770421c347323",
+      "name": "bsW",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:df326b02b42082d6f3a6ee86",
+      "name": "bsPutUInt32",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:56f271039b54d0af5557256b",
+      "name": "bsPutUChar",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:cf77b8c3ea7cabab68e0287c",
+      "name": "makeMaps_e",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:02c5f604ee1312bf3db33a13",
+      "name": "generateMTFValues",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:325b4c6e49e93a5c6e1db462",
+      "name": "sendMTFValues",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:cbd71ec37e202d543b92ea16",
+      "name": "BZ2_compressBlock",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b87a847aa79f08f0d1643e07",
+      "name": "makeMaps_d",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:cd5d2bfdb34acb66a9093990",
+      "name": "BZ2_decompress",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d36403f482ae55520b0c05c9",
+      "name": "fallbackSimpleSort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a000059864c83066d774eca8",
+      "name": "fallbackQSort3",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:5cbfd6a71e759a3cf8219ec2",
+      "name": "fallbackSort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:be468350357bdbeffc2b8eb7",
+      "name": "mainGtU",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UChar *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a113826b95aa856056b990d4",
+      "name": "mainSimpleSort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:2b9b4370d6cfe7c467393552",
+      "name": "mainQSort3",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:09a9834953ddb7261025b25e",
+      "name": "mainSort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:010f2046815a3bad98080f6e",
+      "name": "readError",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:4688d76bdeac354a03245c5c",
+      "name": "writeError",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a87969578f3742ef122dab73",
+      "name": "mallocFail",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:bfe7843e1e6da2819b2c71cf",
+      "name": "tooManyBlocks",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:9daac023e60b45582aef29be",
+      "name": "fopen_output_safely",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'Char *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a903e1df91522e0af12bac78",
+      "name": "main",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'Char **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:5feefdf9a35b273bea76608b",
+      "name": "usage",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b3fb7ecc0f51b8bb582509a3",
+      "name": "main",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a14b3c5c0a763d7c2e65bcc7",
+      "name": "BZ2_hbMakeCodeLengths",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'UChar *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:c7a9384dbbc0cfd5e3833adf",
+      "name": "BZ2_hbAssignCodes",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'Int32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:e96d173c4746e413d1b4c3d5",
+      "name": "BZ2_hbCreateDecodeTables",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'Int32 *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:841b2879be264fa8906a7077",
+      "name": "main",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:49ffbebf56be0a9d0d025e13",
+      "name": "flip_bit",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d527c30ebdff511cfe4ca15f",
+      "name": "main",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    }
+  ]
+}

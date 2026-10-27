@@ -1,0 +1,19 @@
+{
+  "counts": {
+    "unsupported_feature_or_contract": 7,
+    "unclassified_failure": 1,
+    "replayed_candidate_difference": 2,
+    "build_or_configuration": 49,
+    "scoped_proof": 1
+  },
+  "details": {
+    "unsupported_behavior_or_contract": 4,
+    "unresolved": 1,
+    "replayed_candidate_difference": 2,
+    "link_failure": 1,
+    "memory_or_pointer_interface": 3,
+    "scoped_proof": 1,
+    "compiler_or_configuration_failure": 48
+  },
+  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
+}

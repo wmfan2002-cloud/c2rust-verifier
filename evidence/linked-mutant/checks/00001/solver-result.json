@@ -1,0 +1,29 @@
+{
+  "status": "COUNTEREXAMPLE_MODEL",
+  "allocations": [],
+  "loop_visit_bound": 16,
+  "c": {
+    "paths": 1,
+    "blocks": 1,
+    "body_sha256": "6095fea5b88bd9b830736dbf9a9eee63502670cd99968fbd4b18b44379c69914"
+  },
+  "rust": {
+    "paths": 1,
+    "blocks": 1,
+    "body_sha256": "438c78cc9539944d6a1fe1dacd1603c69b7e694bb5d3315da59a69d7022c02ed"
+  },
+  "input_types": [
+    "i64"
+  ],
+  "flat_types": [
+    "i64"
+  ],
+  "cutoff_paths": 0,
+  "memory_safety_query": "unsat",
+  "solver_result": "sat",
+  "input_bits": [
+    0
+  ],
+  "c_result": "#b0000000000000000000000000000000000000000000000000000000000000011",
+  "rust_result": "#b0000000000000000000000000000000000000000000000000000000000000100"
+}

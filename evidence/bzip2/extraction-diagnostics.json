@@ -1,0 +1,66 @@
+[
+  {
+    "language": "c",
+    "file": "bzip2.c",
+    "code": "compiler_error",
+    "message": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:196:54: error: expected function body after function declarator\n  196 | static void    panic                 ( const Char* ) NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:197:54: error: expected function body after function declarator\n  197 | static void    ioError               ( void )        NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:198:54: error: expected function body after function declarator\n  198 | static void    outOfMemory           ( void )        NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:199:54: error: expected function body after function declarator\n  199 | static void    configError           ( void )        NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:200:54: error: expected function body after function declarator\n  200 | static void    crcError              ( void )        NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:201:54: error: expected function body after function declarator\n  201 | static void    cleanUpAndFail        ( Int32 )       NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:202:54: error: expected function body after function declarator\n  202 | static void    compressedStreamEOF   ( void )        NORETURN;\n      |                                                      ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:321:4: error: call to undeclared function 'SET_BINARY_MODE'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  321 |    SET_BINARY_MODE(stream);\n      |    ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:398:10: error: call to undeclared function 'configError'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  398 |          configError(); break;\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:400:10: error: call to undeclared function 'outOfMemory'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  400 |          outOfMemory (); break;\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:403:10: error: call to undeclared function 'ioError'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  403 |          ioError(); break;\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:405:10: error: call to undeclared function 'panic'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  405 |          panic ( \"compress:unexpected error\" );\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:408:4: error: call to undeclared function 'panic'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  408 |    panic ( \"compress:end\" );\n      |    ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:429:4: error: call to undeclared function 'SET_BINARY_MODE'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  429 |    SET_BINARY_MODE(stream);\n      |    ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:454:27: error: call to undeclared function 'panic'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  454 |       if (bzerr != BZ_OK) panic ( \"decompress:bzReadGetUnused\" );\n      |                           ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:504:10: error: call to undeclared function 'configError'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  504 |          configError(); break;\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:507:10: error: call to undeclared function 'ioError'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  507 |          ioError(); break;\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:509:10: error: call to undeclared function 'crcError'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  509 |          crcError();\n      |          ^\n<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c:511:10: error: call to undeclared function 'outOfMemory'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]\n  511 |          outOfMemory();\n      |          ^\nfatal error: too many errors emitted, stopping now [-ferror-limit=]\n20 errors generated.\n",
+    "command": [
+      "clang",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c",
+      "-Xclang",
+      "-ast-dump=json",
+      "-fsyntax-only",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzip2.c"
+    ]
+  },
+  {
+    "language": "c",
+    "file": "bzlib.c",
+    "code": "compiler_error",
+    "message": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzlib.c:32:10: fatal error: 'bz_version.h' file not found\n   32 | #include \"bz_version.h\"\n      |          ^~~~~~~~~~~~~~\n1 error generated.\n",
+    "command": [
+      "clang",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c",
+      "-Xclang",
+      "-ast-dump=json",
+      "-fsyntax-only",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/sources/c/bzlib.c"
+    ]
+  },
+  {
+    "language": "rust",
+    "file": "src/bin/bzip2.rs",
+    "code": "macros_not_expanded",
+    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
+  },
+  {
+    "language": "rust",
+    "file": "src/bin/bzip2recover.rs",
+    "code": "macros_not_expanded",
+    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
+  },
+  {
+    "language": "rust",
+    "file": "src/bin/unzcrash.rs",
+    "code": "macros_not_expanded",
+    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
+  },
+  {
+    "language": "rust",
+    "file": "src/bzlib_private.rs",
+    "code": "macros_not_expanded",
+    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
+  },
+  {
+    "language": "rust",
+    "file": "src/decompress.rs",
+    "code": "macros_not_expanded",
+    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
+  }
+]

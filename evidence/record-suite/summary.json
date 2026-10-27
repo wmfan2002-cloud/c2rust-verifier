@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "project": "record-suite",
+  "c_functions": 3,
+  "rust_functions": 3,
+  "statuses": {
+    "PROVED_SCOPED_CANDIDATE": 3
+  },
+  "checks_attempted": 3,
+  "verified_candidate_attempts": 3,
+  "agent_call_budget_debits": 0,
+  "source_integrity": true,
+  "extraction_diagnostics": 0,
+  "rejected_provenance": [],
+  "unmapped_coverage_regions": [],
+  "region_obligations_discharged": 0,
+  "whole_project_equivalence": "UNKNOWN",
+  "seconds": 5.93,
+  "scope": "Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof",
+  "toolchain_scope": "Recorded in per-check artifacts; original source trees snapshotted",
+  "llm_live_requested": false
+}

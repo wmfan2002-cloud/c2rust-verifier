@@ -1,0 +1,5 @@
+c_entry,function,status,attempted,proof_contract_hashes,unresolved_reason
+c:05afa01f2473b22d9ad75197,mask,UNKNOWN,False,,No supported verified candidate within the search/build budgets
+c:d9bb12b10c8b7647892f5a95,helper,CANDIDATE_DIFFERENCES,True,,"Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation"
+c:51715f50e1d920fbda619fa9,mask,UNKNOWN,False,,No supported verified candidate within the search/build budgets
+c:31e87212442ee39da940bfec,calculate,CANDIDATE_DIFFERENCES,True,,"Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation"

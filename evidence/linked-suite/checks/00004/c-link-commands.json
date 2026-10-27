@@ -1,0 +1,101 @@
+[
+  {
+    "command": [
+      "/usr/bin/clang",
+      "-std=c11",
+      "-O2",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c",
+      "-emit-llvm",
+      "-c",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/adapter.c",
+      "-o",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-unit-000.bc"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-unit-000.log",
+    "seconds": 0.037
+  },
+  {
+    "command": [
+      "/usr/bin/clang",
+      "-std=c11",
+      "-DDELTA=3",
+      "-O2",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c",
+      "-I",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c",
+      "-emit-llvm",
+      "-c",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/sources/c/helper.c",
+      "-o",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-unit-002.bc"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-unit-002.log",
+    "seconds": 0.041
+  },
+  {
+    "command": [
+      "/usr/bin/clang",
+      "-print-file-name=libLTO.dylib"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-lto-location.log",
+    "seconds": 0.02
+  },
+  {
+    "command": [
+      "<WORKSPACE>/work/verifier-release/env/bin/python",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/_runtime/automatch/vendor/lto_worker.py",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-lto-input.json"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-lto-merge.log",
+    "seconds": 0.075
+  },
+  {
+    "command": [
+      "/usr/bin/clang",
+      "-O2",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-S",
+      "-emit-llvm",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-merged.bc",
+      "-o",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c.ll"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-linked-ir.log",
+    "seconds": 0.038
+  },
+  {
+    "command": [
+      "/usr/bin/clang",
+      "-O2",
+      "-ffunction-sections",
+      "-fdata-sections",
+      "-dynamiclib",
+      "-Wl,-dead_strip",
+      "-Wl,-exported_symbol,_automatch_entry",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-merged.bc",
+      "-o",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c.dylib"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00004/c-linked-native.log",
+    "seconds": 0.078
+  }
+]

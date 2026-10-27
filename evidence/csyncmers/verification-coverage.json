@@ -1,0 +1,116 @@
+{
+  "denominator": "extracted C function definitions, including budget-excluded entries",
+  "inventory_complete": false,
+  "inventory_diagnostics": 0,
+  "functions_in_inventory": 5,
+  "functions_attempted": 1,
+  "relations_rejected_preflight": 20,
+  "functions_with_scoped_candidate_proof": 0,
+  "scoped_candidate_coverage": 0.0,
+  "functions_with_bounded_buffer_proof": 0,
+  "functions_with_unrestricted_scalar_proof": 0,
+  "functions_with_restricted_scalar_proof": 0,
+  "functions_with_final_memory_proof": 0,
+  "functions_with_record_state_proof": 0,
+  "proof_families": {
+    "scalar": {
+      "functions_attempted": 1,
+      "functions_proved": 0
+    }
+  },
+  "unresolved_functions": 5,
+  "test_coverage": null,
+  "uncovered_regions_discharged": 0,
+  "repository_equivalence": "UNKNOWN",
+  "diagnosis_counts": {
+    "build_or_configuration": 1
+  },
+  "diagnosis_detail_counts": {
+    "dependency_resolution": 1
+  },
+  "functions": [
+    {
+      "c_entry": "c:284ee543dfc8a691a4bd1a4d",
+      "name": "complement_base",
+      "attempted": true,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 4,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": [
+        {
+          "category": "build_or_configuration",
+          "reason": "Cargo build failed at cargo-build",
+          "evidence_log": "cargo-build.log",
+          "detail": "dependency_resolution",
+          "next_step": "Restore declared dependencies and lockfile; populate the Cargo cache before offline verification."
+        }
+      ]
+    },
+    {
+      "c_entry": "c:473f24fe63a44d68beca99c1",
+      "name": "add_minimizer",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:f5a3e5ce55d5c6412831b58b",
+      "name": "compute_closed_syncmers",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:f32650577abe9987ae393a8a",
+      "name": "compute_closed_syncmers_naive",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7b1e0638f4cb310ec1c20e74",
+      "name": "base_to_bits",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 4,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    }
+  ]
+}

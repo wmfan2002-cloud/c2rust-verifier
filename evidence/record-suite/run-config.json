@@ -1,0 +1,30 @@
+{
+  "project": "record-suite",
+  "llm_requested": false,
+  "model": null,
+  "k": 4,
+  "max_functions": 30,
+  "max_checks": 160,
+  "max_agent_calls": 12,
+  "rounds": 3,
+  "permutations": 6,
+  "c_flags": [],
+  "c_link_mode": "auto",
+  "record_contract_inference": true,
+  "compile_commands_sha256": null,
+  "timeout_s": 45,
+  "cargo": {
+    "manifest": "Cargo.toml",
+    "package": null,
+    "profile": "release",
+    "features": [],
+    "no_default_features": false
+  },
+  "contract": null,
+  "candidate_pool": 256,
+  "buffer_max_length": 3,
+  "memory_max_elements": 2,
+  "loop_bound": 16,
+  "correspondence_source": "independent inventories and indexed structural/interface retrieval; provenance optional",
+  "scheduling": "uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups"
+}

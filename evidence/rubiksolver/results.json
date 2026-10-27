@@ -1,0 +1,3410 @@
+[
+  {
+    "c_entry": "c:0722c70531cac0816600613a",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:0722c70531cac0816600613a",
+      "members": [
+        "c:0722c70531cac0816600613a",
+        "c:a8ef70937b15c5d277269642",
+        "c:1b0b7ce754b174124071ed97",
+        "c:569e503b8382876d18ecd12d",
+        "c:b44c7b7385326171fb805b5e",
+        "c:fcbae78a5a6ae4e126c33023"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin___memset_chk",
+        "__builtin_expect",
+        "__builtin_object_size",
+        "free",
+        "malloc",
+        "printf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 21,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 21,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 31,
+      "posting_features_examined": 14,
+      "posting_visits": 72,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:78c8ac4072d32ac679114651",
+        "score": 0.514154,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.3333333333333333,
+          "normalized_operations": 0.1,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5384615384615384
+        }
+      },
+      {
+        "rust_id": "rust:bac56989e48fe654773fce30",
+        "score": 0.429091,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.25,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.18181818181818182
+        }
+      },
+      {
+        "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+        "score": 0.417777,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.02631578947368421,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.4,
+          "normalized_operations": 0.1111111111111111,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.6153846153846154
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:78c8ac4072d32ac679114651",
+          "score": 0.514154,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3333333333333333,
+            "normalized_operations": 0.1,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5384615384615384
+          }
+        },
+        {
+          "rust_id": "rust:bac56989e48fe654773fce30",
+          "score": 0.429091,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.18181818181818182
+          }
+        },
+        {
+          "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+          "score": 0.417777,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.02631578947368421,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.4,
+            "normalized_operations": 0.1111111111111111,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6153846153846154
+          }
+        },
+        {
+          "rust_id": "rust:66e1c9a8a46515f22dbea554",
+          "score": 0.39,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+          "score": 0.384894,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.02857142857142857,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.2857142857142857,
+            "normalized_operations": 0.07692307692307693,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:47c3d8e35c1d5ed3ee9ea277",
+          "score": 0.37,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:3bfbcf065b68461ce910a026",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:3bfbcf065b68461ce910a026",
+      "members": [
+        "c:3bfbcf065b68461ce910a026",
+        "c:fbcd328bdb4c9acf370ca51e",
+        "c:c1da86da4dc7d06239864e53",
+        "c:8a3b75183061fd56f149cb15",
+        "c:85e0128304e1f23cde7f23f2",
+        "c:8aadd7165294c66592d44517",
+        "c:cdbbbc92d55ed7f374054377"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin___memcpy_chk",
+        "__builtin___memset_chk",
+        "__builtin_expect",
+        "__builtin_object_size",
+        "free",
+        "malloc",
+        "printf",
+        "strcmp"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 21,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 21,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 46,
+      "posting_features_examined": 25,
+      "posting_visits": 118,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:78c8ac4072d32ac679114651",
+        "score": 0.524595,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.05405405405405406,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.2857142857142857,
+          "normalized_operations": 0.3076923076923077,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.3888888888888889
+        }
+      },
+      {
+        "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+        "score": 0.508696,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0975609756097561,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6,
+          "normalized_operations": 0.45454545454545453,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.625
+        }
+      },
+      {
+        "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+        "score": 0.441064,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.07692307692307693,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.42857142857142855,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.47368421052631576
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:78c8ac4072d32ac679114651",
+          "score": 0.524595,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.05405405405405406,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.2857142857142857,
+            "normalized_operations": 0.3076923076923077,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3888888888888889
+          }
+        },
+        {
+          "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+          "score": 0.508696,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0975609756097561,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6,
+            "normalized_operations": 0.45454545454545453,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.625
+          }
+        },
+        {
+          "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+          "score": 0.441064,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07692307692307693,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.42857142857142855,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.47368421052631576
+          }
+        },
+        {
+          "rust_id": "rust:66e1c9a8a46515f22dbea554",
+          "score": 0.432688,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.09375,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.4,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4375
+          }
+        },
+        {
+          "rust_id": "rust:bac56989e48fe654773fce30",
+          "score": 0.414,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.2,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.125
+          }
+        },
+        {
+          "rust_id": "rust:47c3d8e35c1d5ed3ee9ea277",
+          "score": 0.37,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:8b8dc91b812ff8d9fa6a2667",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:8b8dc91b812ff8d9fa6a2667",
+      "members": [
+        "c:8b8dc91b812ff8d9fa6a2667",
+        "c:85e5ee4faef0cca33b437590",
+        "c:9f17e10842556e24480f864e",
+        "c:13d266ebbaa2c54f89ab0bc2",
+        "c:3f285daa4e96fac47c457767",
+        "c:b3fd679dd2206108e01d5d9d",
+        "c:2600314b82cf3bd9d7d7daa3",
+        "c:7e49e95991a2f68361d40463",
+        "c:b52d07ab489e5014ee226ef8"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "free",
+        "malloc",
+        "printf"
+      ],
+      "truncated_calls": [
+        "adjacent_left",
+        "adjacent_right"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 21,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 21,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 61,
+      "posting_features_examined": 37,
+      "posting_visits": 151,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:78c8ac4072d32ac679114651",
+        "score": 0.572082,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0784313725490196,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.4,
+          "normalized_operations": 0.36363636363636365,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5294117647058824
+        }
+      },
+      {
+        "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+        "score": 0.478073,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.07407407407407407,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.2857142857142857,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.7058823529411765
+        }
+      },
+      {
+        "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+        "score": 0.4186,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.07017543859649122,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.3,
+          "normalized_operations": 0.2727272727272727,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.5
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:78c8ac4072d32ac679114651",
+          "score": 0.572082,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0784313725490196,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.4,
+            "normalized_operations": 0.36363636363636365,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5294117647058824
+          }
+        },
+        {
+          "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+          "score": 0.478073,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07407407407407407,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.2857142857142857,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.7058823529411765
+          }
+        },
+        {
+          "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+          "score": 0.4186,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07017543859649122,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3,
+            "normalized_operations": 0.2727272727272727,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:b936c6e54b16286a85daecc3",
+          "score": 0.417333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06666666666666667,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.7,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:14d5c16c918a059a1c996ffe",
+          "score": 0.416174,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.043478260869565216,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.7,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:6b2eaf1d6f61fdfe4fc20b32",
+          "score": 0.416174,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.043478260869565216,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.7,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:31946e41f939e12c62fd4371",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:31946e41f939e12c62fd4371",
+      "members": [
+        "c:31946e41f939e12c62fd4371",
+        "c:f3ce6636be22ea8b50286117",
+        "c:a8ef70937b15c5d277269642",
+        "c:1b0b7ce754b174124071ed97",
+        "c:b44c7b7385326171fb805b5e",
+        "c:fcbae78a5a6ae4e126c33023",
+        "c:fbcd328bdb4c9acf370ca51e",
+        "c:8a3b75183061fd56f149cb15",
+        "c:85e0128304e1f23cde7f23f2",
+        "c:8aadd7165294c66592d44517",
+        "c:1bed326d1cfce2493ca4822a",
+        "c:3f285daa4e96fac47c457767",
+        "c:1ef61424b421fc4f5996ff05",
+        "c:13d266ebbaa2c54f89ab0bc2",
+        "c:cdbbbc92d55ed7f374054377",
+        "c:016e242e24ea30723610f8ff",
+        "c:b3fd679dd2206108e01d5d9d"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin___memcpy_chk",
+        "__builtin___memset_chk",
+        "__builtin_expect",
+        "__builtin_object_size",
+        "exit",
+        "free",
+        "malloc",
+        "printf"
+      ],
+      "truncated_calls": [
+        "adjacent_cw"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 21,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 21,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 85,
+      "posting_features_examined": 53,
+      "posting_visits": 200,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:78c8ac4072d32ac679114651",
+        "score": 0.595598,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.11475409836065574,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.36363636363636365,
+          "normalized_operations": 0.6153846153846154,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.4090909090909091
+        }
+      },
+      {
+        "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+        "score": 0.487287,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.109375,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.45454545454545453,
+          "normalized_operations": 0.5,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.5454545454545454
+        }
+      },
+      {
+        "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+        "score": 0.438658,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.12121212121212122,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.2727272727272727,
+          "normalized_operations": 0.42857142857142855,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.45454545454545453
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:78c8ac4072d32ac679114651",
+          "score": 0.595598,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.11475409836065574,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.36363636363636365,
+            "normalized_operations": 0.6153846153846154,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4090909090909091
+          }
+        },
+        {
+          "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+          "score": 0.487287,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.109375,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.45454545454545453,
+            "normalized_operations": 0.5,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5454545454545454
+          }
+        },
+        {
+          "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+          "score": 0.438658,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.12121212121212122,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.2727272727272727,
+            "normalized_operations": 0.42857142857142855,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.45454545454545453
+          }
+        },
+        {
+          "rust_id": "rust:bac56989e48fe654773fce30",
+          "score": 0.42638,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.018518518518518517,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.09090909090909091,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.09090909090909091
+          }
+        },
+        {
+          "rust_id": "rust:6b2eaf1d6f61fdfe4fc20b32",
+          "score": 0.417273,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.05172413793103448,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6363636363636364,
+            "normalized_operations": 0.14285714285714285,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.391304347826087
+          }
+        },
+        {
+          "rust_id": "rust:b936c6e54b16286a85daecc3",
+          "score": 0.417273,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.05172413793103448,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6363636363636364,
+            "normalized_operations": 0.14285714285714285,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.391304347826087
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:fcbae78a5a6ae4e126c33023",
+    "c_name": "hash_insert",
+    "c_region": {
+      "entry": "c:fcbae78a5a6ae4e126c33023",
+      "members": [
+        "c:fcbae78a5a6ae4e126c33023"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 38,
+      "posting_features_examined": 30,
+      "posting_visits": 330,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:06be823565deb0d60b2455fb",
+        "score": 0.48,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.5,
+          "body_tokens": 0.3,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 0.5,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5
+        }
+      },
+      {
+        "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+        "score": 0.48,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.3333333333333333,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:f59628cbcae5f0099c1b7944",
+        "score": 0.477163,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.2765957446808511,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:06be823565deb0d60b2455fb",
+          "score": 0.48,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.3,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+          "score": 0.48,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.3333333333333333,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:f59628cbcae5f0099c1b7944",
+          "score": 0.477163,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.2765957446808511,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:1c6bdc191a1b3febd1221df3",
+          "score": 0.450823,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.11904761904761904,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.42857142857142855,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.45454545454545453
+          }
+        },
+        {
+          "rust_id": "rust:6c825601c055cdab925aca48",
+          "score": 0.374391,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.034482758620689655,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:2f2a43951bb20350f6812fae",
+          "score": 0.364857,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.05714285714285714,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        }
+      ]
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:6c825601c055cdab925aca48",
+        "argument_mapping": [
+          {
+            "c_arg": "hash",
+            "rust_arg": "element1"
+          },
+          {
+            "c_arg": "element",
+            "rust_arg": "element2"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'struct hash_struct *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6c825601c055cdab925aca48",
+        "argument_mapping": [
+          {
+            "c_arg": "hash",
+            "rust_arg": "element2"
+          },
+          {
+            "c_arg": "element",
+            "rust_arg": "element1"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'struct hash_struct *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2f2a43951bb20350f6812fae",
+        "argument_mapping": [
+          {
+            "c_arg": "hash",
+            "rust_arg": "ec1"
+          },
+          {
+            "c_arg": "element",
+            "rust_arg": "ec2"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'struct hash_struct *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2f2a43951bb20350f6812fae",
+        "argument_mapping": [
+          {
+            "c_arg": "hash",
+            "rust_arg": "ec2"
+          },
+          {
+            "c_arg": "element",
+            "rust_arg": "ec1"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'struct hash_struct *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:1b0b7ce754b174124071ed97",
+    "c_name": "hash_element_exists",
+    "c_region": {
+      "entry": "c:1b0b7ce754b174124071ed97",
+      "members": [
+        "c:1b0b7ce754b174124071ed97"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "printf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 39,
+      "posting_features_examined": 31,
+      "posting_visits": 329,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+        "score": 0.595196,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.6666666666666666,
+          "body_tokens": 0.47058823529411764,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:f59628cbcae5f0099c1b7944",
+        "score": 0.524048,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.38095238095238093,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:2f2a43951bb20350f6812fae",
+        "score": 0.412,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.16666666666666666,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.4,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.3333333333333333
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+          "score": 0.595196,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.6666666666666666,
+            "body_tokens": 0.47058823529411764,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:f59628cbcae5f0099c1b7944",
+          "score": 0.524048,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.38095238095238093,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:2f2a43951bb20350f6812fae",
+          "score": 0.412,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.16666666666666666,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.4,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:06be823565deb0d60b2455fb",
+          "score": 0.387436,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.28205128205128205,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:1c6bdc191a1b3febd1221df3",
+          "score": 0.34006,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.125,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.0,
+            "normalized_operations": 0.42857142857142855,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:6c825601c055cdab925aca48",
+          "score": 0.336852,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.037037037037037035,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.16666666666666666
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:a8ef70937b15c5d277269642",
+    "c_name": "hash_delete",
+    "c_region": {
+      "entry": "c:a8ef70937b15c5d277269642",
+      "members": [
+        "c:a8ef70937b15c5d277269642"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "free"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 37,
+      "posting_features_examined": 29,
+      "posting_visits": 327,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:f59628cbcae5f0099c1b7944",
+        "score": 0.618938,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.5,
+          "body_tokens": 0.37209302325581395,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.8,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.8
+        }
+      },
+      {
+        "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+        "score": 0.57319,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.45714285714285713,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.8,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.8
+        }
+      },
+      {
+        "rust_id": "rust:2f2a43951bb20350f6812fae",
+        "score": 0.440398,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.16129032258064516,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 0.6666666666666666,
+          "return_type": 1.0,
+          "call_neighborhood": 0.4
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:f59628cbcae5f0099c1b7944",
+          "score": 0.618938,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.37209302325581395,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.8,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.8
+          }
+        },
+        {
+          "rust_id": "rust:9a6de5f69e7efa0d0960b610",
+          "score": 0.57319,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.45714285714285713,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.8,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.8
+          }
+        },
+        {
+          "rust_id": "rust:2f2a43951bb20350f6812fae",
+          "score": 0.440398,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.16129032258064516,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:06be823565deb0d60b2455fb",
+          "score": 0.421083,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.275,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.0,
+            "normalized_operations": 0.6,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6
+          }
+        },
+        {
+          "rust_id": "rust:1c6bdc191a1b3febd1221df3",
+          "score": 0.357613,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.12195121951219512,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.36363636363636365
+          }
+        },
+        {
+          "rust_id": "rust:6c825601c055cdab925aca48",
+          "score": 0.348119,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.03571428571428571,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.2,
+            "interface": 0.6666666666666666,
+            "return_type": 1.0,
+            "call_neighborhood": 0.2
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:a0b0e9c43c572e033471785b",
+    "c_name": "hash_function",
+    "c_region": {
+      "entry": "c:a0b0e9c43c572e033471785b",
+      "members": [
+        "c:a0b0e9c43c572e033471785b"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 16,
+      "posting_features_examined": 11,
+      "posting_visits": 118,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+        "score": 0.305852,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.5,
+          "body_tokens": 0.037037037037037035,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.2,
+          "normalized_operations": 0.25,
+          "interface": 0.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.25
+        }
+      },
+      {
+        "rust_id": "rust:d78cf47935d20124b490112a",
+        "score": 0.276667,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:6c825601c055cdab925aca48",
+        "score": 0.256212,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.09090909090909091,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:d78cf47935d20124b490112a",
+        "argument_mapping": [
+          {
+            "c_arg": "element",
+            "rust_arg": "data"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:d7ee791ab4167b88d04ed4d5",
+          "score": 0.305852,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.037037037037037035,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.2,
+            "normalized_operations": 0.25,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:d78cf47935d20124b490112a",
+          "score": 0.276667,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:6c825601c055cdab925aca48",
+          "score": 0.256212,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.09090909090909091,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:fa9555622c5429f083562a64",
+          "score": 0.256212,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.09090909090909091,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:e45d61ab0dc90b86bc6d0003",
+          "score": 0.254,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.08,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 1.0,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:66e1c9a8a46515f22dbea554",
+          "score": 0.1995,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.05,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.5,
+            "normalized_operations": 0.4,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:2c3fd381d1c8350433e332a0",
+    "c_name": "compare_equal",
+    "c_region": {
+      "entry": "c:2c3fd381d1c8350433e332a0",
+      "members": [
+        "c:2c3fd381d1c8350433e332a0"
+      ],
+      "unresolved_calls": [
+        "strcmp"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 19,
+      "posting_features_examined": 15,
+      "posting_visits": 201,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:6c825601c055cdab925aca48",
+        "score": 0.351111,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.2222222222222222,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 0.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5
+        }
+      },
+      {
+        "rust_id": "rust:fa9555622c5429f083562a64",
+        "score": 0.351111,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.2222222222222222,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 0.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5
+        }
+      },
+      {
+        "rust_id": "rust:030a680bcef9ca36d07053d8",
+        "score": 0.33,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 0.0,
+          "normalized_operations": 0.25,
+          "interface": 0.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.25
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:6c825601c055cdab925aca48",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "element1"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "element2"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6c825601c055cdab925aca48",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "element2"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "element1"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fa9555622c5429f083562a64",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "element1"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "element2"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fa9555622c5429f083562a64",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "element2"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "element1"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2f2a43951bb20350f6812fae",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "ec1"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "ec2"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2f2a43951bb20350f6812fae",
+        "argument_mapping": [
+          {
+            "c_arg": "e1",
+            "rust_arg": "ec2"
+          },
+          {
+            "c_arg": "e2",
+            "rust_arg": "ec1"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:6c825601c055cdab925aca48",
+          "score": 0.351111,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.2222222222222222,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:fa9555622c5429f083562a64",
+          "score": 0.351111,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.2222222222222222,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:030a680bcef9ca36d07053d8",
+          "score": 0.33,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.25,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:e45d61ab0dc90b86bc6d0003",
+          "score": 0.324091,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.18181818181818182,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 1.0,
+            "normalized_operations": 0.5,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        },
+        {
+          "rust_id": "rust:1d0720e05fd3c37e8d0f42f4",
+          "score": 0.318333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.16666666666666666,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.5,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:2f2a43951bb20350f6812fae",
+          "score": 0.309333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.6666666666666666,
+            "body_tokens": 0.2,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.2,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.16666666666666666
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:85e0128304e1f23cde7f23f2",
+    "c_name": "heap_insert",
+    "c_region": {
+      "entry": "c:85e0128304e1f23cde7f23f2",
+      "members": [
+        "c:85e0128304e1f23cde7f23f2",
+        "c:cdbbbc92d55ed7f374054377"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin___memcpy_chk",
+        "__builtin___memset_chk",
+        "__builtin_expect",
+        "__builtin_object_size",
+        "free",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 60,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "retrieved": 60,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 60,
+      "query_features": 52,
+      "posting_features_examined": 42,
+      "posting_visits": 482,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:1c6bdc191a1b3febd1221df3",
+        "score": 0.644365,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.5,
+          "body_tokens": 0.24324324324324326,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 1.0,
+          "normalized_operations": 0.45454545454545453,
+          "interface": 0.5,
+          "return_type": 1.0,
+          "call_neighborhood": 0.8461538461538461
+        }
+      },
+      {
+        "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+        "score": 0.399189,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.17073170731707318,
+          "calls": 0.0,
+          "arity": 0.3333333333333333,
+          "constants": 1.0,
+          "normalized_operations": 0.7272727272727273,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.7692307692307693
+        }
+      },
+      {
+        "rust_id": "rust:cd48cbbab9d0763507eacdb4",
+        "score": 0.383345,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.1794871794871795,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 1.0,
+          "normalized_operations": 0.7272727272727273,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.6153846153846154
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:1c6bdc191a1b3febd1221df3",
+          "score": 0.644365,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.24324324324324326,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 1.0,
+            "normalized_operations": 0.45454545454545453,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.8461538461538461
+          }
+        },
+        {
+          "rust_id": "rust:345e2ed1fb60b4352c5b8a25",
+          "score": 0.399189,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.17073170731707318,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 1.0,
+            "normalized_operations": 0.7272727272727273,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.7692307692307693
+          }
+        },
+        {
+          "rust_id": "rust:cd48cbbab9d0763507eacdb4",
+          "score": 0.383345,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.1794871794871795,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 1.0,
+            "normalized_operations": 0.7272727272727273,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6153846153846154
+          }
+        },
+        {
+          "rust_id": "rust:06be823565deb0d60b2455fb",
+          "score": 0.37972,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.10869565217391304,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.25,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.21428571428571427
+          }
+        },
+        {
+          "rust_id": "rust:3adfe6493c8f73c52361ecaf",
+          "score": 0.361071,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.03571428571428571,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.0,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.21428571428571427
+          }
+        },
+        {
+          "rust_id": "rust:928275ea7a12a30fdb3e0202",
+          "score": 0.361071,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.03571428571428571,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.0,
+            "interface": 0.5,
+            "return_type": 1.0,
+            "call_neighborhood": 0.21428571428571427
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:03adc70770c23efece147bf4",
+    "c_name": "is_smaller",
+    "c_region": {
+      "entry": "c:03adc70770c23efece147bf4",
+      "members": [
+        "c:03adc70770c23efece147bf4"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:2c1a5e39827872146630e0b5",
+    "c_name": "is_smaller2",
+    "c_region": {
+      "entry": "c:2c1a5e39827872146630e0b5",
+      "members": [
+        "c:2c1a5e39827872146630e0b5"
+      ],
+      "unresolved_calls": [
+        "strcmp"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:bdaaa2926e4c37763bd9d9c3",
+    "c_name": "is_better",
+    "c_region": {
+      "entry": "c:bdaaa2926e4c37763bd9d9c3",
+      "members": [
+        "c:bdaaa2926e4c37763bd9d9c3"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:76849a02b9c7c43a32b9b279",
+    "c_name": "hash_function",
+    "c_region": {
+      "entry": "c:76849a02b9c7c43a32b9b279",
+      "members": [
+        "c:76849a02b9c7c43a32b9b279"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:dfdf0bd48597308e03e99ea2",
+    "c_name": "ecube_compare_equal",
+    "c_region": {
+      "entry": "c:dfdf0bd48597308e03e99ea2",
+      "members": [
+        "c:dfdf0bd48597308e03e99ea2",
+        "c:85e5ee4faef0cca33b437590"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b44c7b7385326171fb805b5e",
+    "c_name": "hash_init",
+    "c_region": {
+      "entry": "c:b44c7b7385326171fb805b5e",
+      "members": [
+        "c:b44c7b7385326171fb805b5e"
+      ],
+      "unresolved_calls": [
+        "__builtin___memset_chk",
+        "__builtin_object_size",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'unsigned int (*)( void *)'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:569e503b8382876d18ecd12d",
+    "c_name": "hash_free",
+    "c_region": {
+      "entry": "c:569e503b8382876d18ecd12d",
+      "members": [
+        "c:569e503b8382876d18ecd12d"
+      ],
+      "unresolved_calls": [
+        "free"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct hash_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:8a3b75183061fd56f149cb15",
+    "c_name": "heap_init",
+    "c_region": {
+      "entry": "c:8a3b75183061fd56f149cb15",
+      "members": [
+        "c:8a3b75183061fd56f149cb15"
+      ],
+      "unresolved_calls": [
+        "__builtin___memset_chk",
+        "__builtin_object_size",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bool (*)( void *, void *)'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:c1da86da4dc7d06239864e53",
+    "c_name": "heap_free",
+    "c_region": {
+      "entry": "c:c1da86da4dc7d06239864e53",
+      "members": [
+        "c:c1da86da4dc7d06239864e53"
+      ],
+      "unresolved_calls": [
+        "free"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct heap_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:cdbbbc92d55ed7f374054377",
+    "c_name": "heap_grow",
+    "c_region": {
+      "entry": "c:cdbbbc92d55ed7f374054377",
+      "members": [
+        "c:cdbbbc92d55ed7f374054377"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin___memcpy_chk",
+        "__builtin___memset_chk",
+        "__builtin_expect",
+        "__builtin_object_size",
+        "free",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct heap_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:fbcd328bdb4c9acf370ca51e",
+    "c_name": "heap_delete_min",
+    "c_region": {
+      "entry": "c:fbcd328bdb4c9acf370ca51e",
+      "members": [
+        "c:fbcd328bdb4c9acf370ca51e"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct heap_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:8aadd7165294c66592d44517",
+    "c_name": "heap_is_empty",
+    "c_region": {
+      "entry": "c:8aadd7165294c66592d44517",
+      "members": [
+        "c:8aadd7165294c66592d44517"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct heap_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:98b5b12a8614490c29716934",
+    "c_name": "heap_find_min",
+    "c_region": {
+      "entry": "c:98b5b12a8614490c29716934",
+      "members": [
+        "c:98b5b12a8614490c29716934"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct heap_struct *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:f73d9489112745959068b29d",
+    "c_name": "adjacent_left",
+    "c_region": {
+      "entry": "c:f73d9489112745959068b29d",
+      "members": [
+        "c:f73d9489112745959068b29d"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:6cd47f717166ba5cf3a6f513",
+    "c_name": "adjacent_right",
+    "c_region": {
+      "entry": "c:6cd47f717166ba5cf3a6f513",
+      "members": [
+        "c:6cd47f717166ba5cf3a6f513"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:7e49e95991a2f68361d40463",
+    "c_name": "adjacent_cw",
+    "c_region": {
+      "entry": "c:7e49e95991a2f68361d40463",
+      "members": [
+        "c:7e49e95991a2f68361d40463",
+        "c:f73d9489112745959068b29d",
+        "c:6cd47f717166ba5cf3a6f513"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b52d07ab489e5014ee226ef8",
+    "c_name": "adjacent_ccw",
+    "c_region": {
+      "entry": "c:b52d07ab489e5014ee226ef8",
+      "members": [
+        "c:b52d07ab489e5014ee226ef8",
+        "c:f73d9489112745959068b29d",
+        "c:6cd47f717166ba5cf3a6f513"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:157318de9a7ddfe4d98d88df",
+    "c_name": "populate_initial",
+    "c_region": {
+      "entry": "c:157318de9a7ddfe4d98d88df",
+      "members": [
+        "c:157318de9a7ddfe4d98d88df"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:3f285daa4e96fac47c457767",
+    "c_name": "populate_specific",
+    "c_region": {
+      "entry": "c:3f285daa4e96fac47c457767",
+      "members": [
+        "c:3f285daa4e96fac47c457767"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color (*)[8]'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:9f17e10842556e24480f864e",
+    "c_name": "cube_free",
+    "c_region": {
+      "entry": "c:9f17e10842556e24480f864e",
+      "members": [
+        "c:9f17e10842556e24480f864e"
+      ],
+      "unresolved_calls": [
+        "free"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:1ef61424b421fc4f5996ff05",
+    "c_name": "cube_hash",
+    "c_region": {
+      "entry": "c:1ef61424b421fc4f5996ff05",
+      "members": [
+        "c:1ef61424b421fc4f5996ff05"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:f3ce6636be22ea8b50286117",
+    "c_name": "ecube_init",
+    "c_region": {
+      "entry": "c:f3ce6636be22ea8b50286117",
+      "members": [
+        "c:f3ce6636be22ea8b50286117",
+        "c:1ef61424b421fc4f5996ff05",
+        "c:13d266ebbaa2c54f89ab0bc2"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:016e242e24ea30723610f8ff",
+    "c_name": "cube_clone",
+    "c_region": {
+      "entry": "c:016e242e24ea30723610f8ff",
+      "members": [
+        "c:016e242e24ea30723610f8ff"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:1bed326d1cfce2493ca4822a",
+    "c_name": "new_cube_rotate_face",
+    "c_region": {
+      "entry": "c:1bed326d1cfce2493ca4822a",
+      "members": [
+        "c:1bed326d1cfce2493ca4822a",
+        "c:016e242e24ea30723610f8ff",
+        "c:b3fd679dd2206108e01d5d9d",
+        "c:7e49e95991a2f68361d40463"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "malloc"
+      ],
+      "truncated_calls": [
+        "adjacent_left",
+        "adjacent_right"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b3fd679dd2206108e01d5d9d",
+    "c_name": "rotate_face",
+    "c_region": {
+      "entry": "c:b3fd679dd2206108e01d5d9d",
+      "members": [
+        "c:b3fd679dd2206108e01d5d9d",
+        "c:7e49e95991a2f68361d40463",
+        "c:f73d9489112745959068b29d",
+        "c:6cd47f717166ba5cf3a6f513"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:4e22ecf8f931dd6834701821",
+    "c_name": "print_cube",
+    "c_region": {
+      "entry": "c:4e22ecf8f931dd6834701821",
+      "members": [
+        "c:4e22ecf8f931dd6834701821"
+      ],
+      "unresolved_calls": [
+        "printf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:85e5ee4faef0cca33b437590",
+    "c_name": "cube_compare_equal",
+    "c_region": {
+      "entry": "c:85e5ee4faef0cca33b437590",
+      "members": [
+        "c:85e5ee4faef0cca33b437590"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:13d266ebbaa2c54f89ab0bc2",
+    "c_name": "find_entropy",
+    "c_region": {
+      "entry": "c:13d266ebbaa2c54f89ab0bc2",
+      "members": [
+        "c:13d266ebbaa2c54f89ab0bc2"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'color **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:2600314b82cf3bd9d7d7daa3",
+    "c_name": "test_adj_functions",
+    "c_region": {
+      "entry": "c:2600314b82cf3bd9d7d7daa3",
+      "members": [
+        "c:2600314b82cf3bd9d7d7daa3",
+        "c:b52d07ab489e5014ee226ef8",
+        "c:7e49e95991a2f68361d40463",
+        "c:f73d9489112745959068b29d",
+        "c:6cd47f717166ba5cf3a6f513"
+      ],
+      "unresolved_calls": [
+        "__assert_rtn",
+        "__builtin_expect",
+        "printf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  }
+]

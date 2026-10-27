@@ -1,0 +1,3 @@
+Personal paths replaced by portable placeholders. Original raw artifact hashes refer to raw artifacts on the test machine, not the redacted exports. The release manifest hashes the actual distributed files. Complete logical evidence for record and C linking examples is included; reproduce native binaries with the supplied sources/toolchains. Development/failing iterations are excluded from release claims.
+
+An additional [publication validation](publication-check/README.md) records the 27 October 2026 self-test rerun from the prepared Git checkout. The original release evaluation and report are dated 26 October 2026.

@@ -1,0 +1,37 @@
+{
+  "kind": "hand-written renamed/restructured validation fixture, not a real repository benchmark",
+  "pairs": {
+    "mix_bytes": "transform_bytes",
+    "sum_words": "aggregate_signed",
+    "first_word": "head_word",
+    "copy_words": "duplicate_values",
+    "fill_bytes": "paint",
+    "increment_ref": "adjust_counter",
+    "toggle_word": "alter_word",
+    "masked_shift": "shift_bounded",
+    "count_bits": "bit_population",
+    "safe_div": "quotient_nonzero",
+    "swap_words": "exchange_values",
+    "conditional_write": "maybe_update",
+    "struct_total": "record_total",
+    "create_buffer": "allocate_bytes"
+  },
+  "supported_expected": [
+    "mix_bytes",
+    "sum_words",
+    "first_word",
+    "copy_words",
+    "fill_bytes",
+    "increment_ref",
+    "toggle_word",
+    "masked_shift",
+    "count_bits",
+    "safe_div",
+    "swap_words",
+    "conditional_write",
+    "struct_total"
+  ],
+  "unresolved_expected": [
+    "create_buffer"
+  ]
+}

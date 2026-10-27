@@ -1,0 +1,450 @@
+"""Compile and verify a proposed scalar correspondence against original sources.
+
+The matcher is an untrusted proposer: its only executable effect is selecting a
+source symbol and a bijection between typed parameters. All adapters below are
+fixed templates. A proof establishes the selected scalar observation on the
+compiled target, never that a candidate is the intended repository mapping.
+"""
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+
+HERE = Path(__file__).resolve().parent
+IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+C_TYPES = {
+    "int8_t": "i8", "uint8_t": "u8", "signed char": "i8", "unsigned char": "u8",
+    "int16_t": "i16", "uint16_t": "u16", "short": "i16", "short int": "i16",
+    "signed short": "i16", "signed short int": "i16", "unsigned short": "u16",
+    "unsigned short int": "u16", "int32_t": "i32", "uint32_t": "u32",
+    "int": "i32", "signed": "i32", "signed int": "i32", "unsigned": "u32",
+    "unsigned int": "u32", "int64_t": "i64", "uint64_t": "u64",
+    "long long": "i64", "long long int": "i64", "signed long long": "i64",
+    "signed long long int": "i64", "unsigned long long": "u64",
+    "unsigned long long int": "u64", "_Bool": "bool", "bool": "bool", "double": "f64",
+}
+C_CANONICAL = {**{f"{s}{n}": f"{'u' if s == 'u' else ''}int{n}_t"
+                 for s in ("i", "u") for n in (8, 16, 32, 64)},
+               "bool": "_Bool", "f64": "double"}
+RUST_TYPES = set(C_CANONICAL)
+SCOPE = ("Equality of the selected scalar return observation for all inputs in the "
+         "compiled C-defined domain, under the exact typed argument bijection; compiled target only")
+EXCLUDES = ["whole-program equivalence", "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge", "heap or global-state equivalence", "I/O traces",
+            "floating exception flags and traps", "independent proof-certificate checking"]
+
+
+def _write(path: Path, value):
+    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
+
+
+def _hash(path: Path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _tree_hashes(root: Path):
+    """Track project source/build inputs; system headers remain trusted inputs."""
+    return {str(p.relative_to(root)): _hash(p) for p in sorted(root.rglob("*"))
+            if p.is_file() and not any(x in {"target", ".git", "__pycache__"} for x in p.relative_to(root).parts)
+            and (p.suffix in {".c", ".h", ".rs", ".toml", ".inc"} or p.name in {"Cargo.lock","compile_commands.json"})}
+
+
+def _scalar_type(value: str, language: str):
+    if not isinstance(value, str):
+        raise ValueError("missing scalar type")
+    value = " ".join(value.split())
+    if language == "C":
+        # Top-level qualifiers do not change value parameter/return types.
+        value = re.sub(r"\b(?:const|volatile)\b", "", value)
+        value = " ".join(value.split())
+        result = C_TYPES.get(value)
+    else:
+        result = (("u" if value == "usize" else "i") + str(ctypes.sizeof(ctypes.c_void_p)*8)) if value in {"usize", "isize"} else (value if value in RUST_TYPES else None)
+    if result is None:
+        raise ValueError(f"unsupported or target-dependent {language} scalar type: {value!r}")
+    return result
+
+
+def _c_type(nominal, desugared=""):
+    try:
+        return _scalar_type(nominal, "C")
+    except ValueError:
+        if not desugared:
+            raise
+        # Clang supplies alias desugaring. Compiler assertions in the adapter
+        # independently validate width, kind and signedness on the actual target.
+        host_long = {"long": "i", "long int": "i", "unsigned long": "u", "unsigned long int": "u"}
+        if desugared in host_long:
+            return host_long[desugared] + str(ctypes.sizeof(ctypes.c_long)*8)
+        return _scalar_type(desugared, "C")
+
+
+def scalar_input_support(fn):
+    """Scheduling hint only; the actual adapter, IR and contract still need checking."""
+    try:
+        for p in fn.get('params', []):
+            _c_type(p.get('type'),p.get('desugared_type',''))
+        output=_c_type(fn.get('return_type','').split('(',1)[0].strip(),fn.get('return_desugared_type',''))
+        if output=='f64':raise ValueError('floating outputs require an explicit observation policy')
+        return {'eligible':True,'scope':'signature only; no behavior or correspondence established'}
+    except (ValueError,TypeError,AttributeError) as exc:
+        return {'eligible':False,'reason':str(exc)}
+
+
+def _signature(c_fn, r_fn, mapping, *, crate_context=False):
+    for language, fn in (("C", c_fn), ("Rust", r_fn)):
+        if not isinstance(fn, dict) or not IDENTIFIER.fullmatch(str(fn.get("name", ""))):
+            raise ValueError(f"{language} symbol must be a plain identifier")
+        if fn.get("receiver") or fn.get("is_method"):
+            raise ValueError("methods and receivers require a state relation and are unsupported")
+        if language == "Rust" and any(re.search(r"\bcfg(?:_attr)?\b", str(attr))
+                                      for attr in fn.get("attributes", [])):
+            raise ValueError("conditional Rust definitions require compiler-resolved source identity")
+        qualified = fn.get("qualified_name")
+        allowed_qualified = {fn["name"]}
+        if language == "C":
+            # Static C definitions use file-qualified inventory IDs, but are
+            # still ordinary local symbols in their included translation unit.
+            allowed_qualified.add(str(fn.get("file", "")) + "::" + fn["name"])
+        if language == "Rust" and crate_context and fn.get("scope_kinds") and all(k == "mod" for k in fn["scope_kinds"]):
+            if qualified and all(IDENTIFIER.fullmatch(x) for x in qualified.split("::")):
+                allowed_qualified.add(qualified)
+        if qualified and qualified not in allowed_qualified:
+            raise ValueError("nested or qualified symbols require a module-aware adapter")
+    c_params, r_params = c_fn.get("params"), r_fn.get("params")
+    if not isinstance(c_params, list) or not isinstance(r_params, list):
+        raise ValueError("both parameter inventories are required")
+    for language, params in (("C", c_params), ("Rust", r_params)):
+        names = [p.get("name") for p in params if isinstance(p, dict)]
+        if len(names) != len(params) or any(not isinstance(n, str) or not IDENTIFIER.fullmatch(n)
+                                         or n == "self" for n in names) or len(set(names)) != len(names):
+            raise ValueError(f"{language} parameter names must be unique plain identifiers")
+    if not isinstance(mapping, list) or len(mapping) != len(c_params) or len(mapping) != len(r_params):
+        raise ValueError("argument mapping must be a complete bijection")
+    if any(not isinstance(p, dict) or set(p) - {"c_arg", "rust_arg"} for p in mapping):
+        raise ValueError("argument mapping allows only c_arg and rust_arg identifiers")
+    c_names = [p["name"] for p in c_params]
+    r_names = [p["name"] for p in r_params]
+    if sorted(p.get("c_arg", "") for p in mapping) != sorted(c_names) or sorted(
+            p.get("rust_arg", "") for p in mapping) != sorted(r_names):
+        raise ValueError("argument mapping must cover each parameter exactly once")
+    c_types = [_c_type(p.get("type"), p.get("desugared_type", "")) for p in c_params]
+    r_types = [_scalar_type(p.get("type"), "Rust") for p in r_params]
+    r_to_c = {p["rust_arg"]: c_names.index(p["c_arg"]) for p in mapping}
+    for index, name in enumerate(r_names):
+        if r_types[index] != c_types[r_to_c[name]]:
+            raise ValueError("argument mapping must preserve width, signedness, and scalar kind")
+    c_return = c_fn.get("return_type", "")
+    if not isinstance(c_return, str):
+        raise ValueError("missing C return type")
+    # Clang's inventory stores the complete function type, e.g. uint64_t (uint64_t).
+    if "(" in c_return:
+        c_return = c_return.split("(", 1)[0].strip()
+    output = _c_type(c_return, c_fn.get("return_desugared_type", ""))
+    rust_output = _scalar_type(r_fn.get("return_type"), "Rust")
+    if output == "f64" or rust_output == "f64":
+        raise ValueError("floating outputs require an explicit observation policy")
+    if output != rust_output:
+        raise ValueError("return types must preserve width, signedness, and scalar kind")
+    return c_types, r_types, output, [r_to_c[name] for name in r_names]
+
+
+def _source(root: Path, fn: dict):
+    value = fn.get("file")
+    if not isinstance(value, str):
+        raise ValueError("source path is required")
+    path = (root / value).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError("source must be an existing file within the selected project root")
+    return path
+
+
+def _adapters(c_fn, r_fn, c_path, r_path, c_types, r_types, output, permutation):
+    args = [f"arg{i}" for i in range(len(c_types))]
+    c_input = [C_CANONICAL[t] for t in c_types]
+    nominal_inputs = [p["type"] for p in c_fn['params']]
+    nominal_output = c_fn['return_type'].split('(',1)[0].strip()
+    for nominal in nominal_inputs + [nominal_output]:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_ ]*",nominal):
+            raise ValueError('unsupported nominal C scalar spelling')
+    c_signature = ", ".join(nominal_inputs) or "void"
+    c = "#include <stdint.h>\n#include <stdbool.h>\n#include " + json.dumps(str(c_path)) + "\n"
+    c += (f"_Static_assert(__builtin_types_compatible_p(__typeof__(&{c_fn['name']}), "
+          f"{nominal_output} (*)({c_signature})), \"C signature differs from inventory\");\n")
+    for nominal, ty in zip(nominal_inputs + [nominal_output], c_types + [output]):
+        c += f'_Static_assert(sizeof({nominal}) == sizeof({C_CANONICAL[ty]}), "alias width mismatch");\n'
+        if ty in {"bool", "f64"}:
+            c += f'_Static_assert(__builtin_types_compatible_p({nominal}, {C_CANONICAL[ty]}), "scalar kind mismatch");\n'
+        else:
+            c += f'_Static_assert(__builtin_classify_type(({nominal})0) == 1 && !__builtin_types_compatible_p({nominal}, _Bool), "integer kind mismatch");\n'
+            comparison = '<' if ty.startswith('i') else '>'
+            c += f'_Static_assert((({nominal})-1) {comparison} 0, "alias signedness mismatch");\n'
+    for ty in set(c_types + [output]) - {"bool", "f64"}:
+        c += f'_Static_assert(sizeof({C_CANONICAL[ty]}) * __CHAR_BIT__ == {ty[1:]}, "integer width mismatch");\n'
+    params = ", ".join(f"{t} {a}" for t, a in zip(c_input, args)) or "void"
+    c += f"{C_CANONICAL[output]} automatch_entry({params}) {{ return {c_fn['name']}({', '.join(args)}); }}\n"
+    # The bridge is inside the original module, making its private free functions
+    # callable without changing the source or cloning any algorithm body.
+    r = "mod original {\ninclude!(" + json.dumps(str(r_path)) + ");\n"
+    rparams = ", ".join(f"{a}: {t}" for a, t in zip(args, c_types))
+    r += f"#[no_mangle]\npub extern \"C\" fn automatch_entry({rparams}) -> {output} {{\n"
+    r += f"let target: fn({', '.join(p['type'] for p in r_fn['params'])}) -> {r_fn['return_type']} = {r_fn['name']};\n"
+    for nominal, ty in zip([p['type'] for p in r_fn['params']] + [r_fn['return_type']], r_types + [output]):
+        if nominal in {'usize','isize'}:
+            r += f'const _: () = assert!(core::mem::size_of::<{nominal}>() * 8 == {ty[1:]});\n'
+    arguments = [args[i] + (f" as {p['type']}" if p['type'] in {'usize','isize'} else '') for i,p in zip(permutation,r_fn['params'])]
+    cast = f" as {output}" if r_fn['return_type'] in {'usize','isize'} else ''
+    r += "target(" + ", ".join(arguments) + ")" + cast + "\n}\n}\n"
+    return c, r
+
+
+def _execute(argv, remaining, log, *, cwd=None):
+    started = time.monotonic()
+    row = {"command": list(map(str, argv)), "returncode": None, "log": str(log)}
+    try:
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(argv, 0)
+        with log.open("wb") as stream:
+            process = subprocess.Popen(argv, stdout=stream, stderr=subprocess.STDOUT, cwd=cwd,
+                                       start_new_session=(os.name == "posix"))
+            try:
+                row["returncode"] = process.wait(timeout=remaining)
+            except BaseException:
+                try:
+                    if os.name == "posix":
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                raise
+    except subprocess.TimeoutExpired:
+        row["reason"] = "total candidate verification timeout"
+    except OSError as exc:
+        row["reason"] = str(exc)
+    row["seconds"] = round(time.monotonic() - started, 3)
+    return row
+
+
+def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, scalar_loop_bound=16) -> dict:
+    """Verify one untrusted candidate with compiler-checked generated adapters.
+
+    Set AUTOMATCH_SOLVER_PYTHON to a Python interpreter containing cvc5 if it is
+    not installed in the calling interpreter. No package is installed implicitly.
+    Every failed/refused stage returns UNKNOWN and preserves inspectable logs.
+    """
+    if isinstance(mapping,dict) and mapping.get('kind')=='flat_record' and _record_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by record inference'}
+        from .records import verify as verify_record
+        return verify_record(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='bounded_memory' and _memory_obligation is None:
+        if contract is not None:
+            return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by memory inference'}
+        from .memory import verify as verify_memory
+        return verify_memory(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='readonly_byte_buffer' and _buffer_obligation is None:
+        if contract is not None:
+            return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by buffer inference'}
+        from .buffer import verify as verify_buffer
+        return verify_buffer(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    result = {"status": "UNKNOWN", "backend": "original-source-scalar-llvm-smt",
+              "scope": SCOPE, "excludes": EXCLUDES, "coverage_discharged": False,
+              "candidate": {"c": c_fn, "rust": r_fn, "argument_mapping": mapping}}
+    out = Path(out).resolve()
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        result["reason"] = "output directory is nonempty; stale evidence is refused"
+        return result
+    out.mkdir(parents=True, exist_ok=True)
+    commands = []
+    started = time.monotonic()
+    deadline = started + max(0.0, float(timeout_s))
+    roots = {"c": Path(c_root).resolve(), "rust": Path(rust_root).resolve()}
+    initial = None
+    try:
+        from .contracts import validate
+        if _record_obligation is not None:
+            from .records import contract as record_contract
+            result['observation_contract']=record_contract(mapping)
+            result['scope']='Return and final logical flat-record fields; all declared integer field values; source representation observations refused; compiled host only'
+            result['backend']='logical-flat-record-llvm-smt'
+        elif _memory_obligation is not None:
+            from .memory import contract as memory_contract, lengths as memory_lengths
+            if _memory_obligation['extents'] not in list(memory_lengths(mapping)): raise ValueError('invalid memory extent obligation')
+            result['observation_contract']=memory_contract(mapping)
+            result['scope']='Bounded return and final memory equality; access/arithmetic safety and termination; compiled host only'
+            result['backend']='fixed-extent-memory-llvm-smt'
+        elif _buffer_obligation is None:
+            result["observation_contract"] = validate(contract,scalar_loop_bound)
+        else:
+            from .buffer import contract as buffer_contract
+            result["observation_contract"]=buffer_contract(mapping)
+            result['scope']='Bounded read-only byte-buffer return equality and access safety; compiled host only'
+            result['backend']='fixed-length-readonly-buffer-llvm-smt'
+            if type(_buffer_obligation['length'])!=int or not 0<=_buffer_obligation['length']<=mapping['max_length']:
+                raise ValueError('invalid buffer obligation length')
+        flags = list(c_fn.get("compile_flags",[])) + ([] if c_flags is None else c_flags)
+        if not isinstance(flags, list) or any(not isinstance(flag, str) or "\0" in flag for flag in flags):
+            raise ValueError("c_flags must be a list of strings")
+        result["build_configuration"] = {"c_flags": flags, "rust_edition": "2021"}
+        use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()
+        if _record_obligation is not None:
+            from .records import plan as record_plan
+            plan=record_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _memory_obligation is not None:
+            from .memory import plan as memory_plan
+            plan=memory_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']*len(mapping['buffers'])+plan['c_types'];r_types=['ptr']*len(mapping['buffers'])+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _buffer_obligation is None:
+            c_types, r_types, output, permutation = _signature(c_fn, r_fn, mapping, crate_context=use_crate)
+        else:
+            from .buffer import plan as buffer_plan
+            plan=buffer_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None:
+            from .contracts import bind_ranges
+            bind_ranges(result['observation_contract'],c_types)
+        c_path, r_path = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)
+        for language, fn, path in (("C", c_fn, c_path), ("Rust", r_fn, r_path)):
+            inventory_hash = fn.get("source_sha256")
+            if inventory_hash and inventory_hash != _hash(path):
+                raise ValueError(language + " source inventory is stale: source_sha256 differs")
+        initial = {language: _tree_hashes(root) for language, root in roots.items()}
+        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None:
+            result['scope']='Scalar return equivalence within the explicit integer input ranges; all-input operation safety; compiled host only'
+        result["contract"] = {"inputs_in_c_parameter_order": c_types, "output": output,
+                              "rust_argument_indices": permutation, "domain": "all C-defined inputs"}
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
+        _write(out / "source-sha256.json", initial)
+        if _record_obligation is not None:
+            from .records import adapters as record_adapters
+            c_text,r_text,memory_spec=record_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
+            result['contract']['domain']='all logical integer field and scalar values'
+            result['contract']['allocations']=memory_spec['allocations']
+        elif _memory_obligation is not None:
+            from .memory import adapters as memory_adapters
+            c_text,r_text,memory_spec=memory_adapters(c_fn,r_fn,c_path,r_path,mapping,_memory_obligation['extents'],use_crate)
+            result['contract']['domain']='all initialized memory and scalar values for the recorded extents'
+            result['contract']['allocations']=memory_spec['allocations']
+        elif _buffer_obligation is None:
+            c_text, r_text = _adapters(c_fn, r_fn, c_path, r_path, c_types, r_types, output, permutation)
+        else:
+            from .buffer import adapters as buffer_adapters
+            c_text,r_text,_=buffer_adapters(c_fn,r_fn,c_path,r_path,mapping,_buffer_obligation['length'],use_crate)
+            result['contract']['domain']='all byte/scalar values for the recorded fixed buffer length'
+            result['contract']['buffer_length']=_buffer_obligation['length']
+        (out / "adapter.c").write_text(c_text)
+        (out / "adapter.rs").write_text(r_text)
+        use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()
+        clang, rustc = shutil.which("clang"), shutil.which("rustc")
+        if not clang or not rustc:
+            raise ValueError("clang and rustc are required")
+        result["build_configuration"]["c_native_exports"] = "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors"
+        result["toolchains"] = {}
+        for tool, path in (("clang", clang), ("rustc", rustc)):
+            log = out / (tool + "-version.log")
+            row = _execute([path, "--version"], deadline - time.monotonic(), log)
+            commands.append(row)
+            _write(out / "commands.json", commands)
+            if row["returncode"] != 0:
+                raise ValueError("toolchain version query failed or timed out: " + tool)
+            result["toolchains"][tool] = {"path": path, "version": log.read_text()}
+        if sys.platform == "darwin":
+            shared, extension = ["-dynamiclib", "-Wl,-dead_strip", "-Wl,-exported_symbol,_automatch_entry"], ".dylib"
+        elif sys.platform.startswith("linux"):
+            (out / "c-exports.map").write_text("{ global: automatch_entry; local: *; };\n")
+            shared, extension = ["-shared", "-fPIC", "-Wl,--gc-sections", "-Wl,--no-undefined", "-Wl,--version-script=" + str(out / "c-exports.map")], ".so"
+        else:
+            raise ValueError("native replay currently supports macOS and Linux")
+        cc = [clang, "-std=c11", *flags, "-O2", "-fno-vectorize", "-fno-slp-vectorize",
+              "-I", str(roots["c"]), "-I", str(c_path.parent)]
+        rc = [rustc, "--edition=2021", "--crate-name=automatch_candidate", "-C", "opt-level=3",
+              "-C", "no-vectorize-loops", "-C", "no-vectorize-slp"]
+        build = [
+            (cc + ["-S", "-emit-llvm", str(out / "adapter.c"), "-o", str(out / "c.ll")], "c-ir"),
+            (rc + ["--crate-type=lib", "--emit=llvm-ir", str(out / "adapter.rs"), "-o", str(out / "rust.ll")], "rust-ir"),
+            (cc + ["-ffunction-sections", "-fdata-sections"] + shared + [str(out / "adapter.c"), "-o", str(out / ("c" + extension))], "c-native"),
+            (rc + ["--crate-type=cdylib", str(out / "adapter.rs"), "-o", str(out / ("rust" + extension))], "rust-native"),
+        ]
+        if c_fn.get('link_units'):
+            from .link_c import build as build_linked_c
+            result['build_configuration']['c_link']=build_linked_c(roots['c'],c_fn,out,clang,[] if c_flags is None else c_flags,_execute,deadline,shared,extension)
+            build=[(argv,label) for argv,label in build if not label.startswith('c-')]
+        if use_crate:
+            build = [(argv, label) for argv, label in build if not label.startswith("rust-")]
+        for argv, label in build:
+            row = _execute(argv, deadline - time.monotonic(), out / (label + ".log"))
+            commands.append(row)
+            _write(out / "commands.json", commands)
+            if row["returncode"] != 0:
+                raise ValueError(("build timeout at " if "timeout" in row.get("reason", "") else "build failed at ") + label)
+        if use_crate:
+            from .crate import build as build_crate
+            bridge = r_text.split("#[no_mangle]", 1)[1].rsplit("}", 1)[0]
+            bridge = "#[unsafe(no_mangle)]" + bridge
+            result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})
+        worker = HERE / ("vendor/memory_worker.py" if _record_obligation is not None or _memory_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
+        spec = {"function": {"inputs": c_types, "output": output}, "symbol": "automatch_entry",
+                "directory": str(out), "extension": extension,
+                "timeout_ms": max(1, int((deadline - time.monotonic()) * 1000))}
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None:
+            from .contracts import bind_ranges
+            spec['input_ranges']=bind_ranges(result['observation_contract'],c_types)
+            termination=result['observation_contract']['termination']
+            spec['loop_bound']=termination['block_repeat_bound'] if isinstance(termination,dict) else 0
+        if _record_obligation is not None or _memory_obligation is not None:spec.update(memory_allocations=memory_spec['allocations'],loop_bound=mapping['loop_bound'])
+        if _buffer_obligation is not None:spec['buffer_length']=_buffer_obligation['length']
+        _write(out / "worker-input.json", spec)
+        python = os.environ.get("AUTOMATCH_SOLVER_PYTHON", sys.executable)
+        row = _execute([python, str(worker), "--worker", str(out / "worker-input.json")],
+                       deadline - time.monotonic(), out / "worker.log")
+        commands.append(row)
+        _write(out / "commands.json", commands)
+        if row["returncode"] != 0:
+            raise ValueError("solver/native replay worker timeout" if "timeout" in row.get("reason", "") else "solver/native replay worker failed")
+        checked = json.loads((out / "worker-result.json").read_text())
+        result.update(checked)
+        if result["status"] not in {"UNKNOWN", "PROVED_SCOPED", "DIFFERENT"}:
+            raise ValueError("invalid backend status")
+        if result["status"] != "UNKNOWN" and not (result.get("native_validation", {}).get("all_agree")
+                                                  and result.get("query_replay", {}).get("matches")):
+            raise ValueError("backend validation evidence is incomplete")
+        if result["status"] == "DIFFERENT" and not result.get("counterexample", {}).get("confirmed"):
+            raise ValueError("counterexample was not confirmed by native replay")
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        result.update(status="UNKNOWN", reason=str(exc))
+    finally:
+        if initial is not None:
+            try:
+                unchanged = initial == {language: _tree_hashes(root) for language, root in roots.items()}
+            except OSError:
+                unchanged = False
+            result["source_inputs_unchanged"] = unchanged
+            if not unchanged:
+                result.update(status="UNKNOWN", reason="project source/build inputs changed during verification")
+        result["seconds"] = round(time.monotonic() - started, 3)
+        result["artifacts"] = {"directory": str(out), "result": str(out / "result.json")}
+        result["trusted_components"] = ["compiler and system/build dependencies", "fixed typed adapter templates",
+                                        "restricted LLVM interpreter", "cvc5", "native replay ABI"]
+        result["checker_sha256"] = {str(p.relative_to(HERE)): _hash(p) for p in [Path(__file__),
+                                        HERE / "vendor/scalar_worker.py", HERE / "vendor/verify_ir.py", HERE / "buffer.py",
+                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py"]}
+        result["untracked_build_inputs"] = "System headers and dependencies outside the project roots remain trusted."
+        from .diagnostics import diagnose
+        result["diagnosis"] = diagnose(result, out)
+        _write(out / "result.json", result)
+        _write(out / "artifact-sha256.json", {str(p.relative_to(out)): _hash(p) for p in sorted(out.rglob("*"))
+                                             if p.is_file() and p.name != "artifact-sha256.json"})
+    return result

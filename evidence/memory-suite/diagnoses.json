@@ -1,0 +1,13 @@
+{
+  "counts": {
+    "scoped_proof": 15,
+    "replayed_candidate_difference": 4,
+    "contract_safety_or_termination_unestablished": 1
+  },
+  "details": {
+    "scoped_proof": 15,
+    "replayed_candidate_difference": 4,
+    "all_input_safety_obligation_failed": 1
+  },
+  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
+}

@@ -1,0 +1,6179 @@
+[
+  {
+    "c_entry": "c:63d1910db60f99c79a08227c",
+    "c_name": "mmed3",
+    "c_region": {
+      "entry": "c:63d1910db60f99c79a08227c",
+      "members": [
+        "c:63d1910db60f99c79a08227c"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "PROVED_SCOPED_CANDIDATE",
+    "correspondence": "AMBIGUOUS_VERIFIED_CANDIDATES",
+    "attempts": [
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00001",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "a"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "b"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "c"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              0,
+              1,
+              2
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "e08a144ba91e9ee5e4c9aefc4f035e502ab29cee9424af045b5fc50ce1e30c8b"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "a828ecea654afe451fb27cab3ba4f898d0c2d274da9924548f1b9a0e47fcd037",
+            "rust": "2e8dadebb25a330a3146400d4c9bb382c3f072660dd46a2513ae02fa2d8ac18c"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 2.863,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00001",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00001/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00002",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "a"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "c"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "b"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              0,
+              2,
+              1
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "91c3145c7281efd07ad57212e987634436a64f3efd7223b707a134d49eaaa8ce"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "f66407bd036ed558343e859eedf2e468eb0aef129be0c3f123ec877784476ee5",
+            "rust": "941c2dca6e24efcd4d9b4ee4af95a01f125d9ff71be33e07a2cc398d24b69f33"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 2.603,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00002",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00002/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00003",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "b"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "a"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "c"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              1,
+              0,
+              2
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "e3d96bbd526b3198d58bc6d2c2279a7aab4438e25ab868a10364861178c87fab"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "1c4c4d43d8cf8698987c02e2a00aa95c018d9b596aa849c5d2ab78414169f4de",
+            "rust": "c2ff899659c29168051bff55847bdfbec4fcd8add41e403c582fdf71e3bbe8db"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 3.552,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00003",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00003/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "a"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00004",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "c"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "b"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "a"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              2,
+              1,
+              0
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "ae5bd7da73cff317bb5236ad272432640ff667f96f2caaa8735a2c169d2fdaea"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "bdf18f18b393123078c27c9e59747f46f8d0f6453e14ffd78f97d008d636945c",
+            "rust": "ba89ddf4d6eacce4f8866e477378104301addddc3b3d910f5375bfe5f2f89fd3"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 2.792,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00004",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00004/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "a"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00005",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "b"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "c"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "a"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              2,
+              0,
+              1
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "b55e670472e6dfb015bf377f26e2c612a6bf1beebb42e56452a14d514028ae24"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "f93ea7c9557c29c57756e1b1c37634c3569dde18ea18066a327cbdccf5173981",
+            "rust": "b46b9701b97aa1cb187e9962d9fa728e35773d56a50e7cb6fb6b38cb7018001a"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 2.676,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00005",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00005/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "rust_region": [
+          "rust:c388121cdc36e66c91aeadb1"
+        ],
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "origin": "bounded-search",
+        "artifact_directory": "checks/00006",
+        "verification": {
+          "status": "PROVED_SCOPED",
+          "backend": "original-source-scalar-llvm-smt",
+          "scope": "Equality of the selected scalar return observation for all inputs in the compiled C-defined domain, under the exact typed argument bijection; compiled target only",
+          "excludes": [
+            "whole-program equivalence",
+            "proof that a candidate is the intended code correspondence",
+            "coverage-region discharge",
+            "heap or global-state equivalence",
+            "I/O traces",
+            "floating exception flags and traps",
+            "independent proof-certificate checking"
+          ],
+          "coverage_discharged": false,
+          "candidate": {
+            "c": {
+              "name": "mmed3",
+              "file": "blocksort.c",
+              "line": 583,
+              "return_type": "UChar",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "b",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                },
+                {
+                  "name": "c",
+                  "type": "UChar",
+                  "desugared_type": "unsigned char"
+                }
+              ],
+              "callees": [],
+              "structs": [],
+              "is_static": true,
+              "body": "{\n   UChar t;\n   if (a > b) { t = a; a = b; b = t; };\n   if (b > c) {\n      b = c;\n      if (a > b) b = a;\n   }\n   return b;\n}",
+              "stable_id": "c:63d1910db60f99c79a08227c",
+              "qualified_name": "blocksort.c::mmed3",
+              "end_line": 592,
+              "receiver": null,
+              "source_sha256": "6aa2b439730e4c52b563a6fbe7c184fb77a52c7bda6e456eba3bf0465e655686",
+              "language": "c",
+              "column": 7,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "unsigned char",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "c:63d1910db60f99c79a08227c"
+            },
+            "rust": {
+              "name": "mmed3",
+              "file": "src/blocksort.rs",
+              "line": 773,
+              "return_type": "u8",
+              "params": [
+                {
+                  "name": "a",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "b",
+                  "type": "u8",
+                  "desugared_type": ""
+                },
+                {
+                  "name": "c",
+                  "type": "u8",
+                  "desugared_type": ""
+                }
+              ],
+              "callees": [
+                "std::mem::swap"
+              ],
+              "structs": [],
+              "is_static": false,
+              "body": "{\n    let mut a = a;\n    let mut b = b;\n    if a > b {\n        std::mem::swap(&mut a, &mut b); // C: t = a; a = b; b = t;\n    }\n    if b > c {\n        b = c;\n        if a > b {\n            b = a;\n        }\n    }\n    b\n}",
+              "stable_id": "rust:c388121cdc36e66c91aeadb1",
+              "qualified_name": "mmed3",
+              "end_line": 786,
+              "receiver": null,
+              "source_sha256": "27c7b4d4ba1e176109b75fd40bbe5f7da3d19521253f124dee68694f64a9da27",
+              "language": "rust",
+              "column": 1,
+              "end_column": 2,
+              "attributes": [],
+              "return_desugared_type": "",
+              "scope_kinds": [],
+              "compile_flags": [],
+              "id": "rust:c388121cdc36e66c91aeadb1"
+            },
+            "argument_mapping": [
+              {
+                "c_arg": "a",
+                "rust_arg": "c"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "a"
+              },
+              {
+                "c_arg": "c",
+                "rust_arg": "b"
+              }
+            ]
+          },
+          "observation_contract": {
+            "schema_version": 3,
+            "inputs": "all_c_defined",
+            "observations": [
+              "return"
+            ],
+            "memory": {
+              "policy": "no_observable_access"
+            },
+            "termination": {
+              "policy": "bounded_compiled_execution",
+              "block_repeat_bound": 16
+            },
+            "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+            "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+          },
+          "build_configuration": {
+            "c_flags": [],
+            "rust_edition": "2021",
+            "c_native_exports": "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors",
+            "cargo": {
+              "package": "bzip2",
+              "edition": "2021",
+              "profile": "release",
+              "features": [],
+              "no_default_features": false,
+              "manifest": "Cargo.toml",
+              "offline": true,
+              "instrumentation": "module-local bridge; cdylib emission; one codegen unit; vectorization disabled for checked scalar/memory IR",
+              "commands": "cargo-commands.json",
+              "configuration_scope": "selected Cargo profile and host target; inherited Cargo configuration"
+            }
+          },
+          "contract": {
+            "inputs_in_c_parameter_order": [
+              "u8",
+              "u8",
+              "u8"
+            ],
+            "output": "u8",
+            "rust_argument_indices": [
+              1,
+              2,
+              0
+            ],
+            "domain": "all C-defined inputs"
+          },
+          "toolchains": {
+            "clang": {
+              "path": "/usr/bin/clang",
+              "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n"
+            },
+            "rustc": {
+              "path": "<HOME>/.cargo/bin/rustc",
+              "version": "rustc 1.98.1 (48a229cea 2026-09-01)\n"
+            }
+          },
+          "solver": {
+            "status": "PROVED_SCOPED",
+            "allocations": [],
+            "loop_visit_bound": 16,
+            "c": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "37d848f83d12a637820867d055c202a7a147ea3c22088d882d4224e213fd8b4e"
+            },
+            "rust": {
+              "paths": 1,
+              "blocks": 1,
+              "body_sha256": "d301d30320f09b4ae5cd36db361c00026c93ba71fd8b8d8a301f60bc94832445"
+            },
+            "input_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "flat_types": [
+              "i8",
+              "i8",
+              "i8"
+            ],
+            "cutoff_paths": 0,
+            "memory_safety_query": "unsat",
+            "solver_result": "unsat"
+          },
+          "ir_sha256": {
+            "c": "54b4d585bf680c98d51c1117a94a0035e3a9cab43df20e42f01fe648660901dc",
+            "rust": "4b1c93ca43967d03ea85140af5c1c2820c0bd3778b0f0fdfb3527e9a9a17e7d7"
+          },
+          "native_validation": {
+            "vectors": 138,
+            "language_checks": 276,
+            "all_agree": true
+          },
+          "query_replay": {
+            "result": "unsat",
+            "matches": true,
+            "definedness": "unsat"
+          },
+          "source_inputs_unchanged": true,
+          "seconds": 2.654,
+          "artifacts": {
+            "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00006",
+            "result": "<WORKSPACE>/outputs/v07-evaluation/integration/bzip2/verification/checks/00006/result.json"
+          },
+          "trusted_components": [
+            "compiler and system/build dependencies",
+            "fixed typed adapter templates",
+            "restricted LLVM interpreter",
+            "cvc5",
+            "native replay ABI"
+          ],
+          "checker_sha256": {
+            "verify.py": "e02a31d91ce0e06dcb5d152793c38ba4d712424c91c617390fcb4449d8aa7ec4",
+            "vendor/scalar_worker.py": "9eaed530619613db75348d95bac3dde13998ddd2e9dd25e805a5a036585e40bd",
+            "vendor/verify_ir.py": "2481ab97a8d839399e1862d78230559e0fc4e09bacb0e5c169892101a2a22efd",
+            "buffer.py": "758f0e61bd9db60bec8c3ede7c47989a4b03aa57afd7619a5d852265997a7a61",
+            "vendor/buffer_ir.py": "fd151268e132b5977b92228dfdb9369f4448dbb2054a32deae302dd994a5d81b",
+            "vendor/buffer_worker.py": "589674c5f615f66cdf7214eb4540ef52825620793165caff9f6e4bc69eb5470c",
+            "memory.py": "19c24898844369a1b8de627111246cb17c28dfb7479a995360cfb2b8f50f3d34",
+            "vendor/memory_ir.py": "e5523c078d942ae54d5a8cbd4aa11cf663eae0348146649910b4bb916844c2e1",
+            "vendor/memory_worker.py": "4cce198ca2468fad8c1d14b8d98474a484bba1584440d46f7016dbe1644e9ad7",
+            "vendor/integer_ir.py": "c0e1f4bacd02a13b8028e8c0a5ffedf8ee5e05a03b995fb8718a66dbbde71a37",
+            "link_c.py": "ac38633e3c8fe36fa154f154de950744752346b653abadeecab41de4db5e3f2a",
+            "vendor/lto_worker.py": "45e626da43e3cf5bac0abe4b05fe7fd2e2c36373c41c41158a5ac6c8291a23c9",
+            "records.py": "9a1fb31ee946bad91c24930e3da6ac7a1b3165e5d34efcf11eef27fc87659553"
+          },
+          "untracked_build_inputs": "System headers and dependencies outside the project roots remain trusted.",
+          "diagnosis": {
+            "category": "scoped_proof",
+            "translation_identity": "unestablished"
+          }
+        },
+        "diagnosis": {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      }
+    ],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 12,
+      "considered_arities": [
+        3
+      ],
+      "retrieved": 12,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 13,
+      "posting_features_examined": 12,
+      "posting_visits": 35,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:c388121cdc36e66c91aeadb1",
+        "score": 0.656667,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.3333333333333333,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.5
+        }
+      },
+      {
+        "rust_id": "rust:0eeb58a46c21bc13f8e39834",
+        "score": 0.177263,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.10526315789473684,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.5,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.2
+        }
+      },
+      {
+        "rust_id": "rust:fefdfe76c9f10bbf73f40a00",
+        "score": 0.095881,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.08333333333333333,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.14285714285714285,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.1
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "name"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "oldSuffix"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "newSuffix"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "name"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "newSuffix"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "oldSuffix"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "oldSuffix"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "name"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "newSuffix"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "oldSuffix"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "newSuffix"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "newSuffix"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "name"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "oldSuffix"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0eeb58a46c21bc13f8e39834",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "newSuffix"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "oldSuffix"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut Vec<u8>'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "bzerror"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "buf"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "buf"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bzerror"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "bzerror"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "buf"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "bzerror"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "buf"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "buf"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bzerror"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:fefdfe76c9f10bbf73f40a00",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "buf"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "bzerror"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut i32'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "proved_candidates": [
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "artifact_directory": "checks/00001"
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "artifact_directory": "checks/00002"
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "artifact_directory": "checks/00003"
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "a"
+          }
+        ],
+        "artifact_directory": "checks/00004"
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "b"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "a"
+          }
+        ],
+        "artifact_directory": "checks/00005"
+      },
+      {
+        "rust_entry": "rust:c388121cdc36e66c91aeadb1",
+        "argument_mapping": [
+          {
+            "c_arg": "a",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "b",
+            "rust_arg": "a"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "b"
+          }
+        ],
+        "artifact_directory": "checks/00006"
+      }
+    ]
+  },
+  {
+    "c_entry": "c:28f275afd4c1f1d91a0b4d6e",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:28f275afd4c1f1d91a0b4d6e",
+      "members": [
+        "c:28f275afd4c1f1d91a0b4d6e"
+      ],
+      "unresolved_calls": [
+        "putchar"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scope": "signature only; no behavior or correspondence established",
+      "scheduling_rank": 0
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 71,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 71,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 17,
+      "posting_features_examined": 14,
+      "posting_visits": 86,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:b5585103aa609ae14730d808",
+        "score": 0.568222,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.044444444444444446,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6,
+          "normalized_operations": 0.4444444444444444,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.4
+        }
+      },
+      {
+        "rust_id": "rust:aaa701b5f6d8c5d1a47028f5",
+        "score": 0.402562,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.046875,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.05555555555555555,
+          "normalized_operations": 0.15,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.10344827586206896
+        }
+      },
+      {
+        "rust_id": "rust:12e5aa06892e564dafb48c7e",
+        "score": 0.39973,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.01948051948051948,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0625,
+          "normalized_operations": 0.13043478260869565,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.1111111111111111
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:b5585103aa609ae14730d808",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '()'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:aaa701b5f6d8c5d1a47028f5",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '()'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:12e5aa06892e564dafb48c7e",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '()'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:afb53d9ea5deef74e6376ccd",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '()'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:28f7bea518bb80d5e634e0ad",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '()'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:b5585103aa609ae14730d808",
+          "score": 0.568222,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.044444444444444446,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6,
+            "normalized_operations": 0.4444444444444444,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:aaa701b5f6d8c5d1a47028f5",
+          "score": 0.402562,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.046875,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.05555555555555555,
+            "normalized_operations": 0.15,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.10344827586206896
+          }
+        },
+        {
+          "rust_id": "rust:12e5aa06892e564dafb48c7e",
+          "score": 0.39973,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.01948051948051948,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0625,
+            "normalized_operations": 0.13043478260869565,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.1111111111111111
+          }
+        },
+        {
+          "rust_id": "rust:afb53d9ea5deef74e6376ccd",
+          "score": 0.399722,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.027777777777777776,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.041666666666666664,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.08333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:28f7bea518bb80d5e634e0ad",
+          "score": 0.383863,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.02127659574468085,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.03571428571428571,
+            "normalized_operations": 0.08823529411764706,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.07894736842105263
+          }
+        },
+        {
+          "rust_id": "rust:e1a47be5305852c49ab093a1",
+          "score": 0.382817,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.027777777777777776,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3333333333333333,
+            "normalized_operations": 0.2857142857142857,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:71fc7abc94e420a0ddf7c64e",
+    "c_name": "BZ2_blockSort",
+    "c_region": {
+      "entry": "c:71fc7abc94e420a0ddf7c64e",
+      "members": [
+        "c:71fc7abc94e420a0ddf7c64e",
+        "c:5cbfd6a71e759a3cf8219ec2",
+        "c:09a9834953ddb7261025b25e",
+        "c:a000059864c83066d774eca8",
+        "c:2b9b4370d6cfe7c467393552"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "fprintf"
+      ],
+      "truncated_calls": [
+        "fallbackSimpleSort",
+        "mainSimpleSort",
+        "mmed3"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 90,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 90,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 97,
+      "posting_features_examined": 93,
+      "posting_visits": 1077,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:8c773eccc00ad71b08ba16f7",
+        "score": 0.947726,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.6923076923076923,
+          "calls": 0.4,
+          "arity": 1.0,
+          "constants": 0.9259259259259259,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.9
+        }
+      },
+      {
+        "rust_id": "rust:d184b0fc303afc41d7e260fe",
+        "score": 0.584566,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.14285714285714285,
+          "body_tokens": 0.15517241379310345,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.23076923076923078,
+          "normalized_operations": 0.5882352941176471,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.3684210526315789
+        }
+      },
+      {
+        "rust_id": "rust:71e9ac08ca896a71858e45c2",
+        "score": 0.569815,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.21621621621621623,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.16,
+          "normalized_operations": 0.6470588235294118,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.3333333333333333
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:8c773eccc00ad71b08ba16f7",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d184b0fc303afc41d7e260fe",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:71e9ac08ca896a71858e45c2",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:af985ac64ffaa06ffd7e1290",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b450f46d5fde99fdf5553888",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b49133e7f5ea306f691d607c",
+        "argument_mapping": [
+          {
+            "c_arg": "s",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'EState *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:8c773eccc00ad71b08ba16f7",
+          "score": 0.947726,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.6923076923076923,
+            "calls": 0.4,
+            "arity": 1.0,
+            "constants": 0.9259259259259259,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.9
+          }
+        },
+        {
+          "rust_id": "rust:d184b0fc303afc41d7e260fe",
+          "score": 0.584566,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.14285714285714285,
+            "body_tokens": 0.15517241379310345,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.23076923076923078,
+            "normalized_operations": 0.5882352941176471,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3684210526315789
+          }
+        },
+        {
+          "rust_id": "rust:71e9ac08ca896a71858e45c2",
+          "score": 0.569815,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.21621621621621623,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.16,
+            "normalized_operations": 0.6470588235294118,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:af985ac64ffaa06ffd7e1290",
+          "score": 0.557617,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07194244604316546,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.32142857142857145,
+            "normalized_operations": 0.375,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.48717948717948717
+          }
+        },
+        {
+          "rust_id": "rust:b450f46d5fde99fdf5553888",
+          "score": 0.530255,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0738255033557047,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.19230769230769232,
+            "normalized_operations": 0.4375,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.34210526315789475
+          }
+        },
+        {
+          "rust_id": "rust:b49133e7f5ea306f691d607c",
+          "score": 0.526917,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.1417910447761194,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.22727272727272727,
+            "normalized_operations": 0.34146341463414637,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.38181818181818183
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:1b560582cd1c743be44070ed",
+    "c_name": "bsOpenReadStream",
+    "c_region": {
+      "entry": "c:1b560582cd1c743be44070ed",
+      "members": [
+        "c:1b560582cd1c743be44070ed",
+        "c:a87969578f3742ef122dab73"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 90,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 90,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 32,
+      "posting_features_examined": 29,
+      "posting_visits": 578,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:afd9c8b525eb775ce317b965",
+        "score": 0.512065,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.391304347826087,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6666666666666666,
+          "normalized_operations": 0.125,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.25
+        }
+      },
+      {
+        "rust_id": "rust:9747c93dc4696d8b65873178",
+        "score": 0.503125,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.16666666666666666,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.625
+        }
+      },
+      {
+        "rust_id": "rust:2ed55d47d3879cf7da556f58",
+        "score": 0.473125,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.625
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:afd9c8b525eb775ce317b965",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "stream"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:9747c93dc4696d8b65873178",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "out"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2ed55d47d3879cf7da556f58",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "b"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b6fb754ac55ad21f9e5f08a5",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "stream"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:acb0e3686d9be9aa99e95fe1",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ca2279e4336f42d4cbdf2b02",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:afd9c8b525eb775ce317b965",
+          "score": 0.512065,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.391304347826087,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.125,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:9747c93dc4696d8b65873178",
+          "score": 0.503125,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.625
+          }
+        },
+        {
+          "rust_id": "rust:2ed55d47d3879cf7da556f58",
+          "score": 0.473125,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.625
+          }
+        },
+        {
+          "rust_id": "rust:b6fb754ac55ad21f9e5f08a5",
+          "score": 0.469167,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.6,
+            "body_tokens": 0.3333333333333333,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.125,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:acb0e3686d9be9aa99e95fe1",
+          "score": 0.464444,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06666666666666667,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4444444444444444
+          }
+        },
+        {
+          "rust_id": "rust:ca2279e4336f42d4cbdf2b02",
+          "score": 0.464337,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06451612903225806,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4444444444444444
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:9c2926ffa8ef9834a3825681",
+    "c_name": "bsOpenWriteStream",
+    "c_region": {
+      "entry": "c:9c2926ffa8ef9834a3825681",
+      "members": [
+        "c:9c2926ffa8ef9834a3825681",
+        "c:a87969578f3742ef122dab73"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 90,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 90,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 32,
+      "posting_features_examined": 29,
+      "posting_visits": 580,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:b6fb754ac55ad21f9e5f08a5",
+        "score": 0.512065,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.391304347826087,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6666666666666666,
+          "normalized_operations": 0.125,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.25
+        }
+      },
+      {
+        "rust_id": "rust:9747c93dc4696d8b65873178",
+        "score": 0.503125,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.16666666666666666,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.625
+        }
+      },
+      {
+        "rust_id": "rust:2ed55d47d3879cf7da556f58",
+        "score": 0.473125,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.625
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:b6fb754ac55ad21f9e5f08a5",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "stream"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:9747c93dc4696d8b65873178",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "out"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2ed55d47d3879cf7da556f58",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "b"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:afd9c8b525eb775ce317b965",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "stream"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:acb0e3686d9be9aa99e95fe1",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ca2279e4336f42d4cbdf2b02",
+        "argument_mapping": [
+          {
+            "c_arg": "stream",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'FILE *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:b6fb754ac55ad21f9e5f08a5",
+          "score": 0.512065,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.391304347826087,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.125,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:9747c93dc4696d8b65873178",
+          "score": 0.503125,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.625
+          }
+        },
+        {
+          "rust_id": "rust:2ed55d47d3879cf7da556f58",
+          "score": 0.473125,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.625
+          }
+        },
+        {
+          "rust_id": "rust:afd9c8b525eb775ce317b965",
+          "score": 0.469167,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.6,
+            "body_tokens": 0.3333333333333333,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.125,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.25
+          }
+        },
+        {
+          "rust_id": "rust:acb0e3686d9be9aa99e95fe1",
+          "score": 0.464444,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06666666666666667,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4444444444444444
+          }
+        },
+        {
+          "rust_id": "rust:ca2279e4336f42d4cbdf2b02",
+          "score": 0.464337,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06451612903225806,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4444444444444444
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:06ee495de77651349b74c31b",
+    "c_name": "bsPutBit",
+    "c_region": {
+      "entry": "c:06ee495de77651349b74c31b",
+      "members": [
+        "c:06ee495de77651349b74c31b",
+        "c:4688d76bdeac354a03245c5c"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "perror",
+        "putc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 44,
+      "considered_arities": [
+        2
+      ],
+      "retrieved": 44,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 41,
+      "posting_features_examined": 39,
+      "posting_visits": 554,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:e9bd63ab6b44048f711b65ea",
+        "score": 0.908889,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.3611111111111111,
+          "calls": 0.16666666666666666,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.875,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.875
+        }
+      },
+      {
+        "rust_id": "rust:527aa43277533ca69ad2ee72",
+        "score": 0.528297,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.5,
+          "body_tokens": 0.15625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.4,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6363636363636364
+        }
+      },
+      {
+        "rust_id": "rust:b18432869c148304dc9f578b",
+        "score": 0.518549,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.4,
+          "body_tokens": 0.16129032258064516,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.4,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6363636363636364
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "bit"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bit"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:f84765acc75ca12bc86f7c49",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "zbuf"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "bit"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:f84765acc75ca12bc86f7c49",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bit"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "zbuf"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ef2014173939bb574c09db1b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ef2014173939bb574c09db1b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "u"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "u"
+          },
+          {
+            "c_arg": "bit",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:e9bd63ab6b44048f711b65ea",
+          "score": 0.908889,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.3611111111111111,
+            "calls": 0.16666666666666666,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.875,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.875
+          }
+        },
+        {
+          "rust_id": "rust:527aa43277533ca69ad2ee72",
+          "score": 0.528297,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.15625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6363636363636364
+          }
+        },
+        {
+          "rust_id": "rust:b18432869c148304dc9f578b",
+          "score": 0.518549,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.16129032258064516,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6363636363636364
+          }
+        },
+        {
+          "rust_id": "rust:f84765acc75ca12bc86f7c49",
+          "score": 0.479394,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.1,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.2727272727272727,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.2727272727272727
+          }
+        },
+        {
+          "rust_id": "rust:ef2014173939bb574c09db1b",
+          "score": 0.450664,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.1111111111111111,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.14285714285714285,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.45454545454545453
+          }
+        },
+        {
+          "rust_id": "rust:6e607a6e1762bef0e5ca365d",
+          "score": 0.448084,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.07142857142857142,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3333333333333333,
+            "normalized_operations": 0.3,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.46153846153846156
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:927103476ac697785c9f11f4",
+    "c_name": "bsGetBit",
+    "c_region": {
+      "entry": "c:927103476ac697785c9f11f4",
+      "members": [
+        "c:927103476ac697785c9f11f4",
+        "c:010f2046815a3bad98080f6e"
+      ],
+      "unresolved_calls": [
+        "__error",
+        "exit",
+        "fprintf",
+        "getc",
+        "perror"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 90,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 90,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 40,
+      "posting_features_examined": 38,
+      "posting_visits": 645,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:279ae5bdf5e785134b23b30c",
+        "score": 0.877038,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.39473684210526316,
+          "calls": 0.14285714285714285,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.7777777777777778,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.7777777777777778
+        }
+      },
+      {
+        "rust_id": "rust:b450f46d5fde99fdf5553888",
+        "score": 0.481361,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.06923076923076923,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.42857142857142855,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.35294117647058826
+        }
+      },
+      {
+        "rust_id": "rust:71e9ac08ca896a71858e45c2",
+        "score": 0.471621,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.078125,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6,
+          "normalized_operations": 0.42857142857142855,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.42857142857142855
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:279ae5bdf5e785134b23b30c",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b450f46d5fde99fdf5553888",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:71e9ac08ca896a71858e45c2",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:bf332aac47f03c1d2a7a67fb",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:9f13c3b8257c27d82f8be0fc",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:05b67515d501b41995ca8df0",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:279ae5bdf5e785134b23b30c",
+          "score": 0.877038,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.39473684210526316,
+            "calls": 0.14285714285714285,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.7777777777777778,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.7777777777777778
+          }
+        },
+        {
+          "rust_id": "rust:b450f46d5fde99fdf5553888",
+          "score": 0.481361,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06923076923076923,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.42857142857142855,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.35294117647058826
+          }
+        },
+        {
+          "rust_id": "rust:71e9ac08ca896a71858e45c2",
+          "score": 0.471621,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.078125,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6,
+            "normalized_operations": 0.42857142857142855,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.42857142857142855
+          }
+        },
+        {
+          "rust_id": "rust:bf332aac47f03c1d2a7a67fb",
+          "score": 0.451388,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06976744186046512,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.42857142857142855,
+            "normalized_operations": 0.5,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.35294117647058826
+          }
+        },
+        {
+          "rust_id": "rust:9f13c3b8257c27d82f8be0fc",
+          "score": 0.450423,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.1951219512195122,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.2,
+            "normalized_operations": 0.4166666666666667,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4166666666666667
+          }
+        },
+        {
+          "rust_id": "rust:05b67515d501b41995ca8df0",
+          "score": 0.448804,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.08163265306122448,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3333333333333333,
+            "normalized_operations": 0.375,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3888888888888889
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:7c3001f5e1a05586a2b4841e",
+    "c_name": "bsClose",
+    "c_region": {
+      "entry": "c:7c3001f5e1a05586a2b4841e",
+      "members": [
+        "c:7c3001f5e1a05586a2b4841e",
+        "c:010f2046815a3bad98080f6e",
+        "c:4688d76bdeac354a03245c5c"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fclose",
+        "fflush",
+        "fprintf",
+        "free",
+        "perror",
+        "putc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 90,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 90,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 44,
+      "posting_features_examined": 38,
+      "posting_visits": 639,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:9f13c3b8257c27d82f8be0fc",
+        "score": 0.871739,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.30952380952380953,
+          "calls": 0.09090909090909091,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.7777777777777778,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.7777777777777778
+        }
+      },
+      {
+        "rust_id": "rust:2feeaeff74ebfbd2ec283461",
+        "score": 0.738571,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.25,
+          "body_tokens": 0.17142857142857143,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.6666666666666666,
+          "normalized_operations": 0.75,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.75
+        }
+      },
+      {
+        "rust_id": "rust:e6ec98a9e49c23746d901a99",
+        "score": 0.69,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.25,
+          "body_tokens": 0.16666666666666666,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:9f13c3b8257c27d82f8be0fc",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:2feeaeff74ebfbd2ec283461",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e6ec98a9e49c23746d901a99",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:acb0e3686d9be9aa99e95fe1",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ca2279e4336f42d4cbdf2b02",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:af985ac64ffaa06ffd7e1290",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "name"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:9f13c3b8257c27d82f8be0fc",
+          "score": 0.871739,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.30952380952380953,
+            "calls": 0.09090909090909091,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.7777777777777778,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.7777777777777778
+          }
+        },
+        {
+          "rust_id": "rust:2feeaeff74ebfbd2ec283461",
+          "score": 0.738571,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.17142857142857143,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.6666666666666666,
+            "normalized_operations": 0.75,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.75
+          }
+        },
+        {
+          "rust_id": "rust:e6ec98a9e49c23746d901a99",
+          "score": 0.69,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.16666666666666666,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:acb0e3686d9be9aa99e95fe1",
+          "score": 0.53975,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.075,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.4,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:ca2279e4336f42d4cbdf2b02",
+          "score": 0.539659,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07317073170731707,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.4,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:af985ac64ffaa06ffd7e1290",
+          "score": 0.524509,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.072,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.16666666666666666,
+            "normalized_operations": 0.4444444444444444,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3181818181818182
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:debb70bc580044244d93dee2",
+    "c_name": "bsPutUChar",
+    "c_region": {
+      "entry": "c:debb70bc580044244d93dee2",
+      "members": [
+        "c:debb70bc580044244d93dee2",
+        "c:06ee495de77651349b74c31b",
+        "c:4688d76bdeac354a03245c5c"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "perror",
+        "putc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 44,
+      "considered_arities": [
+        2
+      ],
+      "retrieved": 44,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 32,
+      "posting_features_examined": 32,
+      "posting_visits": 496,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:527aa43277533ca69ad2ee72",
+        "score": 0.960455,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.5,
+          "calls": 1.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.9090909090909091
+        }
+      },
+      {
+        "rust_id": "rust:b18432869c148304dc9f578b",
+        "score": 0.645889,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.4,
+          "body_tokens": 0.4444444444444444,
+          "calls": 1.0,
+          "arity": 1.0,
+          "constants": 0.6,
+          "normalized_operations": 0.75,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.75
+        }
+      },
+      {
+        "rust_id": "rust:ef2014173939bb574c09db1b",
+        "score": 0.59267,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.17647058823529413,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.3333333333333333,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.46153846153846156
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ef2014173939bb574c09db1b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ef2014173939bb574c09db1b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bit"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bit"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ea4c3c638f79d3a61a4c86cd",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "argList"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "varName"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ea4c3c638f79d3a61a4c86cd",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "varName"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "argList"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "u"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "u"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:527aa43277533ca69ad2ee72",
+          "score": 0.960455,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.5,
+            "calls": 1.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.9090909090909091
+          }
+        },
+        {
+          "rust_id": "rust:b18432869c148304dc9f578b",
+          "score": 0.645889,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.4444444444444444,
+            "calls": 1.0,
+            "arity": 1.0,
+            "constants": 0.6,
+            "normalized_operations": 0.75,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.75
+          }
+        },
+        {
+          "rust_id": "rust:ef2014173939bb574c09db1b",
+          "score": 0.59267,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.17647058823529413,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3333333333333333,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.46153846153846156
+          }
+        },
+        {
+          "rust_id": "rust:e9bd63ab6b44048f711b65ea",
+          "score": 0.518106,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.5,
+            "body_tokens": 0.08333333333333333,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.36363636363636365,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6363636363636364
+          }
+        },
+        {
+          "rust_id": "rust:ea4c3c638f79d3a61a4c86cd",
+          "score": 0.45798,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.04081632653061224,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5454545454545454
+          }
+        },
+        {
+          "rust_id": "rust:6e607a6e1762bef0e5ca365d",
+          "score": 0.416692,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.05263157894736842,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.18181818181818182,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4666666666666667
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:0926ee64549e69396df50429",
+    "c_name": "bsPutUInt32",
+    "c_region": {
+      "entry": "c:0926ee64549e69396df50429",
+      "members": [
+        "c:0926ee64549e69396df50429",
+        "c:06ee495de77651349b74c31b",
+        "c:4688d76bdeac354a03245c5c"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "perror",
+        "putc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 44,
+      "considered_arities": [
+        2
+      ],
+      "retrieved": 44,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 243,
+      "query_features": 33,
+      "posting_features_examined": 33,
+      "posting_visits": 515,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:b18432869c148304dc9f578b",
+        "score": 0.96358,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.5625,
+          "calls": 1.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.9090909090909091
+        }
+      },
+      {
+        "rust_id": "rust:527aa43277533ca69ad2ee72",
+        "score": 0.645889,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.4,
+          "body_tokens": 0.4444444444444444,
+          "calls": 1.0,
+          "arity": 1.0,
+          "constants": 0.6,
+          "normalized_operations": 0.75,
+          "interface": 0.3333333333333333,
+          "return_type": 1.0,
+          "call_neighborhood": 0.75
+        }
+      },
+      {
+        "rust_id": "rust:6e607a6e1762bef0e5ca365d",
+        "score": 0.610172,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 1.0,
+          "body_tokens": 0.05555555555555555,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.25,
+          "normalized_operations": 0.18181818181818182,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.4666666666666667
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:b18432869c148304dc9f578b",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "c"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:527aa43277533ca69ad2ee72",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "c"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "u"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:6e607a6e1762bef0e5ca365d",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "u"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:8084d62ca4ef21db8b1fe5f6",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "s"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "zchh"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:8084d62ca4ef21db8b1fe5f6",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "zchh"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "s"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bs"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bit"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e9bd63ab6b44048f711b65ea",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "bit"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "bs"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ea4c3c638f79d3a61a4c86cd",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "argList"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "varName"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:ea4c3c638f79d3a61a4c86cd",
+        "argument_mapping": [
+          {
+            "c_arg": "bs",
+            "rust_arg": "varName"
+          },
+          {
+            "c_arg": "c",
+            "rust_arg": "argList"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'BitStream *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:b18432869c148304dc9f578b",
+          "score": 0.96358,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.5625,
+            "calls": 1.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.9090909090909091
+          }
+        },
+        {
+          "rust_id": "rust:527aa43277533ca69ad2ee72",
+          "score": 0.645889,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.4444444444444444,
+            "calls": 1.0,
+            "arity": 1.0,
+            "constants": 0.6,
+            "normalized_operations": 0.75,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.75
+          }
+        },
+        {
+          "rust_id": "rust:6e607a6e1762bef0e5ca365d",
+          "score": 0.610172,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 1.0,
+            "body_tokens": 0.05555555555555555,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.18181818181818182,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.4666666666666667
+          }
+        },
+        {
+          "rust_id": "rust:8084d62ca4ef21db8b1fe5f6",
+          "score": 0.523,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.3,
+            "normalized_operations": 0.25,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.45
+          }
+        },
+        {
+          "rust_id": "rust:e9bd63ab6b44048f711b65ea",
+          "score": 0.508225,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.4,
+            "body_tokens": 0.08571428571428572,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.36363636363636365,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.6363636363636364
+          }
+        },
+        {
+          "rust_id": "rust:ea4c3c638f79d3a61a4c86cd",
+          "score": 0.458023,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.041666666666666664,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.4,
+            "interface": 0.3333333333333333,
+            "return_type": 1.0,
+            "call_neighborhood": 0.5454545454545454
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:4f26ef2b4b6b0a88618aacad",
+    "c_name": "endsInBz2",
+    "c_region": {
+      "entry": "c:4f26ef2b4b6b0a88618aacad",
+      "members": [
+        "c:4f26ef2b4b6b0a88618aacad"
+      ],
+      "unresolved_calls": [
+        "strlen"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:3e12fda8787d2d7f9c57271f",
+    "c_name": "BZ2_bsInitWrite",
+    "c_region": {
+      "entry": "c:3e12fda8787d2d7f9c57271f",
+      "members": [
+        "c:3e12fda8787d2d7f9c57271f"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b9fa7f85df53d8c7d0319151",
+    "c_name": "bsFinishWrite",
+    "c_region": {
+      "entry": "c:b9fa7f85df53d8c7d0319151",
+      "members": [
+        "c:b9fa7f85df53d8c7d0319151"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:d16e928d819770421c347323",
+    "c_name": "bsW",
+    "c_region": {
+      "entry": "c:d16e928d819770421c347323",
+      "members": [
+        "c:d16e928d819770421c347323"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:df326b02b42082d6f3a6ee86",
+    "c_name": "bsPutUInt32",
+    "c_region": {
+      "entry": "c:df326b02b42082d6f3a6ee86",
+      "members": [
+        "c:df326b02b42082d6f3a6ee86",
+        "c:d16e928d819770421c347323"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:56f271039b54d0af5557256b",
+    "c_name": "bsPutUChar",
+    "c_region": {
+      "entry": "c:56f271039b54d0af5557256b",
+      "members": [
+        "c:56f271039b54d0af5557256b",
+        "c:d16e928d819770421c347323"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:cf77b8c3ea7cabab68e0287c",
+    "c_name": "makeMaps_e",
+    "c_region": {
+      "entry": "c:cf77b8c3ea7cabab68e0287c",
+      "members": [
+        "c:cf77b8c3ea7cabab68e0287c"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:02c5f604ee1312bf3db33a13",
+    "c_name": "generateMTFValues",
+    "c_region": {
+      "entry": "c:02c5f604ee1312bf3db33a13",
+      "members": [
+        "c:02c5f604ee1312bf3db33a13",
+        "c:cf77b8c3ea7cabab68e0287c"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:325b4c6e49e93a5c6e1db462",
+    "c_name": "sendMTFValues",
+    "c_region": {
+      "entry": "c:325b4c6e49e93a5c6e1db462",
+      "members": [
+        "c:325b4c6e49e93a5c6e1db462",
+        "c:c7a9384dbbc0cfd5e3833adf",
+        "c:a14b3c5c0a763d7c2e65bcc7",
+        "c:d16e928d819770421c347323"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "fprintf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:cbd71ec37e202d543b92ea16",
+    "c_name": "BZ2_compressBlock",
+    "c_region": {
+      "entry": "c:cbd71ec37e202d543b92ea16",
+      "members": [
+        "c:cbd71ec37e202d543b92ea16",
+        "c:71fc7abc94e420a0ddf7c64e",
+        "c:3e12fda8787d2d7f9c57271f",
+        "c:b9fa7f85df53d8c7d0319151",
+        "c:56f271039b54d0af5557256b",
+        "c:df326b02b42082d6f3a6ee86",
+        "c:d16e928d819770421c347323",
+        "c:02c5f604ee1312bf3db33a13",
+        "c:325b4c6e49e93a5c6e1db462",
+        "c:5cbfd6a71e759a3cf8219ec2",
+        "c:09a9834953ddb7261025b25e",
+        "c:cf77b8c3ea7cabab68e0287c",
+        "c:c7a9384dbbc0cfd5e3833adf",
+        "c:a14b3c5c0a763d7c2e65bcc7"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "fprintf"
+      ],
+      "truncated_calls": [
+        "fallbackQSort3",
+        "mainQSort3"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b87a847aa79f08f0d1643e07",
+    "c_name": "makeMaps_d",
+    "c_region": {
+      "entry": "c:b87a847aa79f08f0d1643e07",
+      "members": [
+        "c:b87a847aa79f08f0d1643e07"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:cd5d2bfdb34acb66a9093990",
+    "c_name": "BZ2_decompress",
+    "c_region": {
+      "entry": "c:cd5d2bfdb34acb66a9093990",
+      "members": [
+        "c:cd5d2bfdb34acb66a9093990",
+        "c:e96d173c4746e413d1b4c3d5",
+        "c:b87a847aa79f08f0d1643e07"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "BZ2_indexIntoF",
+        "fprintf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:d36403f482ae55520b0c05c9",
+    "c_name": "fallbackSimpleSort",
+    "c_region": {
+      "entry": "c:d36403f482ae55520b0c05c9",
+      "members": [
+        "c:d36403f482ae55520b0c05c9"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:a000059864c83066d774eca8",
+    "c_name": "fallbackQSort3",
+    "c_region": {
+      "entry": "c:a000059864c83066d774eca8",
+      "members": [
+        "c:a000059864c83066d774eca8",
+        "c:d36403f482ae55520b0c05c9"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:5cbfd6a71e759a3cf8219ec2",
+    "c_name": "fallbackSort",
+    "c_region": {
+      "entry": "c:5cbfd6a71e759a3cf8219ec2",
+      "members": [
+        "c:5cbfd6a71e759a3cf8219ec2",
+        "c:a000059864c83066d774eca8",
+        "c:d36403f482ae55520b0c05c9"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "fprintf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:be468350357bdbeffc2b8eb7",
+    "c_name": "mainGtU",
+    "c_region": {
+      "entry": "c:be468350357bdbeffc2b8eb7",
+      "members": [
+        "c:be468350357bdbeffc2b8eb7"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UChar *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:a113826b95aa856056b990d4",
+    "c_name": "mainSimpleSort",
+    "c_region": {
+      "entry": "c:a113826b95aa856056b990d4",
+      "members": [
+        "c:a113826b95aa856056b990d4",
+        "c:be468350357bdbeffc2b8eb7"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:2b9b4370d6cfe7c467393552",
+    "c_name": "mainQSort3",
+    "c_region": {
+      "entry": "c:2b9b4370d6cfe7c467393552",
+      "members": [
+        "c:2b9b4370d6cfe7c467393552",
+        "c:a113826b95aa856056b990d4",
+        "c:63d1910db60f99c79a08227c",
+        "c:be468350357bdbeffc2b8eb7"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:09a9834953ddb7261025b25e",
+    "c_name": "mainSort",
+    "c_region": {
+      "entry": "c:09a9834953ddb7261025b25e",
+      "members": [
+        "c:09a9834953ddb7261025b25e",
+        "c:2b9b4370d6cfe7c467393552",
+        "c:a113826b95aa856056b990d4",
+        "c:63d1910db60f99c79a08227c"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail",
+        "fprintf"
+      ],
+      "truncated_calls": [
+        "mainGtU"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UInt32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:010f2046815a3bad98080f6e",
+    "c_name": "readError",
+    "c_region": {
+      "entry": "c:010f2046815a3bad98080f6e",
+      "members": [
+        "c:010f2046815a3bad98080f6e"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "perror"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:4688d76bdeac354a03245c5c",
+    "c_name": "writeError",
+    "c_region": {
+      "entry": "c:4688d76bdeac354a03245c5c",
+      "members": [
+        "c:4688d76bdeac354a03245c5c"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf",
+        "perror"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:a87969578f3742ef122dab73",
+    "c_name": "mallocFail",
+    "c_region": {
+      "entry": "c:a87969578f3742ef122dab73",
+      "members": [
+        "c:a87969578f3742ef122dab73"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:bfe7843e1e6da2819b2c71cf",
+    "c_name": "tooManyBlocks",
+    "c_region": {
+      "entry": "c:bfe7843e1e6da2819b2c71cf",
+      "members": [
+        "c:bfe7843e1e6da2819b2c71cf"
+      ],
+      "unresolved_calls": [
+        "exit",
+        "fprintf"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:9daac023e60b45582aef29be",
+    "c_name": "fopen_output_safely",
+    "c_region": {
+      "entry": "c:9daac023e60b45582aef29be",
+      "members": [
+        "c:9daac023e60b45582aef29be"
+      ],
+      "unresolved_calls": [
+        "fopen"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'Char *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:a903e1df91522e0af12bac78",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:a903e1df91522e0af12bac78",
+      "members": [
+        "c:a903e1df91522e0af12bac78",
+        "c:7c3001f5e1a05586a2b4841e",
+        "c:927103476ac697785c9f11f4",
+        "c:1b560582cd1c743be44070ed",
+        "c:9c2926ffa8ef9834a3825681",
+        "c:06ee495de77651349b74c31b",
+        "c:debb70bc580044244d93dee2",
+        "c:0926ee64549e69396df50429",
+        "c:4f26ef2b4b6b0a88618aacad",
+        "c:9daac023e60b45582aef29be",
+        "c:bfe7843e1e6da2819b2c71cf",
+        "c:010f2046815a3bad98080f6e",
+        "c:4688d76bdeac354a03245c5c",
+        "c:a87969578f3742ef122dab73"
+      ],
+      "unresolved_calls": [
+        "__builtin___sprintf_chk",
+        "__builtin___strcat_chk",
+        "__builtin___strcpy_chk",
+        "__builtin___strncpy_chk",
+        "__builtin_object_size",
+        "__error",
+        "exit",
+        "fclose",
+        "fflush",
+        "fopen",
+        "fprintf",
+        "free",
+        "getc",
+        "malloc",
+        "perror",
+        "putc",
+        "strlen",
+        "strrchr"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'Char **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:5feefdf9a35b273bea76608b",
+    "c_name": "usage",
+    "c_region": {
+      "entry": "c:5feefdf9a35b273bea76608b",
+      "members": [
+        "c:5feefdf9a35b273bea76608b"
+      ],
+      "unresolved_calls": [
+        "puts"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:b3fb7ecc0f51b8bb582509a3",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:b3fb7ecc0f51b8bb582509a3",
+      "members": [
+        "c:b3fb7ecc0f51b8bb582509a3",
+        "c:5feefdf9a35b273bea76608b"
+      ],
+      "unresolved_calls": [
+        "BZ2_bzclose",
+        "BZ2_bzdopen",
+        "BZ2_bzopen",
+        "BZ2_bzread",
+        "BZ2_bzwrite",
+        "exit",
+        "fclose",
+        "fileno",
+        "fopen",
+        "fread",
+        "fwrite",
+        "perror",
+        "printf",
+        "puts"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'char **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:a14b3c5c0a763d7c2e65bcc7",
+    "c_name": "BZ2_hbMakeCodeLengths",
+    "c_region": {
+      "entry": "c:a14b3c5c0a763d7c2e65bcc7",
+      "members": [
+        "c:a14b3c5c0a763d7c2e65bcc7"
+      ],
+      "unresolved_calls": [
+        "BZ2_bz__AssertH__fail"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'UChar *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:c7a9384dbbc0cfd5e3833adf",
+    "c_name": "BZ2_hbAssignCodes",
+    "c_region": {
+      "entry": "c:c7a9384dbbc0cfd5e3833adf",
+      "members": [
+        "c:c7a9384dbbc0cfd5e3833adf"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'Int32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:e96d173c4746e413d1b4c3d5",
+    "c_name": "BZ2_hbCreateDecodeTables",
+    "c_region": {
+      "entry": "c:e96d173c4746e413d1b4c3d5",
+      "members": [
+        "c:e96d173c4746e413d1b4c3d5"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'Int32 *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:841b2879be264fa8906a7077",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:841b2879be264fa8906a7077",
+      "members": [
+        "c:841b2879be264fa8906a7077"
+      ],
+      "unresolved_calls": [
+        "fflush",
+        "printf",
+        "random",
+        "setbuffer",
+        "srandom"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'char **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:49ffbebf56be0a9d0d025e13",
+    "c_name": "flip_bit",
+    "c_region": {
+      "entry": "c:49ffbebf56be0a9d0d025e13",
+      "members": [
+        "c:49ffbebf56be0a9d0d025e13"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'void'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:d527c30ebdff511cfe4ca15f",
+    "c_name": "main",
+    "c_region": {
+      "entry": "c:d527c30ebdff511cfe4ca15f",
+      "members": [
+        "c:d527c30ebdff511cfe4ca15f",
+        "c:49ffbebf56be0a9d0d025e13"
+      ],
+      "unresolved_calls": [
+        "BZ2_bzBuffToBuffCompress",
+        "BZ2_bzBuffToBuffDecompress",
+        "__assert_rtn",
+        "__builtin_expect",
+        "fopen",
+        "fprintf",
+        "fread"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'char **'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  }
+]

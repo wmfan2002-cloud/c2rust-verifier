@@ -1,0 +1,31 @@
+[
+  {
+    "command": [
+      "/usr/bin/clang",
+      "--version"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00004/clang-version.log",
+    "seconds": 0.022
+  },
+  {
+    "command": [
+      "<HOME>/.cargo/bin/rustc",
+      "--version"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00004/rustc-version.log",
+    "seconds": 0.079
+  },
+  {
+    "command": [
+      "<WORKSPACE>/work/verifier-release/env/bin/python",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/_runtime/automatch/vendor/scalar_worker.py",
+      "--worker",
+      "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00004/worker-input.json"
+    ],
+    "returncode": 0,
+    "log": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-mutant/verification/checks/00004/worker.log",
+    "seconds": 1.478
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "inputs": "all_c_defined",
+  "observations": [
+    "return"
+  ],
+  "memory": {
+    "policy": "no_observable_access"
+  },
+  "termination": "acyclic_compiled_body"
+}

@@ -1,0 +1,54 @@
+{
+  "status": "PROVED_SCOPED",
+  "solver": {
+    "status": "PROVED_SCOPED",
+    "allocations": [
+      {
+        "bytes": 5,
+        "elements": 5,
+        "element": "u8",
+        "mutable": true
+      }
+    ],
+    "loop_visit_bound": 16,
+    "c": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "564631c9bce44127cceebc773012585c81cddf0866063909a19dd3889cdef2f8"
+    },
+    "rust": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "057df84aea295717c6a65014702c1cd403328b0fa3fd087e276c9edd1c25bf72"
+    },
+    "input_types": [
+      "ptr"
+    ],
+    "flat_types": [
+      "i8",
+      "i8",
+      "i8",
+      "i8",
+      "i8"
+    ],
+    "cutoff_paths": 0,
+    "memory_safety_query": "unsat",
+    "solver_result": "unsat"
+  },
+  "ir_sha256": {
+    "c": "a53e019fa3610594a1d32e56cf913d48048ab968d8146aaaac5b3f23d9ff7179",
+    "rust": "c691f90b3a4a870c7e978b507dedd26a85fcfe11b0e4f738c8ce3c279109b526"
+  },
+  "native_validation": {
+    "vectors": 134,
+    "unique_vectors": 133,
+    "all_agree": true,
+    "final_memory_compared": true,
+    "canaries_intact": true
+  },
+  "query_replay": {
+    "matches": true,
+    "result": "unsat",
+    "memory_safety": "unsat"
+  }
+}

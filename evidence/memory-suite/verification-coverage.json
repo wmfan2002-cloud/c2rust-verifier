@@ -1,0 +1,1173 @@
+{
+  "denominator": "extracted C function definitions, including budget-excluded entries",
+  "inventory_complete": false,
+  "inventory_diagnostics": 0,
+  "functions_in_inventory": 14,
+  "functions_attempted": 13,
+  "relations_rejected_preflight": 47,
+  "functions_with_scoped_candidate_proof": 13,
+  "scoped_candidate_coverage": 0.9285714285714286,
+  "functions_with_bounded_buffer_proof": 9,
+  "functions_with_unrestricted_scalar_proof": 3,
+  "functions_with_restricted_scalar_proof": 0,
+  "functions_with_final_memory_proof": 10,
+  "functions_with_record_state_proof": 1,
+  "proof_families": {
+    "scalar": {
+      "functions_attempted": 3,
+      "functions_proved": 3
+    },
+    "interface_slice": {
+      "functions_attempted": 5,
+      "functions_proved": 5
+    },
+    "mutable_region": {
+      "functions_attempted": 7,
+      "functions_proved": 7
+    },
+    "final_memory": {
+      "functions_attempted": 10,
+      "functions_proved": 10
+    },
+    "element_u8": {
+      "functions_attempted": 2,
+      "functions_proved": 2
+    },
+    "element_i16": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    },
+    "readonly_region": {
+      "functions_attempted": 3,
+      "functions_proved": 3
+    },
+    "element_u32": {
+      "functions_attempted": 4,
+      "functions_proved": 4
+    },
+    "element_u16": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    },
+    "multiple_disjoint_regions": {
+      "functions_attempted": 2,
+      "functions_proved": 2
+    },
+    "interface_reference": {
+      "functions_attempted": 3,
+      "functions_proved": 3
+    },
+    "interface_raw": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    },
+    "element_u64": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    },
+    "logical_record": {
+      "functions_attempted": 1,
+      "functions_proved": 1
+    }
+  },
+  "unresolved_functions": 1,
+  "test_coverage": null,
+  "uncovered_regions_discharged": 0,
+  "repository_equivalence": "UNKNOWN",
+  "diagnosis_counts": {
+    "scoped_proof": 15,
+    "replayed_candidate_difference": 4,
+    "contract_safety_or_termination_unestablished": 1
+  },
+  "diagnosis_detail_counts": {
+    "scoped_proof": 15,
+    "replayed_candidate_difference": 4,
+    "all_input_safety_obligation_failed": 1
+  },
+  "functions": [
+    {
+      "c_entry": "c:76a6e691b8a23f7e47bf0671",
+      "name": "masked_shift",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        }
+      ],
+      "preflight_rejections": 6,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "replayed_candidate_difference",
+          "translation_identity": "unestablished",
+          "possible_causes": [
+            "incorrect_correspondence",
+            "incorrect_argument_relation",
+            "translation_defect"
+          ]
+        }
+      ]
+    },
+    {
+      "c_entry": "c:629c7834c3ae036e878b61d5",
+      "name": "count_bits",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        }
+      ],
+      "preflight_rejections": 3,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:d10de7848a3180adcec009b3",
+      "name": "safe_div",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 3,
+          "inputs": "all_c_defined",
+          "observations": [
+            "return"
+          ],
+          "memory": {
+            "policy": "no_observable_access"
+          },
+          "termination": {
+            "policy": "bounded_compiled_execution",
+            "block_repeat_bound": 16
+          },
+          "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+          "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+        }
+      ],
+      "preflight_rejections": 6,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "replayed_candidate_difference",
+          "translation_identity": "unestablished",
+          "possible_causes": [
+            "incorrect_correspondence",
+            "incorrect_argument_relation",
+            "translation_defect"
+          ]
+        }
+      ]
+    },
+    {
+      "c_entry": "c:57c43c208ef5ed8ac75819d5",
+      "name": "mix_bytes",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u8",
+                "mutable": true,
+                "rust_form": "slice"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u8",
+                "mutable": true,
+                "rust_form": "slice"
+              }
+            ],
+            "scalars": [
+              {
+                "c_arg": "k",
+                "rust_arg": "key"
+              }
+            ],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "ed730ee6be71bad92be65ffcad4935c06ec4d30dc10901e766d7a8edcd47f91a"
+        }
+      ],
+      "preflight_rejections": 0,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "replayed_candidate_difference",
+          "translation_identity": "unestablished",
+          "possible_causes": [
+            "incorrect_correspondence",
+            "incorrect_argument_relation",
+            "translation_defect"
+          ]
+        }
+      ]
+    },
+    {
+      "c_entry": "c:8787c854b3f5807cc2c0e9a7",
+      "name": "sum_words",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "i16",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "i16",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "f8ab08fdd41dcd27e765d552ba2860e42b64fc52db9fc6d2b094c69ff8f158ca"
+        }
+      ],
+      "preflight_rejections": 2,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:9d7998edeb138665a602c353",
+      "name": "first_word",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u32",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u32",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "151dbde49c939c5578b8d34368170e02d732e7d43c22a03902fe6691a4c2350f"
+        }
+      ],
+      "preflight_rejections": 2,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:24e327ba17eee7c95508b1b1",
+      "name": "copy_words",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "dst",
+                "rust_arg": "to",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u16",
+                "mutable": true,
+                "rust_form": "slice"
+              },
+              {
+                "c_arg": "src",
+                "rust_arg": "from",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u16",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "dst",
+                "rust_arg": "to",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u16",
+                "mutable": true,
+                "rust_form": "slice"
+              },
+              {
+                "c_arg": "src",
+                "rust_arg": "from",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u16",
+                "mutable": false,
+                "rust_form": "slice"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "7b387ef9dcd54ebf5b9bd7364b630d5d0048b8cdaff2f030d67bf5a415f42345"
+        }
+      ],
+      "preflight_rejections": 0,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "contract_safety_or_termination_unestablished",
+          "reason": "memory obligations unresolved: memory/arithmetic safety or bounded termination not established for every declared input",
+          "detail": "all_input_safety_obligation_failed",
+          "next_step": "Inspect unsafe_input_bits and memory-safety/definedness query. A failing safety condition is not a replayed translation difference; do not narrow the domain silently."
+        }
+      ]
+    },
+    {
+      "c_entry": "c:f8b8a684896c0ac6852b56e1",
+      "name": "fill_bytes",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u8",
+                "mutable": true,
+                "rust_form": "slice"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": "n",
+                "rust_length": null,
+                "element": "u8",
+                "mutable": true,
+                "rust_form": "slice"
+              }
+            ],
+            "scalars": [
+              {
+                "c_arg": "v",
+                "rust_arg": "v"
+              }
+            ],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "284c9c561339e30021fd0f2d21a3c5b3734365bf59692be6e3972af7ecfe223d"
+        }
+      ],
+      "preflight_rejections": 0,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "replayed_candidate_difference",
+          "translation_identity": "unestablished",
+          "possible_causes": [
+            "incorrect_correspondence",
+            "incorrect_argument_relation",
+            "translation_defect"
+          ]
+        }
+      ]
+    },
+    {
+      "c_entry": "c:dd76f601a04899cdd1b6f08a",
+      "name": "increment_ref",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "scalars": [
+              {
+                "c_arg": "delta",
+                "rust_arg": "amount"
+              }
+            ],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "ae0ed00b6213caf13efec82f9715b2436e6b7455d464eefd0e407286f0a0e864"
+        }
+      ],
+      "preflight_rejections": 6,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:4b8e496c9235983e93fd3bc1",
+      "name": "toggle_word",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u64",
+                "mutable": true,
+                "rust_form": "raw"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u64",
+                "mutable": true,
+                "rust_form": "raw"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "835bb1c0818c5f39e47d92684144f057d03fa84b7342e6d2f9500e2a0f740934"
+        }
+      ],
+      "preflight_rejections": 1,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:d026a1dcae099dddff1d1976",
+      "name": "swap_words",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "a",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "y",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "a",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "y",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "7dcf7cb9cf192f2e70fa0ae8b75bdee5cc4c05e6dbd89704620f4f052539bdb7"
+        },
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "a",
+                "rust_arg": "y",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "a",
+                "rust_arg": "y",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              },
+              {
+                "c_arg": "b",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "scalars": [],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "842a0dda56c272c3dace14c1f2660fef0ba724caca2ae2bb096f83711989924c"
+        }
+      ],
+      "preflight_rejections": 6,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:3dbd9f5e5041c7bcf836dc97",
+      "name": "conditional_write",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 2,
+          "inputs": "all initialized integer element bit patterns and scalar values within recorded extents",
+          "observations": [
+            "return",
+            "all_final_region_bytes"
+          ],
+          "memory": {
+            "policy": "bounded_disjoint_regions",
+            "base_alignment": 16,
+            "nonnull": true,
+            "initialized": true,
+            "aliasing": "pairwise disjoint live allocations",
+            "regions": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "max_elements": 2
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "bounded_memory",
+            "buffers": [
+              {
+                "c_arg": "p",
+                "rust_arg": "x",
+                "c_length": null,
+                "rust_length": null,
+                "element": "u32",
+                "mutable": true,
+                "rust_form": "reference"
+              }
+            ],
+            "scalars": [
+              {
+                "c_arg": "flag",
+                "rust_arg": "k"
+              }
+            ],
+            "max_elements": 2,
+            "loop_bound": 16
+          },
+          "sha256": "c2b6c7afa6fc99b5faa08686c2452b42592d00b8db7aede2e6210ed564fedb33"
+        }
+      ],
+      "preflight_rejections": 6,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:10c234976771abff1353e536",
+      "name": "struct_total",
+      "attempted": true,
+      "status": "PROVED_SCOPED_CANDIDATE",
+      "contracts": [
+        {
+          "schema_version": 3,
+          "kind": "logical_flat_record",
+          "inputs": "every initialized bit pattern in every recorded integer field and every scalar input",
+          "observations": [
+            "return",
+            "all_final_logical_integer_fields"
+          ],
+          "memory": {
+            "policy": "one_live_record_with_flat_integer_fields",
+            "nonnull": true,
+            "layout": "C and Rust constructed independently through typed named fields",
+            "padding": "excluded; source representation/escape operations refused",
+            "caller_satisfaction": "separate obligation"
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "flat_record",
+            "c_arg": "p",
+            "rust_arg": "x",
+            "c_record": {
+              "type": "struct Pair",
+              "fields": [
+                {
+                  "name": "a",
+                  "type": "u32"
+                },
+                {
+                  "name": "b",
+                  "type": "u32"
+                }
+              ]
+            },
+            "rust_record": {
+              "type": "Entry",
+              "fields": [
+                {
+                  "name": "a",
+                  "type": "u32"
+                },
+                {
+                  "name": "b",
+                  "type": "u32"
+                }
+              ]
+            },
+            "fields": [
+              {
+                "c_field": "a",
+                "rust_field": "a",
+                "type": "u32"
+              },
+              {
+                "c_field": "b",
+                "rust_field": "b",
+                "type": "u32"
+              }
+            ],
+            "scalars": [],
+            "mutable": false,
+            "loop_bound": 16
+          },
+          "sha256": "464a5eafa6ded0e9ae6ea9671d0a36e16f51eee4d8e92aea30102c93723c4723"
+        },
+        {
+          "schema_version": 3,
+          "kind": "logical_flat_record",
+          "inputs": "every initialized bit pattern in every recorded integer field and every scalar input",
+          "observations": [
+            "return",
+            "all_final_logical_integer_fields"
+          ],
+          "memory": {
+            "policy": "one_live_record_with_flat_integer_fields",
+            "nonnull": true,
+            "layout": "C and Rust constructed independently through typed named fields",
+            "padding": "excluded; source representation/escape operations refused",
+            "caller_satisfaction": "separate obligation"
+          },
+          "termination": {
+            "policy": "all inputs terminate within bounded CFG exploration",
+            "block_repeat_bound": 16
+          },
+          "relation": {
+            "kind": "flat_record",
+            "c_arg": "p",
+            "rust_arg": "x",
+            "c_record": {
+              "type": "struct Pair",
+              "fields": [
+                {
+                  "name": "a",
+                  "type": "u32"
+                },
+                {
+                  "name": "b",
+                  "type": "u32"
+                }
+              ]
+            },
+            "rust_record": {
+              "type": "Entry",
+              "fields": [
+                {
+                  "name": "a",
+                  "type": "u32"
+                },
+                {
+                  "name": "b",
+                  "type": "u32"
+                }
+              ]
+            },
+            "fields": [
+              {
+                "c_field": "a",
+                "rust_field": "b",
+                "type": "u32"
+              },
+              {
+                "c_field": "b",
+                "rust_field": "a",
+                "type": "u32"
+              }
+            ],
+            "scalars": [],
+            "mutable": false,
+            "loop_bound": 16
+          },
+          "sha256": "a6e1f865b1064749ed7196ca2c3649fcd5a6dd68be72c61f23b29d2f0e700437"
+        }
+      ],
+      "preflight_rejections": 3,
+      "unresolved_reason": null,
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": [
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        },
+        {
+          "category": "scoped_proof",
+          "translation_identity": "unestablished"
+        }
+      ]
+    },
+    {
+      "c_entry": "c:e065ff7137b9bdb1e5216f07",
+      "name": "create_buffer",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'void *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "counts": {
+    "scoped_proof": 2,
+    "replayed_candidate_difference": 2
+  },
+  "details": {
+    "scoped_proof": 2,
+    "replayed_candidate_difference": 2
+  },
+  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
+}

@@ -1,0 +1,4 @@
+[
+ {"directory":".","file":"original.c","arguments":["clang","-O2","-c","original.c"]},
+ {"directory":".","file":"helper.c","arguments":["clang","-O2","-DDELTA=3","-c","helper.c"]}
+]

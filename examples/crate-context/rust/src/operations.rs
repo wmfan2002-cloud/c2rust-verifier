@@ -1,0 +1,1 @@
+fn compute(value:u64)->u64 { if cfg!(feature="changed") { value } else { value ^ helper::mask() } }

@@ -1,0 +1,351 @@
+{
+  "version": "0.7.0",
+  "started_at_utc": "2026-10-27T05:18:50.239515+00:00",
+  "mode": "self-test",
+  "environment": {
+    "system": "Darwin",
+    "macos_version": "27.0.1",
+    "machine": "arm64",
+    "python": "3.12.14",
+    "compilers": {
+      "clang": {
+        "ok": true,
+        "version": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin"
+      },
+      "rustc": {
+        "ok": true,
+        "version": "rustc 1.98.1 (48a229cea 2026-09-01)"
+      }
+    },
+    "cvc5": {
+      "ok": true,
+      "version": "1.3.1"
+    },
+    "separate_solver_interpreter": false,
+    "ready": true,
+    "setup": "Use Python 3.11+ (3.12 tested), clang and rustc on PATH, and install cvc5==1.3.1 into that Python environment."
+  },
+  "verifier_sha256": "ad12a873932c4bce30637383b7953dfcf4fc5bc3af1187ac9be3eebccc48aa0e",
+  "whole_project_equivalence": "UNKNOWN",
+  "run_status": "SELF_TEST_PASSED",
+  "checks": {
+    "regression_suite_passes_without_skips": true,
+    "automatic_demo_matches_expected_statuses": true,
+    "deliberate_bit48_mutation_replays": true,
+    "sources_unchanged": true,
+    "integration_runs_automatically": true,
+    "integration_reports_partial_and_no_whole_phase_proof": true,
+    "whole_project_stays_unknown": true
+  },
+  "regression": {
+    "run": 184,
+    "passed": 184,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "successful": true
+  },
+  "demonstration": {
+    "summary": {
+      "schema_version": 2,
+      "project": "automatic-self-test",
+      "c_functions": 3,
+      "rust_functions": 4,
+      "statuses": {
+        "PROVED_SCOPED_CANDIDATE": 2,
+        "CANDIDATE_DIFFERENCES": 1
+      },
+      "checks_attempted": 8,
+      "verified_candidate_attempts": 2,
+      "agent_call_budget_debits": 0,
+      "source_integrity": true,
+      "extraction_diagnostics": 0,
+      "rejected_provenance": [],
+      "unmapped_coverage_regions": [],
+      "region_obligations_discharged": 0,
+      "whole_project_equivalence": "UNKNOWN",
+      "seconds": 13.46,
+      "scope": "Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof",
+      "toolchain_scope": "Recorded in per-check artifacts; original source trees snapshotted",
+      "llm_live_requested": false
+    },
+    "candidates": [
+      {
+        "c_name": "pack_words",
+        "status": "PROVED_SCOPED_CANDIDATE",
+        "proofs": [
+          {
+            "rust_entry": "rust:849ced775b1ee7f3d5e437c3",
+            "rust_name": "combine",
+            "argument_mapping": [
+              {
+                "c_arg": "high",
+                "rust_arg": "leading"
+              },
+              {
+                "c_arg": "low",
+                "rust_arg": "remainder"
+              }
+            ],
+            "artifact_directory": "checks/00002",
+            "observation_contract": {
+              "schema_version": 3,
+              "inputs": "all_c_defined",
+              "observations": [
+                "return"
+              ],
+              "memory": {
+                "policy": "no_observable_access"
+              },
+              "termination": {
+                "policy": "bounded_compiled_execution",
+                "block_repeat_bound": 16
+              },
+              "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+              "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+            },
+            "length_results": null,
+            "extent_results": null,
+            "query_replay": {
+              "result": "unsat",
+              "matches": true,
+              "definedness": "unsat"
+            },
+            "native_validation": {
+              "vectors": 138,
+              "language_checks": 276,
+              "all_agree": true
+            }
+          }
+        ],
+        "candidate_differences": [
+          {
+            "rust_entry": "rust:849ced775b1ee7f3d5e437c3",
+            "rust_name": "combine",
+            "argument_mapping": [
+              {
+                "c_arg": "high",
+                "rust_arg": "remainder"
+              },
+              {
+                "c_arg": "low",
+                "rust_arg": "leading"
+              }
+            ],
+            "artifact_directory": "checks/00001",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                18446744073709551615,
+                18446744073709551614
+              ],
+              "inputs": [
+                "18446744073709551615",
+                "18446744073709551614"
+              ],
+              "c_output_bits": 18446744073709551614,
+              "rust_output_bits": 18446744073709551615
+            }
+          }
+        ],
+        "reason": null
+      },
+      {
+        "c_name": "rotate_byte",
+        "status": "PROVED_SCOPED_CANDIDATE",
+        "proofs": [
+          {
+            "rust_entry": "rust:1af3dd7a1d58b0b613311d8f",
+            "rust_name": "byte_cycle",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "bits"
+              }
+            ],
+            "artifact_directory": "checks/00003",
+            "observation_contract": {
+              "schema_version": 3,
+              "inputs": "all_c_defined",
+              "observations": [
+                "return"
+              ],
+              "memory": {
+                "policy": "no_observable_access"
+              },
+              "termination": {
+                "policy": "bounded_compiled_execution",
+                "block_repeat_bound": 16
+              },
+              "sha256": "b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1",
+              "enforcement": "all declared inputs satisfy executed-operation safety and recorded termination; stack effects are internal"
+            },
+            "length_results": null,
+            "extent_results": null,
+            "query_replay": {
+              "result": "unsat",
+              "matches": true,
+              "definedness": "unsat"
+            },
+            "native_validation": {
+              "vectors": 138,
+              "language_checks": 276,
+              "all_agree": true
+            }
+          }
+        ],
+        "candidate_differences": [
+          {
+            "rust_entry": "rust:ec576ef00de6ce95d4a963b6",
+            "rust_name": "elevate",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "word"
+              }
+            ],
+            "artifact_directory": "checks/00004",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                18446744073709551615
+              ],
+              "inputs": [
+                "18446744073709551615"
+              ],
+              "c_output_bits": 18446744073709551615,
+              "rust_output_bits": 18446744069414584320
+            }
+          },
+          {
+            "rust_entry": "rust:4a3896287092a179b80fb241",
+            "rust_name": "changed_upper_bit",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "bits"
+              }
+            ],
+            "artifact_directory": "checks/00005",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                18446744073709551359
+              ],
+              "inputs": [
+                "18446744073709551359"
+              ],
+              "c_output_bits": 18446744073709551614,
+              "rust_output_bits": 18446744073709551359
+            }
+          }
+        ],
+        "reason": null
+      },
+      {
+        "c_name": "flip_upper_bit",
+        "status": "CANDIDATE_DIFFERENCES",
+        "proofs": [],
+        "candidate_differences": [
+          {
+            "rust_entry": "rust:1af3dd7a1d58b0b613311d8f",
+            "rust_name": "byte_cycle",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "bits"
+              }
+            ],
+            "artifact_directory": "checks/00006",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                18446461494909402879
+              ],
+              "inputs": [
+                "18446461494909402879"
+              ],
+              "c_output_bits": 18446742969886113535,
+              "rust_output_bits": 18446742969886113534
+            }
+          },
+          {
+            "rust_entry": "rust:ec576ef00de6ce95d4a963b6",
+            "rust_name": "elevate",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "word"
+              }
+            ],
+            "artifact_directory": "checks/00007",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                18446744073709486079
+              ],
+              "inputs": [
+                "18446744073709486079"
+              ],
+              "c_output_bits": 18446462598732775423,
+              "rust_output_bits": 18446462594437873664
+            }
+          },
+          {
+            "rust_entry": "rust:4a3896287092a179b80fb241",
+            "rust_name": "changed_upper_bit",
+            "argument_mapping": [
+              {
+                "c_arg": "value",
+                "rust_arg": "bits"
+              }
+            ],
+            "artifact_directory": "checks/00008",
+            "counterexample": {
+              "confirmed": true,
+              "input_bits": [
+                0
+              ],
+              "inputs": [
+                "0"
+              ],
+              "c_output_bits": 281474976710656,
+              "rust_output_bits": 0
+            }
+          }
+        ],
+        "reason": "Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation"
+      }
+    ]
+  },
+  "integration": {
+    "schema_version": 1,
+    "project": "integration-self-test",
+    "transpiler": null,
+    "phase_id": null,
+    "phase_target_locators": [],
+    "phase_targets_are_search_metadata_only": true,
+    "verification_status": "partial",
+    "whole_phase_verified": false,
+    "can_accept_verified": false,
+    "run_status": "completed",
+    "pipeline_exit_code": 0,
+    "source_integrity": true,
+    "candidate_statuses": {
+      "PROVED_SCOPED_CANDIDATE": 2,
+      "CANDIDATE_DIFFERENCES": 1
+    },
+    "region_obligations_discharged": 0,
+    "reason": "Some candidate relations were proved under recorded scalar or memory contracts; intended correspondence and complete phase contract closure remain unproved.",
+    "scope": "Candidate scalar/typed-memory contract equivalence; no whole-phase, caller, general heap or I/O certification.",
+    "evidence": {
+      "summary": "summary.json",
+      "candidates": "results.json",
+      "source_manifest": "source-manifest.json",
+      "verification_coverage": "verification-coverage.json",
+      "diagnoses": "diagnoses.json"
+    }
+  },
+  "live_model_used": false,
+  "seconds": 185.82
+}

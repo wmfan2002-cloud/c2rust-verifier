@@ -1,0 +1,41 @@
+{
+  "status": "PROVED_SCOPED",
+  "solver": {
+    "status": "PROVED_SCOPED",
+    "allocations": [],
+    "loop_visit_bound": 16,
+    "c": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "6095fea5b88bd9b830736dbf9a9eee63502670cd99968fbd4b18b44379c69914"
+    },
+    "rust": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "6b77936c6165acc072f2d2ed44ee9c6f576b38912bec27ed831ed1ef562ee7a0"
+    },
+    "input_types": [
+      "i64"
+    ],
+    "flat_types": [
+      "i64"
+    ],
+    "cutoff_paths": 0,
+    "memory_safety_query": "unsat",
+    "solver_result": "unsat"
+  },
+  "ir_sha256": {
+    "c": "bd2ecdf2337e5ae260e43589e838a020b5864213c5e2d8985f479b8b617370ac",
+    "rust": "23b7209bb416b139857aedcc9b85488cc76b3ab2f9c7d48d7af869aa0edd0280"
+  },
+  "native_validation": {
+    "vectors": 138,
+    "language_checks": 276,
+    "all_agree": true
+  },
+  "query_replay": {
+    "result": "unsat",
+    "matches": true,
+    "definedness": "unsat"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "counts": {
+    "scoped_proof": 3
+  },
+  "details": {
+    "scoped_proof": 3
+  },
+  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
+}

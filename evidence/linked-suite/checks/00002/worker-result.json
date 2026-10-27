@@ -1,0 +1,57 @@
+{
+  "status": "DIFFERENT",
+  "solver": {
+    "status": "COUNTEREXAMPLE_MODEL",
+    "allocations": [],
+    "loop_visit_bound": 16,
+    "c": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "6095fea5b88bd9b830736dbf9a9eee63502670cd99968fbd4b18b44379c69914"
+    },
+    "rust": {
+      "paths": 1,
+      "blocks": 1,
+      "body_sha256": "bb35b5bcfea6385ba10b5c718b84a57d6a6600d2afcd12b3aa0e3fbc8eddfb2a"
+    },
+    "input_types": [
+      "i64"
+    ],
+    "flat_types": [
+      "i64"
+    ],
+    "cutoff_paths": 0,
+    "memory_safety_query": "unsat",
+    "solver_result": "sat",
+    "input_bits": [
+      0
+    ],
+    "c_result": "#b0000000000000000000000000000000000000000000000000000000000000011",
+    "rust_result": "#b0000000000000000000000000000000000000000000000000000000000000100"
+  },
+  "ir_sha256": {
+    "c": "a021ab486732536079c1f3f363992e2e227a968206f39b0b4f49dec8d67e6755",
+    "rust": "0aa7d99ac3a2e1427261ab051bcde3330e24a2a9cb9d55357cf2f87674428cff"
+  },
+  "native_validation": {
+    "vectors": 139,
+    "language_checks": 278,
+    "all_agree": true
+  },
+  "query_replay": {
+    "result": "sat",
+    "matches": true,
+    "definedness": "unsat"
+  },
+  "counterexample": {
+    "confirmed": true,
+    "input_bits": [
+      0
+    ],
+    "inputs": [
+      "0"
+    ],
+    "c_output_bits": 3,
+    "rust_output_bits": 4
+  }
+}

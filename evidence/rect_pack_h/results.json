@@ -1,0 +1,2972 @@
+[
+  {
+    "c_entry": "c:fa753f7c06ab3c251b09f77b",
+    "c_name": "destroy_bnode",
+    "c_region": {
+      "entry": "c:fa753f7c06ab3c251b09f77b",
+      "members": [
+        "c:fa753f7c06ab3c251b09f77b"
+      ],
+      "unresolved_calls": [
+        "free"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 6,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 6,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 13,
+      "posting_features_examined": 6,
+      "posting_visits": 12,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:710739b49244376db6061183",
+        "score": 0.41,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 1.0
+        }
+      },
+      {
+        "rust_id": "rust:3c09e5b2939464061db5e334",
+        "score": 0.37,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.0
+        }
+      },
+      {
+        "rust_id": "rust:ee680bfec038f3c0dffbe4f0",
+        "score": 0.302143,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.04285714285714286,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.16666666666666666,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.125
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:710739b49244376db6061183",
+          "score": 0.41,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 1.0
+          }
+        },
+        {
+          "rust_id": "rust:3c09e5b2939464061db5e334",
+          "score": 0.37,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:ee680bfec038f3c0dffbe4f0",
+          "score": 0.302143,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.04285714285714286,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.125
+          }
+        },
+        {
+          "rust_id": "rust:8e46b4e5d02a62849584850a",
+          "score": 0.25,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:fe33740f8fd0f44f8968097a",
+          "score": 0.163333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:20c675f21045fc75442da569",
+          "score": 0.05,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:fb4b26db8b9f9518d01e4e1e",
+    "c_name": "compare_rect_r_max_side",
+    "c_region": {
+      "entry": "c:fb4b26db8b9f9518d01e4e1e",
+      "members": [
+        "c:fb4b26db8b9f9518d01e4e1e"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 28,
+      "considered_arities": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "retrieved": 28,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 35,
+      "posting_features_examined": 25,
+      "posting_visits": 102,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:c80bbf468f0fc6ba55da71af",
+        "score": 0.318839,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.42857142857142855,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.42857142857142855
+        }
+      },
+      {
+        "rust_id": "rust:10808c1739242a53cb3d5cfb",
+        "score": 0.261458,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0625,
+          "calls": 0.0,
+          "arity": 0.5,
+          "constants": 1.0,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.3333333333333333
+        }
+      },
+      {
+        "rust_id": "rust:3188b150a11b1be98549782b",
+        "score": 0.25,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 0.3333333333333333,
+          "constants": 0.0,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 0.0,
+          "return_type": 1.0,
+          "call_neighborhood": 0.3333333333333333
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:c80bbf468f0fc6ba55da71af",
+          "score": 0.318839,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.42857142857142855,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.42857142857142855
+          }
+        },
+        {
+          "rust_id": "rust:10808c1739242a53cb3d5cfb",
+          "score": 0.261458,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0625,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 1.0,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:3188b150a11b1be98549782b",
+          "score": 0.25,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 0.0,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 1.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:ee680bfec038f3c0dffbe4f0",
+          "score": 0.214405,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.10810810810810811,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.5,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.4
+          }
+        },
+        {
+          "rust_id": "rust:a2dc03f6554808b490ef6374",
+          "score": 0.197037,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07407407407407407,
+            "calls": 0.0,
+            "arity": 0.3333333333333333,
+            "constants": 1.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.16666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:fe33740f8fd0f44f8968097a",
+          "score": 0.196786,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.03571428571428571,
+            "calls": 0.0,
+            "arity": 0.5,
+            "constants": 0.0,
+            "normalized_operations": 0.5,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:83dec1ebf500fbba38b2a962",
+    "c_name": "find_bin_tree",
+    "c_region": {
+      "entry": "c:83dec1ebf500fbba38b2a962",
+      "members": [
+        "c:83dec1ebf500fbba38b2a962"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 2,
+      "considered_arities": [
+        3
+      ],
+      "retrieved": 2,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 28,
+      "posting_features_examined": 7,
+      "posting_visits": 10,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:10808c1739242a53cb3d5cfb",
+        "score": 0.221448,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.06896551724137931,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.2,
+          "interface": 0.5,
+          "return_type": 0.0,
+          "call_neighborhood": 0.2
+        }
+      },
+      {
+        "rust_id": "rust:0b5465aab89670d4e06de80c",
+        "score": 0.15,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 0.5,
+          "return_type": 0.0,
+          "call_neighborhood": 0.0
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "id"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "id"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:10808c1739242a53cb3d5cfb",
+          "score": 0.221448,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06896551724137931,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.2,
+            "interface": 0.5,
+            "return_type": 0.0,
+            "call_neighborhood": 0.2
+          }
+        },
+        {
+          "rust_id": "rust:0b5465aab89670d4e06de80c",
+          "score": 0.15,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.5,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:6b5e9ad5934785c4dda66995",
+    "c_name": "split_bin_tree",
+    "c_region": {
+      "entry": "c:6b5e9ad5934785c4dda66995",
+      "members": [
+        "c:6b5e9ad5934785c4dda66995",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:5883294e758d4eed90c13593"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 2,
+      "considered_arities": [
+        3
+      ],
+      "retrieved": 2,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 25,
+      "posting_features_examined": 6,
+      "posting_visits": 9,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:10808c1739242a53cb3d5cfb",
+        "score": 0.178452,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.03571428571428571,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 0.5,
+          "return_type": 0.0,
+          "call_neighborhood": 0.16666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:0b5465aab89670d4e06de80c",
+        "score": 0.172857,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 0.5,
+          "return_type": 0.0,
+          "call_neighborhood": 0.14285714285714285
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:10808c1739242a53cb3d5cfb",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "max_height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "id"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "id"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b5465aab89670d4e06de80c",
+        "argument_mapping": [
+          {
+            "c_arg": "node",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "id"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:10808c1739242a53cb3d5cfb",
+          "score": 0.178452,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.03571428571428571,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.5,
+            "return_type": 0.0,
+            "call_neighborhood": 0.16666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:0b5465aab89670d4e06de80c",
+          "score": 0.172857,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.5,
+            "return_type": 0.0,
+            "call_neighborhood": 0.14285714285714285
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:75338adbf65e1a8fe5ce45f9",
+    "c_name": "pack_bin_tree",
+    "c_region": {
+      "entry": "c:75338adbf65e1a8fe5ce45f9",
+      "members": [
+        "c:75338adbf65e1a8fe5ce45f9",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:fa753f7c06ab3c251b09f77b",
+        "c:83dec1ebf500fbba38b2a962",
+        "c:65c48da4f8d7545908c0d7b9",
+        "c:6b5e9ad5934785c4dda66995",
+        "c:5883294e758d4eed90c13593",
+        "c:9e26f79ca80c74ee08c4bcd7",
+        "c:ba33b735505261beab5cc7f0"
+      ],
+      "unresolved_calls": [
+        "free",
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 6,
+      "considered_arities": [
+        1
+      ],
+      "retrieved": 6,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 62,
+      "posting_features_examined": 41,
+      "posting_visits": 58,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:ee680bfec038f3c0dffbe4f0",
+        "score": 0.634429,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.3333333333333333,
+          "body_tokens": 0.2619047619047619,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.5,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.8
+        }
+      },
+      {
+        "rust_id": "rust:710739b49244376db6061183",
+        "score": 0.266,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.1
+        }
+      },
+      {
+        "rust_id": "rust:8e46b4e5d02a62849584850a",
+        "score": 0.253191,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.06382978723404255,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.0
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:ee680bfec038f3c0dffbe4f0",
+          "score": 0.634429,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.3333333333333333,
+            "body_tokens": 0.2619047619047619,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.5,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.8
+          }
+        },
+        {
+          "rust_id": "rust:710739b49244376db6061183",
+          "score": 0.266,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.1
+          }
+        },
+        {
+          "rust_id": "rust:8e46b4e5d02a62849584850a",
+          "score": 0.253191,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.06382978723404255,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:3c09e5b2939464061db5e334",
+          "score": 0.25119,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.023809523809523808,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:fe33740f8fd0f44f8968097a",
+          "score": 0.162082,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.08163265306122448,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3
+          }
+        },
+        {
+          "rust_id": "rust:20c675f21045fc75442da569",
+          "score": 0.051136,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.022727272727272728,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:a59635bf845c9ff4c5b60519",
+    "c_name": "rect_pack",
+    "c_region": {
+      "entry": "c:a59635bf845c9ff4c5b60519",
+      "members": [
+        "c:a59635bf845c9ff4c5b60519",
+        "c:e5e625d4a924c60b83244acf",
+        "c:75338adbf65e1a8fe5ce45f9",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:fa753f7c06ab3c251b09f77b",
+        "c:83dec1ebf500fbba38b2a962",
+        "c:65c48da4f8d7545908c0d7b9",
+        "c:6b5e9ad5934785c4dda66995"
+      ],
+      "unresolved_calls": [
+        "free",
+        "qsort"
+      ],
+      "truncated_calls": [
+        "create_bnode_empty",
+        "grow_down",
+        "grow_right"
+      ],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": true,
+      "scheduling_rank": 1,
+      "scope": "possible logical record relation; field/state hypotheses require checking"
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 0,
+      "considered_arities": [
+        5
+      ],
+      "retrieved": 0,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 64,
+      "posting_features_examined": 0,
+      "posting_visits": 0,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [],
+    "expanded_candidate_rounds": [
+      []
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:5883294e758d4eed90c13593",
+    "c_name": "create_bnode_empty",
+    "c_region": {
+      "entry": "c:5883294e758d4eed90c13593",
+      "members": [
+        "c:5883294e758d4eed90c13593"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 14,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 14,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 15,
+      "posting_features_examined": 9,
+      "posting_visits": 18,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:3188b150a11b1be98549782b",
+        "score": 0.59,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 1.0
+        }
+      },
+      {
+        "rust_id": "rust:c1648421d5e44697db719f01",
+        "score": 0.476667,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.0,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.6666666666666666,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.6666666666666666
+        }
+      },
+      {
+        "rust_id": "rust:559fa311d7c640777f1ecd18",
+        "score": 0.283333,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.25,
+          "body_tokens": 0.16666666666666666,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.0
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:3188b150a11b1be98549782b",
+          "score": 0.59,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 1.0
+          }
+        },
+        {
+          "rust_id": "rust:c1648421d5e44697db719f01",
+          "score": 0.476667,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.6666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.6666666666666666
+          }
+        },
+        {
+          "rust_id": "rust:559fa311d7c640777f1ecd18",
+          "score": 0.283333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.16666666666666666,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:a9b802b919d1340dcd4ce8f7",
+          "score": 0.283333,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.3333333333333333,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:a2dc03f6554808b490ef6374",
+          "score": 0.27,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.2,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:1183365774926bb267fab91b",
+          "score": 0.25,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:a9b802b919d1340dcd4ce8f7",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:1183365774926bb267fab91b",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:47ea64e6e56d083664a5dcc5",
+    "c_name": "create_bnode",
+    "c_region": {
+      "entry": "c:47ea64e6e56d083664a5dcc5",
+      "members": [
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:5883294e758d4eed90c13593"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 4,
+      "considered_arities": [
+        4
+      ],
+      "retrieved": 4,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 27,
+      "posting_features_examined": 15,
+      "posting_visits": 30,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:d820984b474bb8f04a2c2347",
+        "score": 0.265789,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.3157894736842105,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.0
+        }
+      },
+      {
+        "rust_id": "rust:e64fb3e15a7dcc2b885823e0",
+        "score": 0.175556,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.1111111111111111,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 0.6,
+          "return_type": 0.0,
+          "call_neighborhood": 0.0
+        }
+      },
+      {
+        "rust_id": "rust:739460a0261a24e34f7a83ce",
+        "score": 0.156389,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.08333333333333333,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.0,
+          "interface": 0.3333333333333333,
+          "return_type": 0.0,
+          "call_neighborhood": 0.2222222222222222
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "height"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "y"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "width"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:d820984b474bb8f04a2c2347",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "height"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "width"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "y"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "packed"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "page"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "page"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "packed"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "packed"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "page"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "packed"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "page"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "y"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "page"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "y"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "packed"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:e64fb3e15a7dcc2b885823e0",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "x"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "page"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "packed"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "y"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_h"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "rects"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:739460a0261a24e34f7a83ce",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_h"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "max_h"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_h"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "paging"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "rects"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:0b6a5bc5ff44f3e7c937a998",
+        "argument_mapping": [
+          {
+            "c_arg": "x",
+            "rust_arg": "max_h"
+          },
+          {
+            "c_arg": "y",
+            "rust_arg": "rects"
+          },
+          {
+            "c_arg": "w",
+            "rust_arg": "max_w"
+          },
+          {
+            "c_arg": "h",
+            "rust_arg": "paging"
+          }
+        ],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent Rust scalar type: '&mut [RectR]'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:d820984b474bb8f04a2c2347",
+          "score": 0.265789,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.3157894736842105,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:e64fb3e15a7dcc2b885823e0",
+          "score": 0.175556,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.1111111111111111,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.6,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:739460a0261a24e34f7a83ce",
+          "score": 0.156389,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.08333333333333333,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.3333333333333333,
+            "return_type": 0.0,
+            "call_neighborhood": 0.2222222222222222
+          }
+        },
+        {
+          "rust_id": "rust:0b6a5bc5ff44f3e7c937a998",
+          "score": 0.153014,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.08695652173913043,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 0.3333333333333333,
+            "return_type": 0.0,
+            "call_neighborhood": 0.2
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:e5e625d4a924c60b83244acf",
+    "c_name": "empty_rect_r",
+    "c_region": {
+      "entry": "c:e5e625d4a924c60b83244acf",
+      "members": [
+        "c:e5e625d4a924c60b83244acf"
+      ],
+      "unresolved_calls": [],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'struct rect_out_info'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 14,
+      "considered_arities": [
+        0
+      ],
+      "retrieved": 14,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 15,
+      "posting_features_examined": 12,
+      "posting_visits": 35,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:a2dc03f6554808b490ef6374",
+        "score": 0.715,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.1,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 1.0
+        }
+      },
+      {
+        "rust_id": "rust:ec168ad5cb27928d33806450",
+        "score": 0.713846,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.07692307692307693,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 1.0,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 1.0
+        }
+      },
+      {
+        "rust_id": "rust:a9b802b919d1340dcd4ce8f7",
+        "score": 0.481667,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.3333333333333333,
+          "body_tokens": 0.5,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.5,
+          "normalized_operations": 0.3333333333333333,
+          "interface": 1.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.3333333333333333
+        }
+      }
+    ],
+    "rejected_relations": [
+      {
+        "rust_entry": "rust:a9b802b919d1340dcd4ce8f7",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "nested or qualified symbols require a module-aware adapter",
+        "stage": "typed_relation_preflight"
+      },
+      {
+        "rust_entry": "rust:1183365774926bb267fab91b",
+        "argument_mapping": [],
+        "status": "UNKNOWN",
+        "reason": "unsupported or target-dependent C scalar type: 'struct rect_out_info'",
+        "stage": "typed_relation_preflight"
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:a2dc03f6554808b490ef6374",
+          "score": 0.715,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.1,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 1.0
+          }
+        },
+        {
+          "rust_id": "rust:ec168ad5cb27928d33806450",
+          "score": 0.713846,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.07692307692307693,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 1.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 1.0
+          }
+        },
+        {
+          "rust_id": "rust:a9b802b919d1340dcd4ce8f7",
+          "score": 0.481667,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.3333333333333333,
+            "body_tokens": 0.5,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.5,
+            "normalized_operations": 0.3333333333333333,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.3333333333333333
+          }
+        },
+        {
+          "rust_id": "rust:1183365774926bb267fab91b",
+          "score": 0.334412,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.08823529411764706,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.25,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.125
+          }
+        },
+        {
+          "rust_id": "rust:559fa311d7c640777f1ecd18",
+          "score": 0.275,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.25,
+            "body_tokens": 0.0,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        },
+        {
+          "rust_id": "rust:5c6c65975ad6f885cd09515a",
+          "score": 0.259091,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.18181818181818182,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.0,
+            "interface": 1.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.0
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:ba33b735505261beab5cc7f0",
+    "c_name": "grow_right",
+    "c_region": {
+      "entry": "c:ba33b735505261beab5cc7f0",
+      "members": [
+        "c:ba33b735505261beab5cc7f0",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:5883294e758d4eed90c13593",
+        "c:83dec1ebf500fbba38b2a962",
+        "c:6b5e9ad5934785c4dda66995"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "retrieval": {
+      "arity_pool": 2,
+      "considered_arities": [
+        2
+      ],
+      "retrieved": 2,
+      "limit": 256,
+      "capped": false,
+      "absence_of_match_proved": false,
+      "matching_status": "HYPOTHESES_ONLY",
+      "index_functions": 28,
+      "query_features": 40,
+      "posting_features_examined": 21,
+      "posting_visits": 28,
+      "posting_visit_limit": 8192,
+      "retrieval_work_capped": false,
+      "call_neighborhoods": true,
+      "return_types_are_hints": true,
+      "provenance_required": false,
+      "provenance_hints_used": 0,
+      "provenance_hint_limit": 256,
+      "provenance_hints_capped": false,
+      "call_neighborhood_limits": {
+        "depth": 2,
+        "max_members": 128
+      },
+      "compiler_resolved_call_graph": false
+    },
+    "candidates": [
+      {
+        "rust_id": "rust:c80bbf468f0fc6ba55da71af",
+        "score": 0.367558,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.3225806451612903,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 1.0,
+          "normalized_operations": 0.5,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.5714285714285714
+        }
+      },
+      {
+        "rust_id": "rust:b22c7bb74366c8451801c530",
+        "score": 0.138214,
+        "provenance_hint": false,
+        "hypothesis": true,
+        "translation_identity": "unestablished",
+        "signals": {
+          "name": 0.0,
+          "body_tokens": 0.25,
+          "calls": 0.0,
+          "arity": 1.0,
+          "constants": 0.0,
+          "normalized_operations": 0.16666666666666666,
+          "interface": 0.0,
+          "return_type": 0.0,
+          "call_neighborhood": 0.2857142857142857
+        }
+      }
+    ],
+    "expanded_candidate_rounds": [
+      [
+        {
+          "rust_id": "rust:c80bbf468f0fc6ba55da71af",
+          "score": 0.367558,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.3225806451612903,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 1.0,
+            "normalized_operations": 0.5,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.5714285714285714
+          }
+        },
+        {
+          "rust_id": "rust:b22c7bb74366c8451801c530",
+          "score": 0.138214,
+          "provenance_hint": false,
+          "hypothesis": true,
+          "translation_identity": "unestablished",
+          "signals": {
+            "name": 0.0,
+            "body_tokens": 0.25,
+            "calls": 0.0,
+            "arity": 1.0,
+            "constants": 0.0,
+            "normalized_operations": 0.16666666666666666,
+            "interface": 0.0,
+            "return_type": 0.0,
+            "call_neighborhood": 0.2857142857142857
+          }
+        }
+      ]
+    ],
+    "reason": "No supported verified candidate within the search/build budgets"
+  },
+  {
+    "c_entry": "c:9e26f79ca80c74ee08c4bcd7",
+    "c_name": "grow_down",
+    "c_region": {
+      "entry": "c:9e26f79ca80c74ee08c4bcd7",
+      "members": [
+        "c:9e26f79ca80c74ee08c4bcd7",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:5883294e758d4eed90c13593",
+        "c:83dec1ebf500fbba38b2a962",
+        "c:6b5e9ad5934785c4dda66995"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  },
+  {
+    "c_entry": "c:65c48da4f8d7545908c0d7b9",
+    "c_name": "grow_bin_tree",
+    "c_region": {
+      "entry": "c:65c48da4f8d7545908c0d7b9",
+      "members": [
+        "c:65c48da4f8d7545908c0d7b9",
+        "c:9e26f79ca80c74ee08c4bcd7",
+        "c:ba33b735505261beab5cc7f0",
+        "c:47ea64e6e56d083664a5dcc5",
+        "c:5883294e758d4eed90c13593",
+        "c:83dec1ebf500fbba38b2a962",
+        "c:6b5e9ad5934785c4dda66995"
+      ],
+      "unresolved_calls": [
+        "malloc"
+      ],
+      "truncated_calls": [],
+      "depth_limit": 2,
+      "member_limit": 128,
+      "member_limit_reached": false,
+      "compiler_resolved": false
+    },
+    "coverage_priority": 0,
+    "signature_preflight": {
+      "eligible": false,
+      "reason": "unsupported or target-dependent C scalar type: 'bnode *'",
+      "scheduling_rank": 2
+    },
+    "status": "UNKNOWN",
+    "correspondence": "HYPOTHESIS",
+    "attempts": [],
+    "agent_proposals": [],
+    "reason": "Explicit verification budget exhausted"
+  }
+]

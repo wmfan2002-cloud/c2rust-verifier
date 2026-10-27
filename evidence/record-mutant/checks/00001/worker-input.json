@@ -1,0 +1,22 @@
+{
+  "function": {
+    "inputs": [
+      "ptr",
+      "u32"
+    ],
+    "output": "u32"
+  },
+  "symbol": "automatch_entry",
+  "directory": "<WORKSPACE>/outputs/v07-evaluation/integration/record-mutant/verification/checks/00001",
+  "extension": ".dylib",
+  "timeout_ms": 44322,
+  "memory_allocations": [
+    {
+      "bytes": 5,
+      "elements": 5,
+      "element": "u8",
+      "mutable": true
+    }
+  ],
+  "loop_bound": 16
+}

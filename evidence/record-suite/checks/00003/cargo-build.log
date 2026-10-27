@@ -1,0 +1,17 @@
+   Compiling logical-record-example v0.1.0 (<WORKSPACE>/outputs/v07-evaluation/integration/record-suite/verification/checks/00003/crate-source)
+warning: function `adjust_state` is never used
+ --> src/operations.rs:6:4
+  |
+6 | fn adjust_state(value: &mut Reading, delta: u32) -> u32 {
+  |    ^^^^^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `inspect_state` is never used
+  --> src/operations.rs:11:4
+   |
+11 | fn inspect_state(value: &Reading) -> u32 {
+   |    ^^^^^^^^^^^^^
+
+warning: `logical-record-example` (lib) generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 0.28s

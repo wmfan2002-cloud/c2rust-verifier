@@ -1,0 +1,414 @@
+{
+  "denominator": "extracted C function definitions, including budget-excluded entries",
+  "inventory_complete": false,
+  "inventory_diagnostics": 0,
+  "functions_in_inventory": 26,
+  "functions_attempted": 0,
+  "relations_rejected_preflight": 9,
+  "functions_with_scoped_candidate_proof": 0,
+  "scoped_candidate_coverage": 0.0,
+  "functions_with_bounded_buffer_proof": 0,
+  "functions_with_unrestricted_scalar_proof": 0,
+  "functions_with_restricted_scalar_proof": 0,
+  "functions_with_final_memory_proof": 0,
+  "functions_with_record_state_proof": 0,
+  "proof_families": {},
+  "unresolved_functions": 26,
+  "test_coverage": null,
+  "uncovered_regions_discharged": 0,
+  "repository_equivalence": "UNKNOWN",
+  "diagnosis_counts": {},
+  "diagnosis_detail_counts": {},
+  "functions": [
+    {
+      "c_entry": "c:11845ae8e4c4a81f50d020e0",
+      "name": "cmp_x",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 2,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d27353f53ddf259b071509ae",
+      "name": "cmp_y",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 2,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b07c8ef97e9b7d0e4fca44c4",
+      "name": "cmp_z",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 2,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:f91ab9edbaa1ce6e6b54ff30",
+      "name": "cmp_size_t",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 2,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible typed memory relation; extent/aliasing hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:234d8c8378880a33b452de03",
+      "name": "kdtree_search",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b25d4c6da79f352a6ad85df0",
+      "name": "kdtree_search_space",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:4562556d7e7e8650d43dc5b8",
+      "name": "kdtree_iterator_get_next",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:acf4ba1fb4024a45514f0d0b",
+      "name": "kdtree_iterator_rewind",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:2c909fc03917f95a3b878a3c",
+      "name": "kdtree_iterator_sort",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a362c03c618e5846314df88c",
+      "name": "_next_node",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 1,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:aecbd23759db19089322042e",
+      "name": "_get_branch_node",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:612525c9e833b7a9d8e64e66",
+      "name": "_get_leaf_node",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:c2478351f64a2bb7adea0fba",
+      "name": "_is_leaf_node",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:fe7f9a72d583d2c04d471f44",
+      "name": "_build_kdtree",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:0aa13a6bf8eb58ed45234513",
+      "name": "_iterator_reset",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:efaab83cadc92a7f11d77093",
+      "name": "_iterator_push",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:5eb1124bf31892c3758db3fc",
+      "name": "kdtree_build",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'double *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:e9640cfde945882f7007622d",
+      "name": "kdtree_delete",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d67b7f3ca68a33129210fa4a",
+      "name": "kdtree_iterator_delete",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree_iterator **'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b08487a4a24b291def066466",
+      "name": "_point_in_search_space",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'struct data_point *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:8ea8e928e1bfd4e2dce145ad",
+      "name": "_completely_enclosed",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'struct space *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:d272abb454214d5361bdecdd",
+      "name": "_search_area_intersects",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'struct space *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7014ec0ebe8d575cfac98c55",
+      "name": "_report_all_leaves",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:fee795cb892e032c24367c7a",
+      "name": "_explore_branch",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a8108659213bf22f37df9a6a",
+      "name": "_search_kdtree",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:1cd5097d0406993399322e3b",
+      "name": "_iterator_new",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'kdtree_iterator *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    }
+  ]
+}

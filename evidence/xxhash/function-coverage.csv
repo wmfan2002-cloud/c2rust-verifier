@@ -1,0 +1,89 @@
+c_entry,function,status,attempted,proof_contract_hashes,unresolved_reason
+c:4711ac54e4a6f9abb4721066,XSUM_clockSpan,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:4980f40f2db4b1c7267ee271,XSUM_findMaxMem,CANDIDATE_DIFFERENCES,True,,"Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation"
+c:a8ecb1a1532a294e6953eece,XSUM_benchInternal,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:9a6341cd184a14c6d107f442,XSUM_rand,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:edbe8b3f9492dce83cd18641,XSUM_isLittleEndian,PROVED_SCOPED_CANDIDATE,True,b3b5f0c75c3337a5960374883204f42145a50f2afba9c31d4ed76f44035b4dd1,
+c:cf2240f57022dea83ad77fbd,localXXH32,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:3c097da674fb0e21fe58f954,localXXH32_stream,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:c91a2ccd0453ebd249d5e4f7,localXXH64,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:165a7a180a562dd57a96649f,localXXH64_stream,UNKNOWN,True,,No supported verified candidate within the search/build budgets
+c:1e14e3e34fdd631ed9cf4025,localXXH3_64b,UNKNOWN,False,,Explicit verification budget exhausted
+c:d8f209b2ebbfbab19c78c106,localXXH3_64b_seeded,UNKNOWN,False,,Explicit verification budget exhausted
+c:cb8885867ecd261ddbad5a8f,localXXH3_64b_secret,UNKNOWN,False,,Explicit verification budget exhausted
+c:09ee51d9b605f9a3b3a27990,localXXH3_128b,UNKNOWN,False,,Explicit verification budget exhausted
+c:eb5cd7aaf7f5788638b97f12,localXXH3_128b_seeded,UNKNOWN,False,,Explicit verification budget exhausted
+c:c1ed812bd7ac9e244b7100e9,localXXH3_128b_secret,UNKNOWN,False,,Explicit verification budget exhausted
+c:f3172d84668161e0f5a9c9d6,localXXH3_stream,UNKNOWN,False,,Explicit verification budget exhausted
+c:c7aadbbb51ed15fde8908065,localXXH3_stream_seeded,UNKNOWN,False,,Explicit verification budget exhausted
+c:09618fd01761b1deae0ed816,localXXH128_stream,UNKNOWN,False,,Explicit verification budget exhausted
+c:6682187dac0881516b3c1b1d,localXXH128_stream_seeded,UNKNOWN,False,,Explicit verification budget exhausted
+c:bc0f33c7dda3acf8907b3f8a,XSUM_benchHash,UNKNOWN,False,,Explicit verification budget exhausted
+c:ad2171d93a50abb0c13f8fc4,XSUM_benchMem,UNKNOWN,False,,Explicit verification budget exhausted
+c:9e0fb15b9809efa451f11614,XSUM_selectBenchedSize,UNKNOWN,False,,Explicit verification budget exhausted
+c:8083e5892955caf980303a65,XSUM_isConsole,UNKNOWN,False,,Explicit verification budget exhausted
+c:44aafd8c5d800fc71b0ea4ba,XSUM_setBinaryMode,UNKNOWN,False,,Explicit verification budget exhausted
+c:adc8066af95d24ad07420f57,XSUM_isDirectory,UNKNOWN,False,,Explicit verification budget exhausted
+c:42d7feb98a1d7f9f2002e563,XSUM_getFileSize,UNKNOWN,False,,Explicit verification budget exhausted
+c:fcc6d88d813c54aaf0f05413,XSUM_log,UNKNOWN,False,,Explicit verification budget exhausted
+c:3f1cbd4d8c039e04991d63ac,XSUM_output,UNKNOWN,False,,Explicit verification budget exhausted
+c:0a5a245017981aed7aeac7a6,XSUM_logVerbose,UNKNOWN,False,,Explicit verification budget exhausted
+c:fbf5d73bb818cd97872a71d1,XSUM_fillTestBuffer,UNKNOWN,False,,Explicit verification budget exhausted
+c:8d02b77c188e92a60b0f02e6,XSUM_testXXH32,UNKNOWN,False,,Explicit verification budget exhausted
+c:8a64bd622bfb9615dab222e0,XSUM_testXXH64,UNKNOWN,False,,Explicit verification budget exhausted
+c:4472c94e8a5f0098f48edb3e,XSUM_XXH3_randomUpdate,UNKNOWN,False,,Explicit verification budget exhausted
+c:b275161c6bf1d59a750ed591,XSUM_testXXH3,UNKNOWN,False,,Explicit verification budget exhausted
+c:4321dc104a7e8d1757315ebb,XSUM_testXXH3_withSecret,UNKNOWN,False,,Explicit verification budget exhausted
+c:b30e5b049e05c1cb44e79352,XSUM_testXXH128,UNKNOWN,False,,Explicit verification budget exhausted
+c:fb25e4cd088d364e3ad11483,XSUM_testXXH128_withSecret,UNKNOWN,False,,Explicit verification budget exhausted
+c:cfb14b5c74030d30321bd93e,XSUM_testSecretGenerator,UNKNOWN,False,,Explicit verification budget exhausted
+c:5ab4b4677460358c56e3a62d,XSUM_filenameNeedsEscape,UNKNOWN,False,,Explicit verification budget exhausted
+c:e81fd0bf295260ff7a2c27ac,XSUM_lineNeedsUnescape,UNKNOWN,False,,Explicit verification budget exhausted
+c:aea4c4088358d9eca36b8a07,XSUM_printFilename,UNKNOWN,False,,Explicit verification budget exhausted
+c:3be2f88ee0f42933c19eb744,XSUM_filenameUnescape,UNKNOWN,False,,Explicit verification budget exhausted
+c:b67919b9577cd3a43992efd2,XSUM_display_LittleEndian,UNKNOWN,False,,Explicit verification budget exhausted
+c:8239a0a6c365b2e04c627b23,XSUM_display_BigEndian,UNKNOWN,False,,Explicit verification budget exhausted
+c:6bbeb2f63a1919bd95689b09,XSUM_hashStream,UNKNOWN,False,,Explicit verification budget exhausted
+c:508c9eea92d488d32b9ce2d4,XSUM_printLine_BSD_internal,UNKNOWN,False,,Explicit verification budget exhausted
+c:6256f6721869e5ced36961d9,XSUM_printLine_BSD_LE,UNKNOWN,False,,Explicit verification budget exhausted
+c:a66be03a66c0e38c30f9788e,XSUM_printLine_BSD,UNKNOWN,False,,Explicit verification budget exhausted
+c:dd1f1f12efaee443f1f64284,XSUM_printLine_GNU_internal,UNKNOWN,False,,Explicit verification budget exhausted
+c:a4fadca11b49497f4ad4734e,XSUM_printLine_GNU,UNKNOWN,False,,Explicit verification budget exhausted
+c:658fb52a09009967cae23c73,XSUM_printLine_GNU_LE,UNKNOWN,False,,Explicit verification budget exhausted
+c:d3e932a12c304477d4e98815,XSUM_hashFile,UNKNOWN,False,,Explicit verification budget exhausted
+c:855b04bf65a7d34b7d073a82,XSUM_getLine,UNKNOWN,False,,Explicit verification budget exhausted
+c:1168bc8c36d24f6e2043a6ea,XSUM_canonicalFromString,UNKNOWN,False,,Explicit verification budget exhausted
+c:65f268b8b15cf8e6ebec62e2,XSUM_parseFile1,UNKNOWN,False,,Explicit verification budget exhausted
+c:2e6b7dbbfc3b56914fa02a74,XSUM_checkFile,UNKNOWN,False,,Explicit verification budget exhausted
+c:a618018de286d3b72543856b,XSUM_parseGenFile1,UNKNOWN,False,,Explicit verification budget exhausted
+c:b4f22220c35d2b583bc17235,XSUM_generateFile,UNKNOWN,False,,Explicit verification budget exhausted
+c:44fe80e4396282b9cee20a03,XSUM_usage,UNKNOWN,False,,Explicit verification budget exhausted
+c:af45e8ea33773c8743a039a5,XSUM_usage_advanced,UNKNOWN,False,,Explicit verification budget exhausted
+c:811ab007515fe602e762caa5,XSUM_badusage,UNKNOWN,False,,Explicit verification budget exhausted
+c:24b324e84b461f9f3164f314,errorOut,UNKNOWN,False,,Explicit verification budget exhausted
+c:e8cf8944a9214c907d4a2161,XSUM_lastNameFromPath,UNKNOWN,False,,Explicit verification budget exhausted
+c:cb5abf7c865333bf1db343d7,XSUM_readU32FromCharChecked,UNKNOWN,False,,Explicit verification budget exhausted
+c:7b090d3aa885a559e4e35c2f,LLVMFuzzerTestOneInput,UNKNOWN,False,,Explicit verification budget exhausted
+c:c100eb12406180327159a8aa,XSUM_strcatDup,UNKNOWN,False,,Explicit verification budget exhausted
+c:cad10d92bc28ad2e060f6db0,XSUM_benchFiles,UNKNOWN,False,,Explicit verification budget exhausted
+c:2cd608c28157566904f6793e,XSUM_fopen,UNKNOWN,False,,Explicit verification budget exhausted
+c:fc59151e094a1333cd87f612,XSUM_vfprintf,UNKNOWN,False,,Explicit verification budget exhausted
+c:7cc12af47a6e05acecb094ec,XSUM_stat,UNKNOWN,False,,Explicit verification budget exhausted
+c:79b5cea544a73de9d0377cf2,main,UNKNOWN,False,,Explicit verification budget exhausted
+c:bade803716385c0cd947855b,XSUM_checkResult32,UNKNOWN,False,,Explicit verification budget exhausted
+c:e1b31567777e82914a6e9f43,XSUM_checkResult64,UNKNOWN,False,,Explicit verification budget exhausted
+c:718cd76f163eec0b54101c98,XSUM_checkResult128,UNKNOWN,False,,Explicit verification budget exhausted
+c:b7004feb7bf0f6c70d05f575,XSUM_sanityCheck,UNKNOWN,False,,Explicit verification budget exhausted
+c:b37db80fb5625bd21d4fbb88,XSUM_algoBitmask_ComputeAlgoBitmaskFromAlgoSelected,UNKNOWN,False,,Explicit verification budget exhausted
+c:3fdd7073262c0c5cb2ae3263,XSUM_algoBitmask_Accepts,UNKNOWN,False,,Explicit verification budget exhausted
+c:3e433685b969b99509649385,XSUM_displayPrefix,UNKNOWN,False,,Explicit verification budget exhausted
+c:7725cbff01af2472769bbe96,XSUM_hashFiles,UNKNOWN,False,,Explicit verification budget exhausted
+c:fe0e299dff72debbb6625c66,charToHex,UNKNOWN,False,,Explicit verification budget exhausted
+c:f699e9bb4c1080a6b1538853,XSUM_parseLine1,UNKNOWN,False,,Explicit verification budget exhausted
+c:014bf8a0aa0c83166652fc92,XSUM_parseLine,UNKNOWN,False,,Explicit verification budget exhausted
+c:d208a5356da2ea4e56466e6b,XSUM_checkFiles,UNKNOWN,False,,Explicit verification budget exhausted
+c:4ed392f638224b5f80523f72,XSUM_parseGenLine,UNKNOWN,False,,Explicit verification budget exhausted
+c:5fbf07781234882f5d3f454c,XSUM_generateFiles,UNKNOWN,False,,Explicit verification budget exhausted
+c:ccbd1576243fc5eb23e9628d,XSUM_readU32FromChar,UNKNOWN,False,,Explicit verification budget exhausted
+c:dd8c1f9f8a4cc92264d2bdcd,XSUM_readU64FromChar,UNKNOWN,False,,Explicit verification budget exhausted
+c:2e07db58c64d5ede350c1a10,XSUM_main,UNKNOWN,False,,Explicit verification budget exhausted

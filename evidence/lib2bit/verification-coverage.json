@@ -1,0 +1,354 @@
+{
+  "denominator": "extracted C function definitions, including budget-excluded entries",
+  "inventory_complete": false,
+  "inventory_diagnostics": 0,
+  "functions_in_inventory": 22,
+  "functions_attempted": 0,
+  "relations_rejected_preflight": 53,
+  "functions_with_scoped_candidate_proof": 0,
+  "scoped_candidate_coverage": 0.0,
+  "functions_with_bounded_buffer_proof": 0,
+  "functions_with_unrestricted_scalar_proof": 0,
+  "functions_with_restricted_scalar_proof": 0,
+  "functions_with_final_memory_proof": 0,
+  "functions_with_record_state_proof": 0,
+  "proof_families": {},
+  "unresolved_functions": 22,
+  "test_coverage": null,
+  "uncovered_regions_discharged": 0,
+  "repository_equivalence": "UNKNOWN",
+  "diagnosis_counts": {},
+  "diagnosis_detail_counts": {},
+  "functions": [
+    {
+      "c_entry": "c:be03aa0b83b13d877989290a",
+      "name": "getByteMaskFromOffset",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scope": "signature only; no behavior or correspondence established",
+        "scheduling_rank": 0
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7364189490ff9a9647610f6b",
+      "name": "twobitRead",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:abc9584c5bd7c6af063eaf1c",
+      "name": "twobitSeek",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7d1df30ed238cd71a1bc0f36",
+      "name": "twobitTell",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 5,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:379e39d6fdd8a55ba01c1063",
+      "name": "bytes2bases",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:da79944c341af9041da76388",
+      "name": "constructSequence",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:45b4040995ca0926c0bb28cb",
+      "name": "getMask",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:bdec3fdace300c274576e889",
+      "name": "twobitBasesWorker",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:ebf8657a53c9acdbcf266b9f",
+      "name": "twobitIndexRead",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 12,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:7ef1a34ef5198f0d13fedc78",
+      "name": "twobitIndexDestroy",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 6,
+      "unresolved_reason": "No supported verified candidate within the search/build budgets",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a7b8eb0d2ba6714dcaf00349",
+      "name": "twobitChromListRead",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:319684bcf0642b452dad9221",
+      "name": "twobitChromListDestroy",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:22a61f5a80c4fad40c49706e",
+      "name": "twobitHdrRead",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:5bb96927158d8c3ebdd9fa5b",
+      "name": "twobitHdrDestroy",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:b965c424a21fd4a5ef48c684",
+      "name": "twobitClose",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:431c9bf35f5bc812cca7b5a2",
+      "name": "twobitOpen",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": true,
+        "scheduling_rank": 1,
+        "scope": "possible logical record relation; field/state hypotheses require checking"
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:e48709354b42edfcd9b827e2",
+      "name": "byte2base",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:69f4d976dea7c9a5d6217ece",
+      "name": "NMask",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:8ff6b6271f0d666c0d29a733",
+      "name": "softMask",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'char *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:5da68525b42d066b0a2ad338",
+      "name": "twobitSequence",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'TwoBit *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:47383028d8e1da3e7136c071",
+      "name": "twobitBases",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'TwoBit *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    },
+    {
+      "c_entry": "c:a6d794b61f71564cbf3f306a",
+      "name": "twobitChromLen",
+      "attempted": false,
+      "status": "UNKNOWN",
+      "contracts": [],
+      "preflight_rejections": 0,
+      "unresolved_reason": "Explicit verification budget exhausted",
+      "signature_preflight": {
+        "eligible": false,
+        "reason": "unsupported or target-dependent C scalar type: 'TwoBit *'",
+        "scheduling_rank": 2
+      },
+      "diagnoses": []
+    }
+  ]
+}

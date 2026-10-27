@@ -1,0 +1,10 @@
+{
+  "c": {
+    "original.c": "2773bcdad9b34f64d3365dc64dc56208ec0f099a0ead11d741c59db338058d1f"
+  },
+  "rust": {
+    "Cargo.toml": "b21d5892128bb1274444c57082ebf27db10522b5d36af35b0d3fd103d7f147f6",
+    "src/lib.rs": "8680cad42b5c8488498095088f1c8bbd7e88cf352ab8b89f92da88bf698f6d06",
+    "src/operations.rs": "2fabdb073add25f58d875ea823672880dfa885817fbd6bb6953b89da3716e38d"
+  }
+}
