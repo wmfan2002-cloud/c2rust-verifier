@@ -31,7 +31,7 @@ def build(root,fn,out,clang,global_flags,execute,deadline,shared,extension):
             if source in seen:raise ValueError('duplicate linked C translation unit')
             seen.add(source)
         bc=out/f'c-unit-{i:03d}.bc'
-        argv=[clang,'-std=c11',*flags,*global_flags,'-O2','-fno-vectorize','-fno-slp-vectorize','-I',str(root),'-I',str(source.parent),'-I',str(selected.parent),'-emit-llvm','-c',str(source),'-o',str(bc)]
+        argv=[clang,*flags,*global_flags,'-O2','-fno-vectorize','-fno-slp-vectorize','-I',str(root),'-I',str(source.parent),'-I',str(selected.parent),'-emit-llvm','-c',str(source),'-o',str(bc)]
         run(argv,f'c-unit-{i:03d}');files.append(bc);metadata.append({'file':unit['file'] or '<adapter includes selected source>','flags':flags})
     merged=out/'c-merged.bc';merger=None
     if sys.platform=='darwin':

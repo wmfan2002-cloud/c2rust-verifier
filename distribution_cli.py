@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (0.7.0).
+"""C-to-Rust verifier, single-file distribution (1.0.0).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
 Install cvc5 in the Python environment used to run this file:
@@ -15,11 +15,18 @@ and the real post-translation integration hook. No API key is needed.
 For Cargo projects, --rust-root must include Cargo.toml, modules and local
 dependencies. Options: --cargo-manifest (relative path), --cargo-package,
 --cargo-profile, --cargo-feature (repeatable), --no-default-features.
-Cargo builds are offline. Pre-cache dependencies using your usual Cargo setup.
+Cargo verification builds are offline. --fetch-dependencies fetches declared
+dependencies first; --prepare-build runs recognized C build rules on a snapshot.
 --memory-max-elements bounds typed slices (default 3); --loop-bound bounds CFG repeats.
 --compile-commands preserves supported per-file C build settings.
---contract accepts an explicit JSON observation contract; unsupported clauses
+Named nested return structs and fixed arrays (up to eight scalar leaves),
+fieldless enums, byte/Unicode relations and scalar Result/Option outcomes have
+explicit contracts. C external definitions are resolved by a cached provider index.
+Safe observation bridges preserve forbid(unsafe_code) in supported library crates. --contract accepts an explicit JSON observation contract; unsupported clauses
 are UNKNOWN. See verification/verification-coverage.json and diagnoses.json.
+--repair proposes bounded Rust edits on copies and requires fixed-contract proof,
+frozen C-oracle tests, Cargo regressions and repository rechecking before acceptance.
+An accepted candidate patch still requires intended-correspondence validation.
 
 To check your own sources (no manually supplied function pairs):
     python3 c2rust_verifier.py --c-root original-c --rust-root translated-rust \
@@ -37,6 +44,7 @@ or package installations happen implicitly. No credential is included.
 
 Outputs: results.txt, results.json, logs, and verification/ with source
 snapshots, mappings, LLVM IR, SMT queries, solver results and native replay.
+verification/transpiler-feedback.json provides structured diagnoses and source spans.
 Readable Python modules are embedded below and unpacked into _runtime/ on
 each run. No other source file needs to be sent with this file.
 
@@ -47,7 +55,7 @@ Exit 0 means the run completed (or self-tests met expectations), NOT that the
 project is equivalent. Exit 1 means failed self-tests; 2 means invalid setup
 or run failure; 130 means interrupted. Inspect candidate statuses separately.
 
-Scope: selected scalar-return relations on the compiled target. The solver,
+Scope: selected scalar, explicit plain-char byte-pattern, bounded memory and logical-record return relations on the compiled target. The solver,
 restricted IR translator, adapters, compilers and system headers are trusted.
 PROVED_SCOPED_CANDIDATE is not proof of intended correspondence or repository
 equivalence. CANDIDATE_DIFFERENCES can also indicate an incorrect mapping.
@@ -70,7 +78,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "0.7.0"
+VERSION = "1.0.0"
 
 # EMBEDDED_FILES_INSERTED_HERE
 
@@ -213,20 +221,22 @@ def project_run(args, runtime, out):
     command = [sys.executable, "-m", "automatch.pipeline", "--project", args.project,
                "--c-root", str(args.c_root), "--rust-root", str(args.rust_root),
                "--out", str(out / "verification")]
-    for name in ("k", "max_functions", "max_checks", "timeout", "max_agent_calls", "rounds", "permutations", "api_timeout", "model", "base_url", "api_key_env"):
-        command.extend(["--" + name.replace("_", "-"), str(getattr(args, name))])
+    for name in ("k", "max_functions", "max_checks", "timeout", "max_agent_calls", "rounds", "permutations", "api_timeout", "model", "base_url", "api_key_env", "reasoning_effort", "api_budget_usd", "api_max_tokens", "api_retries", "api_concurrency", "max_diagnoses"):
+        command.extend(["--" + name.replace("_", "-"), str(getattr(args, name, {"reasoning_effort":"high", "api_budget_usd":0.0, "api_max_tokens":4096, "api_retries":2, "api_concurrency":2, "max_diagnoses":2}.get(name)))])
     if args.llm:
         command.append("--llm")
     for name in ("coverage", "provenance", "contract", "compile_commands"):
         if getattr(args, name):
             command.extend(["--" + name.replace("_", "-"), str(getattr(args, name).expanduser().resolve())])
-    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode"):
-        value = getattr(args, name)
+    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_test_timeout"):
+        value = getattr(args, name, None)
         if value is not None:
             command.extend(["--" + name.replace("_", "-"), str(value)])
     for feature in args.cargo_feature:
         command.extend(["--cargo-feature", feature])
     if args.no_records:command.append('--no-records')
+    for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:
+        if getattr(args,name,False):command.append('--'+name.replace('_','-'))
     if args.no_default_features:
         command.append("--no-default-features")
     command += ["--c-flag=" + flag for flag in args.c_flag]
@@ -235,7 +245,9 @@ def project_run(args, runtime, out):
         return {"run_status": "RUN_FAILED", "pipeline_exit_code": code,
                 "reason": "See verification.log; incomplete evidence is not accepted."}, 2
     return {"run_status": "COMPLETED", "verification": inspect_verification(out / "verification"),
-            "live_model_used": args.llm}, 0
+            "live_model_requested": args.llm,
+            "live_model_used": any(e.get('endpoint')=='/chat/completions' and e.get('status')=='OK' for e in
+                (json.loads((out/'verification/deepseek-usage.json').read_text()).get('events',[]) if (out/'verification/deepseek-usage.json').exists() else []))}, 0
 
 
 def save_report(out, report):
@@ -271,7 +283,7 @@ def save_report(out, report):
               "Offline candidate search was used unless live_model_used is true in results.json.",
               "A scoped proof checks the recorded scalar or bounded memory-state contract on the compiled target.",
               "Candidate differences can indicate a wrong correspondence or a translation defect.",
-              "Unsupported aliasing, structures, allocation, receivers and unestablished termination remain UNKNOWN.",
+              "General aliasing, arbitrary structures, allocation, unsupported receivers and unestablished termination remain UNKNOWN.",
               "No uncovered caller region is discharged. Whole-project equivalence is UNKNOWN.",
               "Exit zero is run completion, not permission to accept a whole translation as verified.", "",
               "REPRODUCTION", "python3 c2rust_verifier.py --self-test --out fresh-test-results",
@@ -291,6 +303,15 @@ def main(argv=None):
     parser.add_argument("--project", default="my-project")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--llm", action="store_true")
+    parser.add_argument('--authorize-source',action='store_true')
+    parser.add_argument('--reasoning-effort',choices=['none','low','high','max'],default='high')
+    parser.add_argument('--api-budget-usd',type=float,default=0.0)
+    parser.add_argument('--api-max-tokens',type=int,default=4096)
+    parser.add_argument('--api-retries',type=int,default=2)
+    parser.add_argument('--api-concurrency',type=int,default=2)
+    parser.add_argument('--api-stream',action='store_true')
+    parser.add_argument('--diagnose-unknown',action='store_true')
+    parser.add_argument('--max-diagnoses',type=int,choices=range(1,9),default=2)
     parser.add_argument("--contract", type=Path)
     parser.add_argument("--compile-commands", type=Path)
     parser.add_argument("--c-link-mode",choices=["auto","single","all"],default="auto")
@@ -302,6 +323,13 @@ def main(argv=None):
     parser.add_argument("--cargo-profile", default="release")
     parser.add_argument("--cargo-feature", action="append", default=[])
     parser.add_argument("--no-default-features", action="store_true")
+    parser.add_argument('--prepare-build',action='store_true')
+    parser.add_argument('--fetch-dependencies',action='store_true')
+    parser.add_argument('--prepare-timeout',type=int,default=120)
+    parser.add_argument('--repair',action='store_true')
+    parser.add_argument('--repair-max-functions',type=int,default=1)
+    parser.add_argument('--repair-max-patches',type=int,default=6)
+    parser.add_argument('--repair-test-timeout',type=int,default=180)
     parser.add_argument("--candidate-pool", type=int, default=256)
     parser.add_argument("--coverage", type=Path)
     parser.add_argument("--provenance", type=Path)
@@ -309,7 +337,7 @@ def main(argv=None):
     for name, default in [("k", 6), ("max-functions", 20), ("max-checks", 80), ("timeout", 30),
                           ("max-agent-calls", 12), ("rounds", 2), ("permutations", 6), ("api-timeout", 60)]:
         parser.add_argument("--" + name, type=int, default=default)
-    parser.add_argument("--model", default="deepseek-chat")
+    parser.add_argument("--model", default="auto")
     parser.add_argument("--base-url", default="https://api.deepseek.com")
     parser.add_argument("--api-key-env", default="DEEPSEEK_API_KEY")
     args = parser.parse_args(argv)

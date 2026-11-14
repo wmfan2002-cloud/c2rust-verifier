@@ -72,6 +72,7 @@ def _worker(spec_path):
     try:
         # The worker runs with config_dir as cwd. Resolve inherited Python paths
         # before that change so optional locally installed cvc5 stays findable.
+        if sys.byteorder!='little' or ctypes.sizeof(ctypes.c_void_p)!=8:raise ValueError('scalar memory engine requires a 64-bit little-endian host')
         sys.path[:0] = spec.get('python_paths', [])
         sys.path.insert(0, str(HERE))
         from memory_ir import MemoryEngine, verify_memory

@@ -15,7 +15,7 @@ class LinkedCVerificationTests(unittest.TestCase):
     def verify(self,cf,rf,name):
         return verify_pair(cf,rf,[{'c_arg':'x','rust_arg':'value'}],self.c,self.r,self.root/name,timeout_s=60)
     def test_separate_translation_unit_helper_is_proved(self):
-        cf,rf=self.sources();single=self.verify(cf,rf,'single');self.assertEqual(single['status'],'UNKNOWN',single)
+        cf,rf=self.sources();cf['auto_link']=False;single=self.verify(cf,rf,'single');self.assertEqual(single['status'],'UNKNOWN',single)
         cf['link_units']=[{'file':'original.c','flags':[]},{'file':'helper.c','flags':[]}]
         linked=self.verify(cf,rf,'linked');self.assertEqual(linked['status'],'PROVED_SCOPED',linked)
         self.assertTrue(linked['query_replay']['matches']);self.assertEqual(len(linked['build_configuration']['c_link']['units']),2)

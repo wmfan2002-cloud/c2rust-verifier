@@ -1,0 +1,3 @@
+Submission edition
+
+Local workspace and user-home paths in review evidence have been normalized. Original raw evidence remains separately retained for exact replay. Evidence hashes embedded in old records describe the original artifacts; SHA256SUMS describes the review copies in this ZIP. Source code, methodology, proof limitations and test outcomes are unchanged. DeepSeek API roles and method descriptions are functional scientific information.

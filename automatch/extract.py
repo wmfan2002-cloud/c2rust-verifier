@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from .process_env import native_environment
 import subprocess
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -47,6 +48,7 @@ class Function:
     return_desugared_type: str = ""
     scope_kinds: list[str] = field(default_factory=list)
     compile_flags: list[str] = field(default_factory=list)
+    enum_types: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -176,7 +178,7 @@ def extract_c(c_root: Path, diagnostics: list | None = None, c_flags: list[str] 
         source = source_bytes.decode("utf-8", errors="replace")
         command = ["clang", "-I", str(c_root), "-I", str(src.parent), *configured, *(c_flags or []), "-Xclang", "-ast-dump=json", "-fsyntax-only", str(src)]
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            proc = subprocess.run(command, env=native_environment(), capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as exc:
             _diagnose(diagnostics, "c", rel, "compiler_unavailable", str(exc), command=command)
             continue
@@ -190,6 +192,8 @@ def extract_c(c_root: Path, diagnostics: list | None = None, c_flags: list[str] 
             continue
         aliases = {node["name"]: (node.get("type", {}).get("desugaredQualType") or node.get("type", {}).get("qualType", ""))
                    for node in _walk(ast) if node.get("kind") == "TypedefDecl" and node.get("name")}
+        from .finite_contracts import c_enums
+        enum_types=c_enums(ast)
         for node, declared_file in _decls_with_files(ast):
             compounds = [child for child in node.get("inner", []) if child.get("kind") == "CompoundStmt"]
             if not compounds or not node.get("name"):
@@ -227,6 +231,7 @@ def extract_c(c_root: Path, diagnostics: list | None = None, c_flags: list[str] 
                           qualified_name=qualified, end_line=end_line, source_sha256=hashlib.sha256(source_bytes).hexdigest(), language="c", column=column, end_column=end_column,
                           return_desugared_type=_desugar_c_type(_c_return_type(node.get("type", {}).get("desugaredQualType") or qual_type), aliases))
             fn.compile_flags=configured
+            fn.enum_types=enum_types
             fn.stable_id = _identity("c", rel, qualified, [line, column], [end_line, end_column])
             functions[fn.stable_id] = fn
     return sorted(functions.values(), key=lambda f: (f.file, f.line, f.column))
@@ -432,6 +437,9 @@ def extract_rust(rust_root: Path, diagnostics: list | None = None) -> list[Funct
                 if token in (";", "}"): attrs=[]
                 i+=1
         scan(0,len(tokens),[])
+    from .finite_contracts import rust_enums
+    enums=rust_enums(rust_root)
+    for fn in functions:fn.enum_types=enums
     return sorted(functions,key=lambda f:(f.file,f.line,f.column))
 
 

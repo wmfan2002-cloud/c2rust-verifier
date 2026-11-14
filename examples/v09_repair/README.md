@@ -1,0 +1,1 @@
+Synthetic positive control for automatic repair. The intentional +2 mutation must be diagnosed, changed to +1, and proved under the same all-u32 contract. The independent C-oracle vectors, original Cargo smoke test, and unchanged complement proof must pass. This is not a naturally occurring repository defect.

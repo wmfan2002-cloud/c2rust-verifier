@@ -80,7 +80,7 @@ async def post_translation_verify(
     project: str,
     *,
     llm: bool = False,
-    model: str = "deepseek-chat",
+    model: str = "auto",
     phase_targets: Sequence[str] = (),
     transpiler: str | None = None,
     phase_id: str | int | None = None,
@@ -89,6 +89,9 @@ async def post_translation_verify(
     python_executable: str | Path | None = None,
     base_url: str = "https://api.deepseek.com",
     api_key_env: str = "DEEPSEEK_API_KEY",
+    authorize_source: bool = False,
+    api_budget_usd: float = 0.0,
+    reasoning_effort: str = "high",
     timeout_s: float = 900,
     check_timeout_s: int = 20,
     api_timeout_s: int = 60,
@@ -112,6 +115,11 @@ async def post_translation_verify(
     candidate_pool: int = 256,
     c_link_mode: str = "auto",
     record_contracts: bool = True,
+    prepare_build: bool = False,
+    fetch_dependencies: bool = False,
+    repair: bool = False,
+    repair_max_functions: int = 1,
+    repair_max_patches: int = 6,
 ) -> dict:
     """Run the pipeline without asking for manual C/Rust correspondence pairs.
 
@@ -168,6 +176,8 @@ async def post_translation_verify(
     if llm and (endpoint.scheme != "https" or not endpoint.netloc or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment):
         result.update(run_status="invalid_input", reason="The model endpoint must use HTTPS without credentials, query parameters or fragments.")
         return result
+    if type(authorize_source)!=bool or not 0<=api_budget_usd<=1000 or reasoning_effort not in {'none','low','high','max'}:
+        raise ValueError('Invalid DeepSeek authorization, budget or effort')
     command = [str(python_executable or sys.executable), "-m", "automatch.pipeline",
                "--project", project, "--c-root", str(c_root), "--rust-root", str(rust_root), "--out", str(out),
                "--model", model, "--base-url", base_url, "--api-key-env", api_key_env,
@@ -175,6 +185,13 @@ async def post_translation_verify(
                "--max-functions", str(max_functions), "--max-checks", str(max_checks),
                "--max-agent-calls", str(max_agent_calls), "--k", str(k),
                "--rounds", str(rounds), "--permutations", str(permutations)]
+    command.extend(['--api-budget-usd',str(api_budget_usd),'--reasoning-effort',reasoning_effort])
+    if authorize_source:command.append('--authorize-source')
+    for name,value in [('prepare-build',prepare_build),('fetch-dependencies',fetch_dependencies),('repair',repair)]:
+        if type(value)!=bool:raise ValueError('build/repair switches must be boolean')
+        if value:command.append('--'+name)
+    if type(repair_max_functions)!=int or repair_max_functions<1 or type(repair_max_patches)!=int or not 1<=repair_max_patches<=32:raise ValueError('invalid repair budget')
+    command.extend(['--repair-max-functions',str(repair_max_functions),'--repair-max-patches',str(repair_max_patches)])
     if llm:
         command.append("--llm")
     for option, path in (("--provenance", provenance), ("--coverage", coverage), ("--contract", contract), ("--compile-commands", compile_commands)):
@@ -239,7 +256,7 @@ async def post_translation_verify(
         result.update(run_status="invalid_evidence", reason="Source integrity was not established; candidate results are invalidated.")
         return _persist(out, result)
     result.update(run_status="completed", candidate_statuses=counts,
-                  evidence={"summary": "summary.json", "candidates": "results.json", "source_manifest": "source-manifest.json", "verification_coverage":"verification-coverage.json", "diagnoses":"diagnoses.json"})
+                  evidence={"summary": "summary.json", "candidates": "results.json", "source_manifest": "source-manifest.json", "verification_coverage":"verification-coverage.json", "diagnoses":"diagnoses.json", "transpiler_feedback":"transpiler-feedback.json"})
     if counts.get("PROVED_SCOPED_CANDIDATE", 0):
         result["verification_status"] = "partial"
         result["reason"] = "Some candidate relations were proved under recorded scalar or memory contracts; intended correspondence and complete phase contract closure remain unproved."

@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+from .process_env import native_environment
 import subprocess
 import sys
 import time
@@ -215,7 +216,7 @@ def _execute(argv, remaining, log, *, cwd=None):
         if remaining <= 0:
             raise subprocess.TimeoutExpired(argv, 0)
         with log.open("wb") as stream:
-            process = subprocess.Popen(argv, stdout=stream, stderr=subprocess.STDOUT, cwd=cwd,
+            process = subprocess.Popen(argv, env=native_environment(), stdout=stream, stderr=subprocess.STDOUT, cwd=cwd,
                                        start_new_session=(os.name == "posix"))
             try:
                 row["returncode"] = process.wait(timeout=remaining)
@@ -238,13 +239,29 @@ def _execute(argv, remaining, log, *, cwd=None):
 
 
 def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
-                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, scalar_loop_bound=16) -> dict:
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, scalar_loop_bound=16) -> dict:
     """Verify one untrusted candidate with compiler-checked generated adapters.
 
     Set AUTOMATCH_SOLVER_PYTHON to a Python interpreter containing cvc5 if it is
     not installed in the calling interpreter. No package is installed implicitly.
     Every failed/refused stage returns UNKNOWN and preserves inspectable logs.
     """
+    if isinstance(mapping,dict) and mapping.get('kind')=='logical_state' and _state_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by state inference'}
+        from .state_records import verify as verify_state
+        return verify_state(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='finite_interface' and _finite_obligation is None and _state_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by finite-interface inference'}
+        from .finite_contracts import verify as verify_finite
+        return verify_finite(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='record_return' and _record_return_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by record-return inference'}
+        from .record_returns import verify as verify_record_return
+        return verify_record_return(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='plain_char_bits' and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by plain-char bitpattern inference'}
+        from .char_contracts import verify as verify_char
+        return verify_char(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
     if isinstance(mapping,dict) and mapping.get('kind')=='flat_record' and _record_obligation is None:
         if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be silently replaced by record inference'}
         from .records import verify as verify_record
@@ -274,7 +291,27 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
     initial = None
     try:
         from .contracts import validate
-        if _record_obligation is not None:
+        if _state_obligation is not None:
+            from .state_records import contract as state_contract
+            result['observation_contract']=state_contract(mapping)
+            result['scope']='All logical record input/final-state fields and integer/Boolean return; exact recorded disjoint-state relation'
+            result['backend']='logical-state-llvm-smt'
+        elif _finite_obligation is not None:
+            from .finite_contracts import contract as finite_contract
+            result['observation_contract']=finite_contract(mapping)
+            result['scope']='Return payload and outcome tag over the explicit finite interface domain; caller satisfaction unproved'
+            result['backend']='finite-interface-llvm-smt'
+        elif _record_return_obligation is not None:
+            from .record_returns import contract as record_return_contract
+            result['observation_contract']=record_return_contract(mapping)
+            result['scope']='All named logical return-record fields; integer and canonical boolean values; no layout or padding equality; compiled host only'
+            result['backend']='logical-record-return-llvm-smt'
+        elif _char_obligation is not None:
+            from .char_contracts import contract as char_contract
+            result['observation_contract']=char_contract(mapping)
+            result['scope']='Scalar return equality under explicit plain-C-char byte-pattern relations; every 8-bit pattern; actual C signedness retained by compilation'
+            result['backend']='plain-char-bitpattern-llvm-smt'
+        elif _record_obligation is not None:
             from .records import contract as record_contract
             result['observation_contract']=record_contract(mapping)
             result['scope']='Return and final logical flat-record fields; all declared integer field values; source representation observations refused; compiled host only'
@@ -299,7 +336,21 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             raise ValueError("c_flags must be a list of strings")
         result["build_configuration"] = {"c_flags": flags, "rust_edition": "2021"}
         use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()
-        if _record_obligation is not None:
+        if _state_obligation is not None:
+            from .state_records import plan as state_plan
+            plan=state_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _finite_obligation is not None:
+            c_types=[x['canonical'] for x in mapping['inputs']];r_types=list(c_types);output='u64';permutation=list(range(len(c_types)))
+        elif _record_return_obligation is not None:
+            from .record_returns import plan as record_return_plan
+            plan=record_return_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _char_obligation is not None:
+            from .char_contracts import plan as char_plan
+            plan=char_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=plan['c_types'];r_types=plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _record_obligation is not None:
             from .records import plan as record_plan
             plan=record_plan(c_fn,r_fn,mapping,use_crate)
             c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
@@ -313,7 +364,7 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             from .buffer import plan as buffer_plan
             plan=buffer_plan(c_fn,r_fn,mapping,use_crate)
             c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None:
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
             from .contracts import bind_ranges
             bind_ranges(result['observation_contract'],c_types)
         c_path, r_path = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)
@@ -322,13 +373,31 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             if inventory_hash and inventory_hash != _hash(path):
                 raise ValueError(language + " source inventory is stale: source_sha256 differs")
         initial = {language: _tree_hashes(root) for language, root in roots.items()}
-        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None:
+        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
             result['scope']='Scalar return equivalence within the explicit integer input ranges; all-input operation safety; compiled host only'
         result["contract"] = {"inputs_in_c_parameter_order": c_types, "output": output,
                               "rust_argument_indices": permutation, "domain": "all C-defined inputs"}
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
         _write(out / "source-sha256.json", initial)
-        if _record_obligation is not None:
+        if _state_obligation is not None:
+            from .state_records import adapters as state_adapters
+            c_text,r_text,memory_spec=state_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
+            result['contract']['domain']='all initialized logical field/scalar values of nonnull disjoint records; no implicit range restriction'
+            result['contract']['allocations']=memory_spec['allocations']
+        elif _finite_obligation is not None:
+            from .finite_contracts import adapters as finite_adapters
+            c_text,r_text,finite_external,_=finite_adapters(c_fn,r_fn,c_path,r_path,mapping)
+            result['contract']['domain']=mapping['domain_policy']
+        elif _record_return_obligation is not None:
+            from .record_returns import adapters as record_return_adapters
+            c_text,r_text,memory_spec=record_return_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
+            result['contract']['domain']='all declared scalar inputs; every named logical field of the returned records is observed'
+            result['contract']['allocations']=memory_spec['allocations']
+        elif _char_obligation is not None:
+            from .char_contracts import adapters as char_adapters
+            c_text,r_text=char_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
+            result['contract']['domain']='all plain-char input byte patterns and all other declared scalar values'
+        elif _record_obligation is not None:
             from .records import adapters as record_adapters
             c_text,r_text,memory_spec=record_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
             result['contract']['domain']='all logical integer field and scalar values'
@@ -351,6 +420,7 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
         clang, rustc = shutil.which("clang"), shutil.which("rustc")
         if not clang or not rustc:
             raise ValueError("clang and rustc are required")
+        result["build_configuration"]["c_dialect"] = "Explicit source flags preserved; compiler default when no -std is supplied, matching extraction."
         result["build_configuration"]["c_native_exports"] = "automatch_entry only; linker removes unreachable sections; unresolved reachable symbols remain errors"
         result["toolchains"] = {}
         for tool, path in (("clang", clang), ("rustc", rustc)):
@@ -368,7 +438,7 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             shared, extension = ["-shared", "-fPIC", "-Wl,--gc-sections", "-Wl,--no-undefined", "-Wl,--version-script=" + str(out / "c-exports.map")], ".so"
         else:
             raise ValueError("native replay currently supports macOS and Linux")
-        cc = [clang, "-std=c11", *flags, "-O2", "-fno-vectorize", "-fno-slp-vectorize",
+        cc = [clang, *flags, "-O2", "-fno-vectorize", "-fno-slp-vectorize",
               "-I", str(roots["c"]), "-I", str(c_path.parent)]
         rc = [rustc, "--edition=2021", "--crate-name=automatch_candidate", "-C", "opt-level=3",
               "-C", "no-vectorize-loops", "-C", "no-vectorize-slp"]
@@ -389,22 +459,42 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             commands.append(row)
             _write(out / "commands.json", commands)
             if row["returncode"] != 0:
-                raise ValueError(("build timeout at " if "timeout" in row.get("reason", "") else "build failed at ") + label)
+                if label=="c-native" and c_fn.get('auto_link',True) and not c_fn.get('link_units') and 'timeout' not in row.get('reason',''):
+                    from .auto_link import recover
+                    result['build_configuration']['c_link']=recover(roots['c'],c_fn,out,clang,[] if c_flags is None else c_flags,_execute,deadline,shared,extension,out/(label+'.log'))
+                else:
+                    raise ValueError(("build timeout at " if "timeout" in row.get("reason", "") else "build failed at ") + label)
         if use_crate:
             from .crate import build as build_crate
             bridge = r_text.split("#[no_mangle]", 1)[1].rsplit("}", 1)[0]
             bridge = "#[unsafe(no_mangle)]" + bridge
-            result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})
-        worker = HERE / ("vendor/memory_worker.py" if _record_obligation is not None or _memory_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
+            if _state_obligation is not None:
+                from .external_crate import build as external_build
+                bridge_fn={**r_fn,'receiver':None,'is_method':False}
+                result['build_configuration']['cargo']=external_build(roots['rust'],bridge_fn,memory_spec['external'],out,_execute,deadline,crate_config or {})
+            elif _finite_obligation is not None:
+                from .external_crate import build as external_build
+                result['build_configuration']['cargo'] = external_build(roots['rust'],r_fn,finite_external,out,_execute,deadline,crate_config or {})
+            elif _record_return_obligation is not None:
+                from .record_returns import external_adapter
+                from .external_crate import build as external_build
+                result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,external_adapter(c_fn,r_fn,mapping),out,_execute,deadline,crate_config or {})
+            elif _memory_obligation is None and _buffer_obligation is None and _record_obligation is None:
+                from .external_crate import build as external_build, scalar_adapter
+                result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,scalar_adapter(bridge),out,_execute,deadline,crate_config or {})
+            else:
+                result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})
+        worker = HERE / ("vendor/memory_worker.py" if _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
         spec = {"function": {"inputs": c_types, "output": output}, "symbol": "automatch_entry",
                 "directory": str(out), "extension": extension,
                 "timeout_ms": max(1, int((deadline - time.monotonic()) * 1000))}
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None:
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
             from .contracts import bind_ranges
             spec['input_ranges']=bind_ranges(result['observation_contract'],c_types)
             termination=result['observation_contract']['termination']
             spec['loop_bound']=termination['block_repeat_bound'] if isinstance(termination,dict) else 0
-        if _record_obligation is not None or _memory_obligation is not None:spec.update(memory_allocations=memory_spec['allocations'],loop_bound=mapping['loop_bound'])
+        if _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None:spec.update(memory_allocations=memory_spec['allocations'],loop_bound=mapping['loop_bound'])
+        if _char_obligation is not None or _finite_obligation is not None:spec.update(input_ranges=[],loop_bound=mapping['loop_bound'])
         if _buffer_obligation is not None:spec['buffer_length']=_buffer_obligation['length']
         _write(out / "worker-input.json", spec)
         python = os.environ.get("AUTOMATCH_SOLVER_PYTHON", sys.executable)
@@ -440,7 +530,7 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                                         "restricted LLVM interpreter", "cvc5", "native replay ABI"]
         result["checker_sha256"] = {str(p.relative_to(HERE)): _hash(p) for p in [Path(__file__),
                                         HERE / "vendor/scalar_worker.py", HERE / "vendor/verify_ir.py", HERE / "buffer.py",
-                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py"]}
+                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py"]}
         result["untracked_build_inputs"] = "System headers and dependencies outside the project roots remain trusted."
         from .diagnostics import diagnose
         result["diagnosis"] = diagnose(result, out)

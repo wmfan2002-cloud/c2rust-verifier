@@ -9,6 +9,22 @@ from cvc5 import Kind as K
 def extended(e, op, env):
     def bv(w,n): return e.s.mkBitVector(w,n % (1<<w))
     def ext(x,n,signed=False): return e.s.mkTerm(e.s.mkOp(K.BITVECTOR_SIGN_EXTEND if signed else K.BITVECTOR_ZERO_EXTEND,n),x)
+    # LLVM LangRef: scmp/ucmp produce exactly -1, 0 or 1 in the return
+    # type (at least i2); argument signedness selects the comparison.
+    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(?P<ret>i(?:2|8|16|32|64)) @llvm\.(?P<cmp>scmp|ucmp)\.(?P=ret)\.(?P<arg>i(?:1|8|16|32|64))\((?P=arg) (?P<a>[^,)]+), (?P=arg) (?P<b>[^,)]+)\)(?: #\d+)?',op)
+    if m:
+        ret,name,ty,av,bval=m.group('ret','cmp','arg','a','b')
+        a,b=e.const(ty,av,env),e.const(ty,bval,env);w=int(ret[1:])
+        lt=e.t(K.BITVECTOR_SLT if name=='scmp' else K.BITVECTOR_ULT,a,b)
+        return e.t(K.ITE,lt,bv(w,-1),e.t(K.ITE,e.t(K.EQUAL,a,b),bv(w,0),bv(w,1))),e.true
+    m=re.fullmatch(r'icmp samesign (eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) (i\d+) ([^,]+), (.+)',op)
+    if m:
+        pred,ty,av,bval=m.groups();w=int(ty[1:])
+        if w<2:return None
+        a,b=e.const(ty,av,env),e.const(ty,bval,env)
+        value,ok=e.instruction('icmp '+pred+' '+ty+' '+av+', '+bval,env)
+        sign=lambda x:e.s.mkTerm(e.s.mkOp(K.BITVECTOR_EXTRACT,w-1,w-1),x)
+        return value,e.t(K.AND,ok,e.t(K.EQUAL,sign(a),sign(b)))
     m=re.fullmatch(r'(add|sub|mul|shl|lshr|ashr|udiv|sdiv|urem|srem|or) ((?:(?:nuw|nsw|exact|disjoint) )*)(i\d+) ([^,]+), (.+)',op)
     if m:
         name,flags,ty,av,bv_=m.groups(); flags=flags.split(); w=int(ty[1:])

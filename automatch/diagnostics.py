@@ -7,12 +7,12 @@ def diagnose(result, artifact_dir=None):
     if status=='DIFFERENT' and result.get('counterexample',{}).get('confirmed'):
         return {'category':'replayed_candidate_difference','translation_identity':'unestablished',
                 'possible_causes':['incorrect_correspondence','incorrect_argument_relation','translation_defect']}
-    if 'timeout' in reason or 'timed out' in reason or 'unknown'==reason: category='resource_or_solver_limit'
+    if 'timeout' in reason or 'timed out' in reason or 'budget exceeded' in reason or 'unknown'==reason: category='resource_or_solver_limit'
     elif any(x in reason for x in ['safety not established','safety or bounded termination','safety not established','safety or']): category='contract_safety_or_termination_unestablished'
     elif any(x in reason for x in ['stale','integrity','changed']): category='invalid_evidence'
-    elif any(x in reason for x in ['build failed','linked build','liblto','llvm-link','cargo','compiler','c-ir','rust-ir','clang and rustc']): category='build_or_configuration'
+    elif any(x in reason for x in ['build failed','linked build','liblto','llvm-link','cargo','compiler','c-ir','rust-ir','clang and rustc','symbol provider','link failure','selected library module graph','module inclusion']): category='build_or_configuration'
     elif any(x in reason for x in ['mapping','bijection','signedness','preserve width']): category='incompatible_candidate_relation'
-    elif any(x in reason for x in ['unsupported','require','receiver','floating','contract']): category='unsupported_feature_or_contract'
+    elif any(x in reason for x in ['unsupported','require','receiver','floating','contract','instruction syntax:','access outside declared allocations:']): category='unsupported_feature_or_contract'
     else: category='unclassified_failure'
     answer={'category':category,'reason':result.get('reason','No supported evidence established')}
     if artifact_dir is None and result.get('diagnosis',{}).get('detail'):
@@ -31,7 +31,7 @@ def diagnose(result, artifact_dir=None):
         detail='timeout_or_solver_unknown'; next_step='Inspect stage log and retry with a larger recorded budget if appropriate.'
     elif category=='build_or_configuration':
         detail='compiler_or_configuration_failure'; next_step='Reproduce the retained build command and resolve the compiler diagnostic.'
-        if 'did not yield one bridge' in reason:
+        if 'did not yield one bridge' in reason or 'module graph' in reason or 'module inclusion' in reason:
             detail='inactive_or_unresolved_module'; next_step='Confirm selected package, active module and Cargo feature configuration.'
         if artifact_dir is not None:
             from pathlib import Path
@@ -69,8 +69,10 @@ def coverage(rows, diagnostics):
             'functions_with_bounded_buffer_proof':sum(any(c and c.get('memory',{}).get('policy')=='readonly_single_byte_buffer' or c and c.get('memory',{}).get('policy')=='bounded_disjoint_regions' for c in e['contracts']) for e in entries),
             'functions_with_unrestricted_scalar_proof':sum(any(c and c.get('memory',{}).get('policy')=='no_observable_access' and c.get('inputs')=='all_c_defined' for c in e['contracts']) for e in entries),
             'functions_with_restricted_scalar_proof':sum(any(c and isinstance(c.get('inputs'),dict) for c in e['contracts']) for e in entries),
-            'functions_with_final_memory_proof':sum(any(c and any(o in c.get('observations',[]) for o in ['all_final_region_bytes','all_final_logical_integer_fields']) for c in e['contracts']) for e in entries),
-            'functions_with_record_state_proof':sum(any(c and c.get('kind')=='logical_flat_record' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),
+            'functions_with_final_memory_proof':sum(any(c and any(o in c.get('observations',[]) for o in ['all_final_region_bytes','all_final_logical_integer_fields','all final logical field bits for every record']) for c in e['contracts']) for e in entries),
+            'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),
+            'functions_with_record_return_proof':sum(any(c and c.get('kind')=='logical_record_return' for c in e['contracts']) for e in entries),
+            'functions_with_plain_char_bitpattern_proof':sum(any(c and c.get('kind')=='plain_char_bits' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),
             'unresolved_functions':len(entries)-proved,'test_coverage':None,'uncovered_regions_discharged':0,
             'repository_equivalence':'UNKNOWN','diagnosis_counts':dict(counts),'diagnosis_detail_counts':dict(details),'functions':entries}
 
@@ -85,6 +87,16 @@ def feature_coverage(rows):
             if policy=='no_observable_access':labels.add('scalar_integer_ranges' if isinstance(c.get('inputs'),dict) else 'scalar')
             if policy=='readonly_single_byte_buffer':labels.add('readonly_bytes')
             if policy=='one_live_record_with_flat_integer_fields':labels.update(['logical_record','final_memory'])
+            if c.get('kind')=='logical_record_return':labels.add('record_return')
+            if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])
+            if c.get('kind')=='plain_char_bits':labels.add('plain_char_bitpatterns')
+            if c.get('kind')=='finite_value_interface':
+                labels.add('finite_interface')
+                if c['relation']['return'].get('wrapper'):labels.add('result_option_outcomes')
+                for inp in c['inputs']:
+                    if inp['kind'].startswith('enum'):labels.add('enum_domain')
+                    if inp['kind']=='char_bits':labels.add('byte_unicode_relation')
+                    if inp['kind']=='success_range':labels.add('explicit_success_precondition')
             if policy=='bounded_disjoint_regions':
                 regions=memory['regions'];labels.add('final_memory')
                 if len(regions)>1:labels.add('multiple_disjoint_regions')

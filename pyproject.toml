@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "c-rust-automatch"
-version = "0.7.0"
+version = "1.0.0"
 description = "Automatic C/Rust correspondence proposals and scoped equivalence verification"
 requires-python = ">=3.11"
 

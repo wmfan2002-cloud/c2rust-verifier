@@ -1,0 +1,214 @@
+"""Source-validated relations for multiple nested records and receiver state.
+
+Logical fields are constructed independently; no shared C/Rust layout is assumed.
+Every leaf and scalar input is arbitrary. All final leaves and the return value
+are observed. Source pointers are nonnull, initialized, and mutually disjoint.
+"""
+import copy
+import hashlib
+import itertools
+import json
+from pathlib import Path
+import re
+import time
+from .state_shapes import c_record,rust_record,construct
+
+_CACHE={}
+
+def c_pointer(p,fn=None):
+    t=' '.join(p.get('type','').split())
+    m=re.fullmatch(r'(?:const )?((?:struct )?[A-Za-z_]\w*)\s*\*',t)
+    if not m:return None
+    if m[1]!='void':return m[1]
+    if fn is None:return None
+    from .extract import _mask_trivia
+    body=_mask_trivia(fn.get('body',''))
+    casts=set(re.findall(r'\(\s*(?:const\s+)?((?:struct\s+)?[A-Za-z_]\w*)\s*\*\s*\)\s*'+re.escape(p['name'])+r'\b',body))
+    return next(iter(casts)) if len(casts)==1 and 'void' not in casts else None
+
+def rust_ref(p):
+    m=re.fullmatch(r'&\s*(?:\x27[A-Za-z_]\w*\s+)?(mut\s+)?((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)',p.get('type',''))
+    return (m[2],bool(m[1])) if m else None
+
+def expanded(r):
+    r=copy.deepcopy(r)
+    if r.get('receiver'):
+        if r.get('scope_kinds')!=['impl'] or not re.fullmatch(r'[A-Za-z_]\w*::[A-Za-z_]\w*',r.get('qualified_name','')):raise ValueError('only nongeneric inherent record receivers supported')
+        receiver=r['receiver']['type']
+        if receiver not in {'&self','&mut self'}:raise ValueError('owning/typed receiver unsupported')
+        ty=r['qualified_name'].split('::')[0]
+        r['params']=[{'name':'self','type':receiver.replace('self',ty),'desugared_type':''}]+r['params']
+    return r
+
+def c_shape(c):return 1<=sum(bool(c_pointer(p,c)) for p in c['params'])<=3
+
+def _shape(language,fn,root,ty,flags,cache):
+    # A proposal cache can only change scheduling. Verification bypasses it.
+    key=(language,str(root),fn.get('source_sha256'),fn.get('file'),ty,tuple(fn.get('compile_flags',[])),tuple(flags))
+    if cache and key in _CACHE:return copy.deepcopy(_CACHE[key])
+    value=c_record(fn,root,ty,flags) if language=='c' else rust_record(root,ty)
+    if cache:
+        if len(_CACHE)>256:_CACHE.clear()
+        _CACHE[key]=value
+    return value
+
+def field_maps(cf,rf,limit):
+    from .correspondence import tokens,overlap
+    if len(cf)!=len(rf):return []
+    beam=[(0,())]
+    for i,a in enumerate(cf):
+        next_=[]
+        for score,perm in beam:
+            for j,b in enumerate(rf):
+                if j in perm or a['type']!=b['type']:continue
+                an,bn=a['name'],b['name']
+                hint=(4 if an==bn else 0)+2*overlap(tokens(an),tokens(bn))+(1 if i==j else 0)
+                next_.append((score+hint,perm+(j,)))
+        beam=sorted(next_,key=lambda v:(-v[0],v[1]))[:max(16,limit*4)]
+    return [[{'c_field':a['name'],'rust_field':rf[j]['name'],'type':a['type']} for a,j in zip(cf,perm)] for _,perm in beam[:limit]]
+
+def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True):
+    from .verify import _c_type,_scalar_type
+    from .correspondence import argument_maps
+    try:
+        rr=expanded(r)
+        cps=[p for p in c['params'] if c_pointer(p,c)];rps=[p for p in rr['params'] if rust_ref(p)]
+        if not 1<=len(cps)<=3 or len(cps)!=len(rps):return []
+        cs=[p for p in c['params'] if p not in cps];rs=[p for p in rr['params'] if p not in rps]
+        if len(cs)!=len(rs):return []
+        cv=c['return_type'].split('(',1)[0].strip();rv=r['return_type']
+        ck='void' if cv=='void' else _c_type(cv,c.get('return_desugared_type',''))
+        rk='void' if rv=='()' else 'ordering' if rv in {'Ordering','std::cmp::Ordering','core::cmp::Ordering'} else _scalar_type(rv,'Rust')
+        if (ck=='void')!=(rk=='void') or ck=='f64' or rk=='f64':return []
+        answers=[]
+        scalar_c={**c,'params':cs,'receiver':None};scalar_r={**r,'params':rs,'receiver':None}
+        orders=argument_maps(scalar_c,scalar_r,limit) if cs else [[]]
+        for rp_order in itertools.permutations(rps):
+            choices=[]
+            for cp,rp in zip(cps,rp_order):
+                cd=_shape('c',c,croot,c_pointer(cp,c),c_flags,_cache)
+                rd=_shape('rust',r,rroot,rust_ref(rp)[0],c_flags,_cache)
+                fm=field_maps(cd['fields'],rd['fields'],min(limit,4))
+                if not fm:break
+                choices.append([{'c_arg':cp['name'],'rust_arg':rp['name'],'c_record':cd,'rust_record':rd,'fields':f,'rust_mutable':rust_ref(rp)[1]} for f in fm[:1]])
+            else:
+                for state in itertools.product(*choices):
+                    for scalars in orders:
+                        cidx={p['name']:p for p in cs};ridx={p['name']:p for p in rs}
+                        if any(_c_type(cidx[x['c_arg']]['type'],cidx[x['c_arg']].get('desugared_type',''))!=_scalar_type(ridx[x['rust_arg']]['type'],'Rust') for x in scalars):continue
+                        rel={'kind':'logical_state','records':list(state),'scalars':scalars,'return':{'c':ck,'rust':rk},'loop_bound':loop_bound}
+                        if rel not in answers:answers.append(rel)
+                        if len(answers)>=limit:return answers
+        return answers
+    except (ValueError,KeyError,TypeError,OSError):return []
+
+def contract(rel):
+    obj={'schema_version':5,'kind':'logical_record_state','relation':rel,
+         'inputs':'all bit patterns of every integer/f64 field and scalar; canonical Boolean values; no range narrowing',
+         'memory':{'policy':'1..3 distinct live nonnull initialized records','aliasing':'source objects are disjoint; overlapping aliases excluded','layout':'independent typed field construction','padding':'uninitialized and unobserved; any read must pass initializedness checks','caller_satisfaction':'separate obligation'},
+         'return_relation':'Integer/Boolean exact values; std::cmp::Ordering mapped explicitly to -1,0,+1 when selected',
+         'observations':['exact integer/Boolean return value','all final logical field bits for every record'],
+         'floating_point':'IEEE binary64 inputs including NaN, infinity and signed zero; no floating exception/status observation; arithmetic or NaN-payload transformations unsupported',
+         'termination':{'policy':'all declared inputs return within bounded CFG exploration','block_repeat_bound':rel['loop_bound']},
+         'repository_equivalence':'UNKNOWN'}
+    obj['sha256']=hashlib.sha256(json.dumps(obj,sort_keys=True).encode()).hexdigest();return obj
+
+def width(ty):return 1 if ty=='bool' else int(ty[1:])//8
+
+def plan(c,r,rel,crate_context=True):
+    if not isinstance(rel,dict) or set(rel)!={'kind','records','scalars','return','loop_bound'} or rel['kind']!='logical_state':raise ValueError('invalid state contract')
+    if type(rel['loop_bound'])!=int or not 1<=rel['loop_bound']<=64:raise ValueError('invalid state loop bound')
+    from .verify import _c_type,_scalar_type
+    cn={x['c_arg'] for x in rel['records']};rn={x['rust_arg'] for x in rel['records']}
+    cp=[p for p in c['params'] if p['name'] not in cn];rp=[p for p in expanded(r)['params'] if p['name'] not in rn]
+    ct=[_c_type(p['type'],p.get('desugared_type','')) for p in cp];rt=[_scalar_type(p['type'],'Rust') for p in rp]
+    cnames=[p['name'] for p in cp];maps={x['rust_arg']:x['c_arg'] for x in rel['scalars']}
+    perm=[cnames.index(maps[p['name']]) for p in rp]
+    return {'c_scalar':cp,'r_scalar':rp,'c_types':ct,'r_types':rt,'output':'u64','permutation':perm,
+            'logical_bytes':sum(width(f['type']) for rec in rel['records'] for f in rec['fields'])}
+
+def adapters(c,r,cpath,rpath,rel,crate_context):
+    from .verify import C_CANONICAL
+    from .external_crate import NAME
+    spec=plan(c,r,rel);size=spec['logical_bytes'];ct=spec['c_types']
+    ca={p['name']:'arg'+str(i) for i,p in enumerate(spec['c_scalar'])}
+    ra={p['name']:'arg'+str(j)+(' as '+p['type'] if p['type'] in {'usize','isize'} else '') for p,j in zip(spec['r_scalar'],spec['permutation'])}
+    signature=', '.join(p['type'] for p in c['params']) or 'void';nom=c['return_type'].split('(',1)[0].strip()
+    pre='#include <stdint.h>\n#include <stdbool.h>\n#include '+json.dumps(str(cpath))+'\n'
+    pre+=f'_Static_assert(__builtin_types_compatible_p(__typeof__(&{c["name"]}), {nom} (*)({signature})),"state signature mismatch");\n'
+    cinit=[];cfinal=[];rinit=[];rfinal=[];offset=0
+    for i,rec in enumerate(rel['records']):
+        name='record'+str(i);ctype=rec['c_record']['type'];ca[rec['c_arg']]='&'+name;ra[rec['rust_arg']]=('&mut ' if rec['rust_mutable'] else '&')+name
+        cinit.append(ctype+' '+name+';');values={}
+        for f in rec['fields']:
+            ty,cf,rf=f['type'],f['c_field'],f['rust_field'];w=width(ty)
+            access=name+('.'+cf if cf else '')
+            raccess=name+('.'+rf if rf else '')
+            nominal=f'__typeof__((({ctype}*)0)->{cf})' if cf else f'__typeof__(*({ctype}*)0)'
+            if ty in {'f64','bool'}:check=f'__builtin_types_compatible_p({nominal},{C_CANONICAL[ty]})'
+            else:check=f'sizeof({nominal})=={w} && __builtin_classify_type(({nominal})0)==1 && !__builtin_types_compatible_p({nominal},_Bool) && (({nominal})-1 {"<" if ty[0]=="i" else ">"} 0)'
+            pre+=f'_Static_assert({check},"state field type mismatch");\n'
+            if ty=='bool':
+                cinit.append(f'{access}=(logical[{offset}]&1)!=0;');cfinal.append(f'logical[{offset}]={access}?1:0;')
+                values[rf]=f'(bytes[{offset}]&1)!=0';rfinal.append(f'bytes[{offset}]=if {raccess} {{1}} else {{0}};')
+            else:
+                cinit.append(f'__builtin_memcpy(&{access},logical+{offset},{w});');cfinal.append(f'__builtin_memcpy(logical+{offset},&{access},{w});')
+                conv='u64' if ty=='f64' else ty
+                bits=f'{conv}::from_le_bytes(bytes[{offset}..{offset+w}].try_into().unwrap())'
+                values[rf]='f64::from_bits('+bits+')' if ty=='f64' else bits
+                expr=f'{raccess}.to_bits()' if ty=='f64' else f'{raccess}'
+                rfinal.append(f'bytes[{offset}..{offset+w}].copy_from_slice(&({expr}).to_le_bytes());')
+            offset+=w
+        rinit.append('let mut '+name+'='+construct(rec['rust_record']['tree'],values)+';')
+    for p,ty in zip(spec['c_scalar'],ct):pre+=f'_Static_assert(__builtin_types_compatible_p({p["type"]},{C_CANONICAL[ty]}),"state scalar mismatch");\n'
+    cps=['uint8_t *logical']+[C_CANONICAL[t]+' arg'+str(i) for i,t in enumerate(ct)]
+    ccall=c['name']+'('+','.join(ca[p['name']] for p in c['params'])+')'
+    statement=ccall+'; uint64_t answer=0;' if rel['return']['c']=='void' else 'uint64_t answer=(uint64_t)('+ccall+');'
+    ctext=pre+'uint64_t automatch_entry('+','.join(cps)+'){\n'+'\n'.join(cinit)+'\n'+statement+'\n'+'\n'.join(cfinal)+'\nreturn answer;\n}\n'
+    target=r['qualified_name'] if r.get('scope_kinds')==['impl'] else r['name']
+    args=','.join(ra[p['name']] for p in expanded(r)['params'])
+    rcall=target+'('+args+')';rstatement=rcall+'; let answer=0u64;' if rel['return']['rust']=='void' else ('let answer=match '+rcall+' {core::cmp::Ordering::Less=>u64::MAX,core::cmp::Ordering::Equal=>0,core::cmp::Ordering::Greater=>1};' if rel['return']['rust']=='ordering' else 'let answer=('+rcall+') as u64;')
+    scalar_params=[f'arg{i}: {t}' for i,t in enumerate(ct)];scalar_names=[f'arg{i}' for i in range(len(ct))]
+    safe='pub fn '+NAME+'('+','.join([f'mut bytes:[u8;{size}]']+scalar_params)+f')->(u64,[u8;{size}]){{\n'+'\n'.join(rinit)+'\n'+rstatement+'\n'+'\n'.join(rfinal)+'\n(answer,bytes)\n}\n'
+    outer='#[no_mangle]\npub extern "C" fn automatch_entry('+','.join(['logical:*mut u8']+scalar_params)+')->u64 {\n'
+    outer+=f'let bytes=unsafe{{core::ptr::read_unaligned(logical.cast::<[u8;{size}]>())}};\n'
+    outer+='let (answer,bytes)=subject::'+NAME+'('+','.join(['bytes']+scalar_names)+');\n'
+    outer+=f'unsafe{{core::ptr::write_unaligned(logical.cast::<[u8;{size}]>(),bytes)}}; answer\n}}\n'
+    standalone='mod subject{\ninclude!('+json.dumps(str(rpath))+');\n'+safe+'}\n'+outer
+    spec['allocations']=[{'bytes':size,'elements':size,'element':'u8','mutable':True}]
+    spec['external']={'safe_bridge':safe,'outer_bridge':outer}
+    return ctext,standalone,spec
+
+def verify(c,r,rel,croot,rroot,out,timeout_s=60,c_flags=None,crate_config=None):
+    from .finite_contracts import validate_sources
+    from .verify import verify_pair,_write,_hash,_tree_hashes
+    out=Path(out).resolve();start=time.monotonic()
+    if out.exists() and any(out.iterdir()):return {'status':'UNKNOWN','reason':'nonempty output directory'}
+    try:
+        before=[_tree_hashes(Path(p)) for p in [croot,rroot]]
+        validate_sources(c,r,croot,rroot,c_flags)
+        candidates=proposals(c,r,croot,rroot,limit=96,loop_bound=rel.get('loop_bound',16),c_flags=c_flags or [],_cache=False)
+        if rel not in candidates:raise ValueError('state relation is not source validated or complete')
+        if r.get('receiver'):
+            from .record_returns import associated_scope
+            associated_scope((Path(rroot)/r['file']).read_text(),{**r,'receiver':None,'is_method':False})
+        result=verify_pair(c,r,rel,croot,rroot,out,max(0,timeout_s-(time.monotonic()-start)),c_flags=c_flags,crate_config=crate_config,_state_obligation=True)
+        if before!=[_tree_hashes(Path(p)) for p in [croot,rroot]]:result.update(status='UNKNOWN',reason='state source inputs changed')
+        result['source_inputs_unchanged']=before==[_tree_hashes(Path(p)) for p in [croot,rroot]]
+        if result.get('counterexample',{}).get('confirmed'):
+            import struct,math
+            witness=result['counterexample'];raw=witness.get('initial_region_bytes',[[]])[0];offset=0;decoded=[]
+            for record in rel['records']:
+                for field in record['fields']:
+                    ty=field['type'];w=width(ty);b=bytes(raw[offset:offset+w]);offset+=w
+                    value=struct.unpack('<d',b)[0] if ty=='f64' else int.from_bytes(b,'little',signed=ty.startswith('i'))
+                    decoded.append({'c_argument':record['c_arg'],'rust_argument':record['rust_arg'],**field,'bits_le':b.hex(),
+                        'value':repr(value) if ty=='f64' else bool(value&1) if ty=='bool' else value,
+                        'is_nan':ty=='f64' and math.isnan(value)})
+            witness['logical_input_fields']=decoded
+            witness['diagnosis_hint']='NaN-sensitive comparison; confirm intended state/argument relation' if any(x['is_nan'] for x in decoded) else 'Review field/argument correspondence and original contract before classifying a defect'
+        _write(out/'result.json',result)
+        _write(out/'artifact-sha256.json',{str(p.relative_to(out)):_hash(p) for p in out.rglob('*') if p.is_file() and p.name!='artifact-sha256.json'})
+        return result
+    except (ValueError,TypeError,KeyError,OSError) as exc:
+        out.mkdir(parents=True,exist_ok=True);result={'status':'UNKNOWN','reason':str(exc),'coverage_discharged':False};_write(out/'result.json',result);return result

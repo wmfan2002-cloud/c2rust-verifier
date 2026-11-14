@@ -309,7 +309,11 @@ class Engine:
                     incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
                     residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
                     selected = [v for v, pred in incoming if pred == predecessor]
-                    if len(selected) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                    if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                    # LLVM repeats identical phi values for repeated switch edges.
+                    # Conflicting values for one predecessor are never accepted.
+                    for pred in {p for _,p in incoming}:
+                        if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
                     state[symbol] = self.const(pm.group(1), selected[0], old_state)
                 else:
                     value, ok = self.instruction(op, state); state[symbol] = value
