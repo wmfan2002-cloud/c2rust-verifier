@@ -10,7 +10,7 @@ Independent C/Rust correspondence proposals and scoped equivalence verification 
 - [Execution results and limitations](docs/Verifier-Report.md)
 - [Configuration, verification, repair and transpiler integration](docs/DeepSeek-Integration.md)
 - [Standalone Python verifier](c2rust_verifier.py)
-- [Complete submission and evidence ZIP](https://github.com/wmfan2002-cloud/c2rust-verifier/releases/tag/v1.0-submission-20261114)
+- [Complete submission and evidence archive](https://github.com/wmfan2002-cloud/c2rust-verifier/releases/tag/v1.0-submission-20261114)
 
 ## Setup and offline verification
 
