@@ -75,10 +75,14 @@ def run(args):
         if hashes(roots[lang])!=initial[lang]:raise ValueError('Source changed while snapshotting')
     write(out/'source-manifest.json',initial)
     preparation={}
-    if getattr(args,'prepare_build',False):
+    from .prepare import missing_local_headers
+    missing_headers=missing_local_headers(roots['c']) if getattr(args,'auto_prepare',True) else []
+    if getattr(args,'prepare_build',False) or missing_headers:
         from .prepare import prepare_c
         from .verify import _execute
         preparation['c']=prepare_c(roots['c'],out/'build-preparation/c',_execute,time.monotonic()+getattr(args,'prepare_timeout',120))
+        preparation['c']['trigger']='explicit_request' if getattr(args,'prepare_build',False) else 'missing_quoted_headers_with_original_make_rules'
+        preparation['c']['missing_headers_before']=missing_headers
     if getattr(args,'fetch_dependencies',False):
         from .prepare import cargo_dependencies
         from .verify import _execute
@@ -212,12 +216,19 @@ def run(args):
                 rf=rust[cand['rust_id']]
                 mappings=memory_proposals(cf,rf,memory_bound,args.permutations,loop_bound) if memory_bound else []
                 if not mappings and records_enabled:mappings=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
-                if not mappings and records_enabled:mappings=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                if not mappings and records_enabled:
+                    relation_diagnostics=[]
+                    mappings=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,diagnostics=relation_diagnostics)
+                    if relation_diagnostics:
+                        row.setdefault('relation_generation_diagnostics',[]).append({'rust_entry':identity(rf),'family':'logical_state','evidence':relation_diagnostics})
                 if not mappings and records_enabled:mappings=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                 if not mappings and char_enabled:mappings=char_proposals(cf,rf,args.permutations,loop_bound,crate_context=crate_config is not None)
                 if not mappings and char_enabled:mappings=finite_proposals(cf,rf,roots['c'],roots['rust'],limit=args.permutations,loop_bound=loop_bound)
                 if not mappings:mappings=buffer_proposals(cf,rf,buffer_bound,args.permutations) if buffer_bound else []
-                for mapping in mappings or argument_maps(cf,rf,args.permutations):trials.append((identity(rf),mapping,'bounded-search',ri.region(rf)['members']))
+                generated=mappings or argument_maps(cf,rf,args.permutations)
+                if not generated:
+                    row.setdefault('relation_generation_diagnostics',[]).append({'rust_entry':identity(rf),'family':'all_enabled','evidence':[{'stage':'relation_generation','reason':'No relation emitted by enabled bounded generators; this is not evidence that no correspondence exists'}]})
+                for mapping in generated:trials.append((identity(rf),mapping,'bounded-search',ri.region(rf)['members']))
             for rid,mapping,origin,members in trials:
                 signature=json.dumps([rid,mapping],sort_keys=True)
                 if signature in done:continue
@@ -355,6 +366,7 @@ def main(argv=None):
     p.add_argument('--prepare-build',action='store_true',help='Run recognized C project build rules in the snapshot and capture compiler arguments')
     p.add_argument('--fetch-dependencies',action='store_true',help='Fetch declared Cargo dependencies before offline verification')
     p.add_argument('--prepare-timeout',type=int,default=120)
+    p.add_argument('--no-auto-prepare',dest='auto_prepare',action='store_false',help='Disable automatic original Makefile build when quoted headers are missing')
     p.add_argument('--candidate-pool',type=int,default=256)
     p.add_argument('--buffer-max-length',type=int,choices=range(0,9),default=3,help='Infer read-only byte-buffer contracts up to this length; 0 disables')
     p.add_argument('--memory-max-elements',type=int,choices=range(0,17),default=3,help='Infer typed disjoint memory contracts; 0 disables')

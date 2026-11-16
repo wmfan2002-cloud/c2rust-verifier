@@ -1,0 +1,12 @@
+{
+  "base_url": "https://api.deepseek.com",
+  "model": "auto",
+  "reasoning_effort": "high",
+  "api_key_env": "DEEPSEEK_API_KEY",
+  "source_authorized": false,
+  "budget_usd": 0.0,
+  "max_requests": 12,
+  "max_tokens": 4096,
+  "retries": 2,
+  "concurrency": 2
+}

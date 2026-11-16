@@ -1,0 +1,9 @@
+{
+  "compile_gate": null,
+  "n_discarded": 0,
+  "n_minted": 0,
+  "n_rejected_uncompilable": 0,
+  "n_survivors": 0,
+  "reason": "no_candidates",
+  "rejections": []
+}

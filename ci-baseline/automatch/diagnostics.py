@@ -1,0 +1,111 @@
+"""Evidence-based diagnoses and inventory-scoped verification coverage."""
+from collections import Counter
+
+def diagnose(result, artifact_dir=None):
+    status=result.get('status'); reason=str(result.get('reason','')).lower()
+    if status=='PROVED_SCOPED': return {'category':'scoped_proof','translation_identity':'unestablished'}
+    if status=='DIFFERENT' and result.get('counterexample',{}).get('confirmed'):
+        return {'category':'replayed_candidate_difference','translation_identity':'unestablished',
+                'possible_causes':['incorrect_correspondence','incorrect_argument_relation','translation_defect']}
+    if 'timeout' in reason or 'timed out' in reason or 'budget exceeded' in reason or 'unknown'==reason: category='resource_or_solver_limit'
+    elif any(x in reason for x in ['safety not established','safety or bounded termination','safety not established','safety or']): category='contract_safety_or_termination_unestablished'
+    elif any(x in reason for x in ['stale','integrity','changed']): category='invalid_evidence'
+    elif any(x in reason for x in ['build failed','linked build','liblto','llvm-link','cargo','compiler','c-ir','rust-ir','clang and rustc','symbol provider','link failure','selected library module graph','module inclusion']): category='build_or_configuration'
+    elif any(x in reason for x in ['mapping','bijection','signedness','preserve width']): category='incompatible_candidate_relation'
+    elif any(x in reason for x in ['unsupported','require','receiver','floating','contract','instruction syntax:','access outside declared allocations:']): category='unsupported_feature_or_contract'
+    else: category='unclassified_failure'
+    answer={'category':category,'reason':result.get('reason','No supported evidence established')}
+    if artifact_dir is None and result.get('diagnosis',{}).get('detail'):
+        return result['diagnosis']
+    detail='unresolved'; next_step='Inspect retained evidence; preserve UNKNOWN.'
+    if category=='unsupported_feature_or_contract':
+        detail=('memory_or_pointer_interface' if any(x in reason for x in ['*','pointer','slice','receiver','state relation','&','instruction: load','instruction: store','getelementptr']) else
+                'unsupported_scalar_type' if 'scalar type' in reason else
+                'unresolved_source_scope' if 'qualified' in reason or 'conditional' in reason else 'unsupported_behavior_or_contract')
+        next_step='Add a checked contract/backend for this feature; do not discard its behavior.'
+    elif category=='incompatible_candidate_relation':
+        detail='typed_argument_or_return_relation'; next_step='Try another candidate or justify a new checked state/type relation.'
+    elif category=='contract_safety_or_termination_unestablished':
+        detail='all_input_safety_obligation_failed';next_step='Inspect unsafe_input_bits and memory-safety/definedness query. A failing safety condition is not a replayed translation difference; do not narrow the domain silently.'
+    elif category=='resource_or_solver_limit':
+        detail='timeout_or_solver_unknown'; next_step='Inspect stage log and retry with a larger recorded budget if appropriate.'
+    elif category=='build_or_configuration':
+        detail='compiler_or_configuration_failure'; next_step='Reproduce the retained build command and resolve the compiler diagnostic.'
+        if 'did not yield one bridge' in reason or 'module graph' in reason or 'module inclusion' in reason:
+            detail='inactive_or_unresolved_module'; next_step='Confirm selected package, active module and Cargo feature configuration.'
+        if artifact_dir is not None:
+            from pathlib import Path
+            for name in ['cargo-metadata.log','cargo-build.log','c-ir.log','c-native.log','c-linked-ir.log','c-linked-native.log','c-lto-merge.log','rust-ir.log','rust-native.log']:
+                path=Path(artifact_dir)/name
+                if not path.is_file(): continue
+                text=path.read_text(errors='replace').lower()
+                choices=[
+                    (['no matching package named','failed to get','failed to load manifest for dependency','failed to read'], 'dependency_resolution', 'Restore declared dependencies and lockfile; populate the Cargo cache before offline verification.'),
+                    (['alias width mismatch','alias signedness mismatch','integer kind mismatch','scalar kind mismatch','signature differs from inventory'], 'adapter_type_mismatch', 'Re-extract the inventory and inspect the proposed typed relation.'),
+                    (['undefined symbols','undefined reference','linking with'], 'link_failure', 'Supply the original translation-unit/library link configuration.'),
+                    (['file not found','could not find','unresolved import','cannot find'], 'missing_include_import_or_symbol', 'Check include paths, active modules, generated files and dependency configuration.')]
+                for needles, kind, fix in choices:
+                    if any(x in text for x in needles):
+                        detail=kind;next_step=fix;answer['evidence_log']=name;break
+                if 'evidence_log' in answer:break
+    answer.update(detail=detail,next_step=next_step)
+    return answer
+
+def coverage(rows, diagnostics):
+    counts=Counter(); details=Counter(); entries=[]
+    for row in rows:
+        attempts=row.get('attempts',[])
+        for a in attempts:
+            a['diagnosis']=diagnose(a['verification']);counts[a['diagnosis']['category']]+=1;details[a['diagnosis'].get('detail',a['diagnosis']['category'])]+=1
+        proofs=[a for a in attempts if a['verification'].get('status')=='PROVED_SCOPED']
+        entries.append({'c_entry':row['c_entry'],'name':row['c_name'],'attempted':bool(attempts),
+                        'status':row['status'],'contracts':[a['verification'].get('observation_contract') for a in proofs],'preflight_rejections':len(row.get('rejected_relations',[])),
+                        'unresolved_reason':row.get('reason'),'signature_preflight':row.get('signature_preflight'),'diagnoses':[a['diagnosis'] for a in attempts]})
+    proved=sum(e['status']=='PROVED_SCOPED_CANDIDATE' for e in entries)
+    return {'denominator':'extracted C function definitions, including budget-excluded entries',
+            'inventory_complete':False,'inventory_diagnostics':len(diagnostics),'functions_in_inventory':len(entries),
+            'functions_attempted':sum(e['attempted'] for e in entries),'relations_rejected_preflight':sum(e['preflight_rejections'] for e in entries),'functions_with_scoped_candidate_proof':proved,
+            'scoped_candidate_coverage':proved/len(entries) if entries else None,
+            'functions_with_bounded_buffer_proof':sum(any(c and c.get('memory',{}).get('policy')=='readonly_single_byte_buffer' or c and c.get('memory',{}).get('policy')=='bounded_disjoint_regions' for c in e['contracts']) for e in entries),
+            'functions_with_unrestricted_scalar_proof':sum(any(c and c.get('memory',{}).get('policy')=='no_observable_access' and c.get('inputs')=='all_c_defined' for c in e['contracts']) for e in entries),
+            'functions_with_restricted_scalar_proof':sum(any(c and isinstance(c.get('inputs'),dict) for c in e['contracts']) for e in entries),
+            'functions_with_final_memory_proof':sum(any(c and any(o in c.get('observations',[]) for o in ['all_final_region_bytes','all_final_logical_integer_fields','all final logical field bits for every record']) for c in e['contracts']) for e in entries),
+            'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),
+            'functions_with_record_return_proof':sum(any(c and c.get('kind')=='logical_record_return' for c in e['contracts']) for e in entries),
+            'functions_with_plain_char_bitpattern_proof':sum(any(c and c.get('kind')=='plain_char_bits' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),
+            'unresolved_functions':len(entries)-proved,'test_coverage':None,'uncovered_regions_discharged':0,
+            'repository_equivalence':'UNKNOWN','diagnosis_counts':dict(counts),'diagnosis_detail_counts':dict(details),'functions':entries}
+
+
+def feature_coverage(rows):
+    families={}
+    for row in rows:
+        attempted=set();proved=set()
+        for attempt in row.get('attempts',[]):
+            v=attempt['verification'];c=v.get('observation_contract') or {};memory=c.get('memory',{});policy=memory.get('policy')
+            labels=set()
+            if policy=='no_observable_access':labels.add('scalar_integer_ranges' if isinstance(c.get('inputs'),dict) else 'scalar')
+            if policy=='readonly_single_byte_buffer':labels.add('readonly_bytes')
+            if policy=='one_live_record_with_flat_integer_fields':labels.update(['logical_record','final_memory'])
+            if c.get('kind')=='logical_record_return':labels.add('record_return')
+            if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])
+            if c.get('kind')=='plain_char_bits':labels.add('plain_char_bitpatterns')
+            if c.get('kind')=='finite_value_interface':
+                labels.add('finite_interface')
+                if c['relation']['return'].get('wrapper'):labels.add('result_option_outcomes')
+                for inp in c['inputs']:
+                    if inp['kind'].startswith('enum'):labels.add('enum_domain')
+                    if inp['kind']=='char_bits':labels.add('byte_unicode_relation')
+                    if inp['kind']=='success_range':labels.add('explicit_success_precondition')
+            if policy=='bounded_disjoint_regions':
+                regions=memory['regions'];labels.add('final_memory')
+                if len(regions)>1:labels.add('multiple_disjoint_regions')
+                for r in regions:
+                    labels.add('element_'+r['element']);labels.add('interface_'+r['rust_form'])
+                    labels.add('mutable_region' if r['mutable'] else 'readonly_region')
+            attempted.update(labels)
+            if v.get('status')=='PROVED_SCOPED':proved.update(labels)
+        for label in attempted:
+            f=families.setdefault(label,{'functions_attempted':0,'functions_proved':0})
+            f['functions_attempted']+=1;f['functions_proved']+=label in proved
+    return families

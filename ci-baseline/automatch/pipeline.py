@@ -1,0 +1,383 @@
+"""Automatic inventory -> region hypotheses -> typed adapters -> verified results.
+
+Run: python -m automatch.pipeline --project NAME --c-root C --rust-root R --out OUT
+Optional --llm uses the provider key from an environment variable. No model
+output is executed. Unhandled representations remain explicit UNKNOWN entries.
+"""
+from __future__ import annotations
+import argparse
+import collections
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+import time
+from .extract import extract_pair
+from .correspondence import identity,rank,region,argument_maps,propose,CandidateIndex,RegionIndex
+from .llm import LLMConfig
+
+
+def write(p,value):
+    p.parent.mkdir(parents=True,exist_ok=True)
+    t=p.with_suffix(p.suffix+'.tmp');t.write_text(json.dumps(value,indent=2,allow_nan=False)+'\n');t.replace(p)
+
+
+def hashes(root):
+    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file() and not any(x in p.parts for x in ['target','.git','__pycache__'])}
+
+
+def load_provenance(path,c,r):
+    if not path:return {},[]
+    value=json.loads(path.read_text()); hints={};rejected=[]
+    if not isinstance(value,dict) or value.get('schema_version')!=1:raise ValueError('provenance requires schema_version 1')
+    cm={identity(x):x for x in c};rm={identity(x):x for x in r}
+    for record in value.get('regions',[]):
+        cid=record.get('c_entry');rids=record.get('rust_entries',[])
+        if cid not in cm or not isinstance(rids,list) or any(x not in rm for x in rids):rejected.append('unknown identity');continue
+        sources={cid:cm[cid].get('source_sha256'),**{rid:rm[rid].get('source_sha256') for rid in rids}}
+        if record.get('source_sha256')!=sources:rejected.append('stale or missing source hashes');continue
+        hints[cid]=rids
+    return hints,rejected
+
+
+def coverage_priorities(path,c,root):
+    """Simple transpiler hook format: [{file,start_line,end_line,count}]."""
+    if not path:return {},[]
+    records=json.loads(path.read_text());scores=collections.Counter();unmapped=[]
+    if not isinstance(records,list):raise ValueError('coverage input must be a region-record list')
+    for rec in records:
+        if rec.get('count')!=0:continue
+        file=rec.get('file','');a=rec.get('start_line');b=rec.get('end_line')
+        if not isinstance(a,int) or not isinstance(b,int) or a<1 or b<a:raise ValueError('invalid coverage span')
+        hits=[f for f in c if f['file']==file and a<=f.get('end_line',f['line']) and b>=f['line']]
+        if not hits:unmapped.append(rec)
+        for f in hits:scores[identity(f)]+=1
+    return dict(scores),unmapped
+
+
+def run(args):
+    from .process_env import register
+    register(getattr(args,'api_key_env','DEEPSEEK_API_KEY'))
+    started=time.monotonic();out=args.out.resolve()
+    if any(out==root.resolve() or out.is_relative_to(root.resolve()) for root in [args.c_root,args.rust_root]):
+        raise ValueError('Output must be outside both source roots')
+    if out.exists() and any(out.iterdir()):raise ValueError('Output directory must be empty; stale evidence is refused')
+    out.mkdir(parents=True,exist_ok=True)
+    original={'c':args.c_root.resolve(),'rust':args.rust_root.resolve()};initial={k:hashes(p) for k,p in original.items()}
+    if not all(initial.values()):raise ValueError('Both source trees must contain files')
+    roots={}
+    for lang,path in original.items():
+        roots[lang]=out/'sources'/lang
+        shutil.copytree(path,roots[lang],ignore=shutil.ignore_patterns('target','.git','__pycache__'))
+        if hashes(roots[lang])!=initial[lang]:raise ValueError('Source changed while snapshotting')
+    write(out/'source-manifest.json',initial)
+    preparation={}
+    if getattr(args,'prepare_build',False):
+        from .prepare import prepare_c
+        from .verify import _execute
+        preparation['c']=prepare_c(roots['c'],out/'build-preparation/c',_execute,time.monotonic()+getattr(args,'prepare_timeout',120))
+    if getattr(args,'fetch_dependencies',False):
+        from .prepare import cargo_dependencies
+        from .verify import _execute
+        preparation['rust']=cargo_dependencies(roots['rust'],out/'build-preparation/rust',_execute,time.monotonic()+getattr(args,'prepare_timeout',120),True,getattr(args,'cargo_manifest',None) or 'Cargo.toml')
+    prepared={k:hashes(p) for k,p in roots.items()}
+    write(out/'prepared-source-manifest.json',prepared)
+    write(out/'build-preparation.json',preparation)
+    diagnostics=[]
+    cbuild=None
+    if preparation.get('c',{}).get('compiler_records') and not getattr(args,'compile_commands',None):
+        from .cbuild import load as load_cbuild
+        cbuild=load_cbuild(Path(preparation['c']['compilation_database']),roots['c'],roots['c'])
+        write(out/'c-build-context.json',cbuild)
+        diagnostics.extend({'language':'c','kind':'compile_configuration_rejected',**r} for r in cbuild['rejected'])
+
+    if getattr(args,'compile_commands',None):
+        from .cbuild import load as load_cbuild
+        cbuild=load_cbuild(args.compile_commands,original['c'],roots['c'])
+        write(out/'c-build-context.json',cbuild)
+        diagnostics.extend({'language':'c','kind':'compile_configuration_rejected',**r} for r in cbuild['rejected'])
+    cs,rs=extract_pair(roots['c'],roots['rust'],diagnostics=diagnostics,c_flags=args.c_flag,compile_config=cbuild['entries'] if cbuild else None)
+    c=[f.to_dict() for f in cs];r=[f.to_dict() for f in rs]
+    link_mode=getattr(args,'c_link_mode','auto')
+    if link_mode=='all':
+        if cbuild and cbuild['rejected']:raise ValueError('Cannot link an incomplete/ambiguous compilation database; use an explicit single-unit scope to diagnose it')
+        if cbuild:units=[{'file':name,'flags':flags} for name,flags in cbuild['entries'].items() if name.endswith('.c')]
+        else:
+            from .extract import _excluded_file
+            units=[{'file':p.relative_to(roots['c']).as_posix(),'flags':[]} for p in sorted(roots['c'].rglob('*.c')) if not _excluded_file(p,roots['c'])]
+        if not units:raise ValueError('No C translation units selected for linked build')
+        for f in c:f['link_units']=units
+    for language,items in [('c',c),('rust',r)]:
+        if not items:
+            diagnostics.append({'language':language,'kind':'empty_inventory','reason':'No definitions extracted under the supplied build configuration; coverage is not established'})
+    for f in c:
+        f['auto_link']=link_mode!='single'
+        f['build_cache']=str(out/'build-cache/c-providers')
+        f['project_compile_flags']=cbuild['entries'] if cbuild else {}
+    for f in c+r:f['id']=identity(f)
+    write(out/'inventory-c.json',c);write(out/'inventory-rust.json',r);write(out/'extraction-diagnostics.json',diagnostics)
+    hints,rejected=load_provenance(args.provenance,c,r)
+    priorities,unmapped=coverage_priorities(args.coverage,c,roots['c'])
+    from .verify import scalar_input_support
+    support={identity(f):scalar_input_support(f) for f in c}
+    for value in support.values():value['scheduling_rank']=0 if value['eligible'] else 2
+    from .buffer import c_shape,proposals as buffer_proposals
+    from .memory import c_shape as memory_shape,proposals as memory_proposals
+    from .records import c_shape as record_shape,proposals as record_proposals
+    from .state_records import c_shape as state_shape,proposals as state_proposals
+    from .record_returns import c_shape as record_return_shape,proposals as record_return_proposals
+    from .char_contracts import c_shape as char_shape,proposals as char_proposals
+    from .finite_contracts import proposals as finite_proposals
+    records_enabled=getattr(args,'records',True) and not getattr(args,'contract',None)
+    char_enabled=not getattr(args,'contract',None)
+    memory_bound=getattr(args,'memory_max_elements',3) if not getattr(args,'contract',None) else 0
+    loop_bound=getattr(args,'loop_bound',16)
+    buffer_bound=getattr(args,'buffer_max_length',0) if not getattr(args,'contract',None) else 0
+    if buffer_bound:
+        for f in c:
+            if c_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible bounded buffer relation; signature/behavior unestablished'}
+    if memory_bound:
+        for f in c:
+            if memory_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible typed memory relation; extent/aliasing hypotheses require checking'}
+    if records_enabled:
+        for f in c:
+            if record_shape(f) or state_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible logical record relation; field/state hypotheses require checking'}
+    if records_enabled:
+        for f in c:
+            if record_return_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible by-value logical record-return relation; declarations and every returned field require checking'}
+    if char_enabled:
+        for f in c:
+            if char_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':0,'scope':'possible plain-C-char byte-pattern relation; signedness behavior checked in the actual compilation'}
+    if char_enabled:
+        for f in c:
+            if any(p["type"] in f.get("enum_types",{}) for p in f["params"]):support[identity(f)]={"eligible":True,"scheduling_rank":0,"scope":"possible explicit enum domain; caller satisfaction unproved"}
+    ordered=sorted(c,key=lambda f:(-priorities.get(identity(f),0),support[identity(f)]['scheduling_rank'],f['file'],f['line']))
+    rust={identity(f):f for f in r};results=[];checks=0;agent_calls=0;verified_candidates=0
+    ci=RegionIndex(c);ri=RegionIndex(r)
+    indexer=CandidateIndex(r,getattr(args,"candidate_pool",256),source_inventory=c)
+    config=None
+    if args.llm:
+        key=os.environ.get(args.api_key_env,'')
+        if not key or not getattr(args,'authorize_source',False):
+            write(out/'ai-skipped.json',{'reason':'missing credential or source authorization','deterministic_mode_preserved':True})
+        else:
+            config=LLMConfig(base_url=args.base_url,model=args.model,api_key=key,timeout=args.api_timeout,
+                usage_path=str(out/'deepseek-usage.json'),source_authorized=True,reasoning_effort=getattr(args,'reasoning_effort','high'),
+                budget_usd=getattr(args,'api_budget_usd',0),max_requests=getattr(args,'max_agent_calls',12),
+                concurrency=getattr(args,'api_concurrency',2),stream=getattr(args,'api_stream',False),max_tokens=getattr(args,'api_max_tokens',4096),retries=getattr(args,'api_retries',2))
+    contract = json.loads(args.contract.read_text()) if getattr(args,'contract',None) else None
+    crate_config = None
+    if (roots['rust']/'Cargo.toml').is_file() or getattr(args,'cargo_manifest',None):
+        crate_config={'manifest':getattr(args,'cargo_manifest',None) or 'Cargo.toml', 'package':getattr(args,'cargo_package',None), 'profile':getattr(args,'cargo_profile','release'), 'features':getattr(args,'cargo_feature',[]), 'no_default_features':getattr(args,'no_default_features',False)}
+    from .verify import verify_pair
+    # Never store credentials or arbitrary environment variables in run config.
+    write(out/'run-config.json',{'project':args.project,'llm_requested':args.llm,'model':args.model if args.llm else None,'k':args.k,'max_functions':args.max_functions,'max_checks':args.max_checks,'max_agent_calls':args.max_agent_calls,'rounds':args.rounds,'permutations':args.permutations,'c_flags':args.c_flag,'c_link_mode':link_mode,'record_contract_inference':records_enabled,'record_return_contract_inference':records_enabled,'plain_char_bitpattern_inference':char_enabled,'compile_commands_sha256':cbuild['sha256'] if cbuild else None,'timeout_s':args.timeout,'cargo':crate_config,'contract':contract,'candidate_pool':getattr(args,'candidate_pool',256),'buffer_max_length':buffer_bound,'memory_max_elements':memory_bound,'loop_bound':loop_bound,'correspondence_source':'independent inventories and indexed structural/interface retrieval; provenance optional','scheduling':'uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups'})
+    for index,cf in enumerate(ordered):
+        row={'c_entry':identity(cf),'c_name':cf['name'],'c_region':ci.region(cf),'coverage_priority':priorities.get(identity(cf),0),'signature_preflight':support[identity(cf)],'status':'UNKNOWN','correspondence':'HYPOTHESIS','attempts':[],'agent_proposals':[]}
+        results.append(row)
+        if index>=args.max_functions or checks>=args.max_checks:
+            row['reason']='Explicit verification budget exhausted';continue
+        pool,retrieval=indexer.retrieve(cf,hints.get(identity(cf),[]),list(range(max(0,len(cf['params'])-4),len(cf['params'])+5)) if memory_bound and memory_shape(cf) else ([len(cf['params'])-1] if buffer_bound and c_shape(cf) else []));row['retrieval']=retrieval
+        candidates=rank(cf,pool,args.k,hints.get(identity(cf),[]),c_index=ci,rust_index=ri);row['candidates']=candidates
+        from .correspondence import decision
+        row['matching_decision']=decision(candidates)
+        done=set();feedback=[];proved=[]
+        for iteration in range(args.rounds):
+            if iteration:
+                candidates=rank(cf,pool,min(len(pool),args.k*(iteration+1)),hints.get(identity(cf),[]),c_index=ci,rust_index=ri)
+                row.setdefault('expanded_candidate_rounds',[]).append(candidates)
+            trials=[]
+            if config and agent_calls+2<=args.max_agent_calls:
+                try:
+                    agent_calls+=2
+                    config.task='difficult' if row['matching_decision']['status']=='ABSTAIN' else 'matching'
+                    relations={}
+                    if records_enabled:
+                        for candidate in candidates:
+                            rid=candidate['rust_id'];rf=rust[rid]
+                            options=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                            options+=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                            options+=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                            if options:relations[rid]=options
+                    proposal=propose(cf,c,r,candidates,config,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
+                    row['agent_proposals'].append(proposal)
+                    if proposal['status']=='proposed':trials.append((proposal['rust_entry'],proposal['argument_mapping'],'agent',proposal['rust_region']))
+                except Exception as exc:
+                    # Do not log provider HTTP bodies, keys, or arbitrary model text.
+                    row['agent_proposals'].append({'status':'uncertain','reason':type(exc).__name__+' during proposal/review'})
+            for cand in candidates:
+                rf=rust[cand['rust_id']]
+                mappings=memory_proposals(cf,rf,memory_bound,args.permutations,loop_bound) if memory_bound else []
+                if not mappings and records_enabled:mappings=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                if not mappings and records_enabled:mappings=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                if not mappings and records_enabled:mappings=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                if not mappings and char_enabled:mappings=char_proposals(cf,rf,args.permutations,loop_bound,crate_context=crate_config is not None)
+                if not mappings and char_enabled:mappings=finite_proposals(cf,rf,roots['c'],roots['rust'],limit=args.permutations,loop_bound=loop_bound)
+                if not mappings:mappings=buffer_proposals(cf,rf,buffer_bound,args.permutations) if buffer_bound else []
+                for mapping in mappings or argument_maps(cf,rf,args.permutations):trials.append((identity(rf),mapping,'bounded-search',ri.region(rf)['members']))
+            for rid,mapping,origin,members in trials:
+                signature=json.dumps([rid,mapping],sort_keys=True)
+                if signature in done:continue
+                if checks>=args.max_checks:break
+                done.add(signature)
+                try:
+                    if isinstance(mapping,list):
+                        from .verify import _signature
+                        _signature(cf,rust[rid],mapping,crate_context=crate_config is not None)
+                    elif mapping.get('kind')=='bounded_memory':
+                        from .memory import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='flat_record':
+                        from .records import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='record_return':
+                        from .record_returns import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='plain_char_bits':
+                        from .char_contracts import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                except (ValueError,TypeError,KeyError) as exc:
+                    row.setdefault('rejected_relations',[]).append({'rust_entry':rid,'argument_mapping':mapping,'status':'UNKNOWN','reason':str(exc),'stage':'typed_relation_preflight'})
+                    continue
+                checks+=1
+                attempt={'rust_entry':rid,'rust_region':members,'argument_mapping':mapping,'origin':origin,'artifact_directory':f'checks/{checks:05d}'}
+                row['attempts'].append(attempt)
+                try:
+                    outcome=verify_pair(cf,rust[rid],mapping,roots['c'],roots['rust'],out/attempt['artifact_directory'],timeout_s=args.timeout,c_flags=args.c_flag,crate_config=crate_config,contract=contract,scalar_loop_bound=loop_bound)
+                except Exception as exc:outcome={'status':'UNKNOWN','reason':type(exc).__name__+' in verification backend'}
+                attempt['verification']=outcome
+                status=outcome.get('status','UNKNOWN')
+                feedback.append({'rust_entry':rid,'argument_mapping':mapping,'status':status,'reason':outcome.get('reason'),'counterexample':outcome.get('counterexample')})
+                if status=='PROVED_SCOPED':proved.append(attempt);verified_candidates+=1
+            if proved or checks>=args.max_checks:break
+        if proved:
+            row['status']='PROVED_SCOPED_CANDIDATE'
+            row['correspondence']='AMBIGUOUS_VERIFIED_CANDIDATES' if len(proved)>1 else 'ONE_VERIFIED_CANDIDATE_WITHIN_BUDGET'
+            row['proved_candidates']=[{'rust_entry':a['rust_entry'],'argument_mapping':a['argument_mapping'],'artifact_directory':a['artifact_directory']} for a in proved]
+        elif any(a['verification'].get('status')=='DIFFERENT' for a in row['attempts']):
+            row['status']='CANDIDATE_DIFFERENCES';row['reason']='Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation'
+        else:row['reason']='No supported verified candidate within the search/build budgets'
+        write(out/'results.json',results)
+        print(f"{cf['file']}:{cf['line']} {cf['name']}: {row['status']}",flush=True)
+    integrity=all(hashes(original[k])==initial[k] and hashes(roots[k])==prepared[k] for k in roots)
+    if not integrity:
+        for row in results:
+            row['status']='UNKNOWN';row['reason']='Source integrity failed';row.pop('proved_candidates',None)
+            for attempt in row['attempts']:
+                attempt['verification']['valid_for_run']=False
+                attempt['verification']['status']='UNKNOWN'
+                attempt['verification']['reason']='Run source integrity failed; retained check artifacts are invalidated'
+    from .diagnostics import coverage
+    verification_coverage=coverage(results,diagnostics)
+    write(out/'verification-coverage.json',verification_coverage)
+    import csv
+    with (out/'function-coverage.csv').open('w',newline='') as stream:
+        writer=csv.writer(stream);writer.writerow(['c_entry','function','status','attempted','proof_contract_hashes','unresolved_reason'])
+        for row in verification_coverage['functions']:
+            writer.writerow([row['c_entry'],row['name'],row['status'],row['attempted'],';'.join(c.get('sha256','') for c in row['contracts'] if c),row.get('unresolved_reason','')])
+    write(out/'diagnoses.json',{'counts':verification_coverage['diagnosis_counts'],'details':verification_coverage['diagnosis_detail_counts'], 'classification':'Candidate differences cannot uniquely distinguish wrong matches from translation bugs.'})
+    write(out/'results.json',results)
+    from .feedback import build as build_feedback
+    write(out/'transpiler-feedback.json',build_feedback(results,args.project))
+    counts=dict(collections.Counter(x['status'] for x in results))
+    summary={'schema_version':2,'project':args.project,'c_functions':len(c),'rust_functions':len(r),'statuses':counts,'checks_attempted':checks,'verified_candidate_attempts':verified_candidates if integrity else 0,'agent_call_budget_debits':agent_calls,'source_integrity':integrity,'extraction_diagnostics':len(diagnostics),'rejected_provenance':rejected,'unmapped_coverage_regions':unmapped,'region_obligations_discharged':0,'whole_project_equivalence':'UNKNOWN','seconds':round(time.monotonic()-started,2),'scope':'Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof','toolchain_scope':'Recorded in per-check artifacts; original source trees snapshotted','llm_live_requested':args.llm}
+    write(out/'summary.json',summary)
+    lines=['# Automatic region matching and verification','',f"Project: {args.project}",f"Inventory: {len(c)} C functions; {len(r)} Rust functions.",f"Results: {json.dumps(counts)}",f"Verification attempts: {checks}. Source integrity: {integrity}.",'','A scalar proof applies to the recorded candidate and argument relation. Correspondence confidence is not proof of intended translation identity. Different candidates can be mathematically equivalent. Candidate differences are not automatically translation defects.','', 'Helper closures describe structural regions; the verifier compiles complete original source and lets the optimizer handle helper restructuring. Arbitrary state relations and receiver/heap interfaces remain UNKNOWN.','', 'No uncovered caller region or whole project is marked verified. Source/build/agent failures and budget exclusions remain explicit.','', 'See results.json, extraction-diagnostics.json, source-manifest.json and checks/ for inspectable evidence.']
+    (out/'REPORT.md').write_text('\n'.join(lines)+'\n')
+    if getattr(args,'repair',False) and integrity:
+        from .repair import repair as attempt_repair
+        import copy
+        repair_rows=[]
+        def repair_priority(row):
+            return (not any(a['verification'].get('counterexample',{}).get('diagnosis_hint','').startswith('NaN-sensitive') for a in row['attempts']), row['c_entry'])
+        for row in sorted(results,key=repair_priority):
+            # A verified alternative relation makes this row ambiguous; do not
+            # repair rejected permutations of a demonstrably matching candidate.
+            if row['status']=='PROVED_SCOPED_CANDIDATE':continue
+            for attempt in sorted(row['attempts'],key=lambda a:(not a['verification'].get('counterexample',{}).get('diagnosis_hint','').startswith('NaN-sensitive'),row['attempts'].index(a))):
+                if len(repair_rows)>=getattr(args,'repair_max_functions',1):break
+                if attempt['verification'].get('status')!='DIFFERENT':continue
+                path=out/attempt['artifact_directory']
+                if not (path/'worker-input.json').exists():continue
+                destination=out/'repairs'/str(len(repair_rows))
+                fixed=attempt_repair(path,roots['c'],roots['rust'],destination,max_patches=getattr(args,'repair_max_patches',6),timeout=args.timeout,test_timeout=getattr(args,'repair_test_timeout',180),llm_config=config)
+                if fixed['accepted']:
+                    next_args=copy.copy(args);next_args.llm=False;next_args.repair=False;next_args.prepare_build=False;next_args.fetch_dependencies=False
+                    next_args.c_root=roots['c'];next_args.rust_root=Path(fixed['repaired_rust_root']);next_args.out=destination/'repository-recheck'
+                    code=run(next_args)
+                    def proof_keys(rows):
+                        return {json.dumps([r['c_entry'],a['rust_entry'],a['argument_mapping'],a['verification'].get('observation_contract')],sort_keys=True) for r in rows for a in r['attempts'] if a['verification'].get('status')=='PROVED_SCOPED'}
+                    new=json.loads((next_args.out/'results.json').read_text()) if code==0 else []
+                    preserved=proof_keys(results)<=proof_keys(new)
+                    fixed['repository_recheck']={'exit_code':code,'prior_proofs_preserved':preserved,'directory':str(next_args.out)}
+                    if code or not preserved:fixed.update(accepted=False,status='REJECTED_REPOSITORY_REGRESSION')
+                    write(destination/'repair-result.json',fixed)
+                repair_rows.append({'c_entry':row['c_entry'],'rust_entry':attempt['rust_entry'],**fixed})
+        write(out/'repair-summary.json',{'attempted':len(repair_rows),'accepted_candidate_repairs':sum(x['accepted'] for x in repair_rows),'confirmed_translation_defects':0,'results':repair_rows,'original_sources_modified':False})
+    if config and getattr(args,'diagnose_unknown',False) and integrity:
+        from .semantic_agent import diagnose
+        from .llm import LLMError
+        suggestions=[]
+        for row in results:
+            unknown=next((a for a in row['attempts'] if a['verification'].get('status')=='UNKNOWN'),None)
+            if unknown is None:continue
+            try:
+                suggestion=diagnose(unknown['verification'],config)
+                suggestions.append({'c_entry':row['c_entry'],'rust_entry':unknown['rust_entry'],'suggestion':suggestion})
+            except (LLMError,ValueError) as exc:
+                suggestions.append({'c_entry':row['c_entry'],'status':'SKIPPED','reason':str(exc)})
+                break
+            if len(suggestions)>=getattr(args,'max_diagnoses',2):break
+        write(out/'agent-diagnoses.json',{'suggestions':suggestions,'changes_verdict':False})
+    if config and config._client:write(out/'deepseek-usage.json',config._client.report())
+    return 0 if integrity and c and r else 2
+
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--project',required=True);p.add_argument('--c-root',type=Path,required=True);p.add_argument('--rust-root',type=Path,required=True);p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--llm',action='store_true');p.add_argument('--model',default='auto');p.add_argument('--base-url',default='https://api.deepseek.com');p.add_argument('--api-key-env',default='DEEPSEEK_API_KEY');p.add_argument('--api-timeout',type=int,default=60)
+    p.add_argument('--authorize-source',action='store_true',help='Authorize minimized source transmission to DeepSeek')
+    p.add_argument('--reasoning-effort',choices=['none','low','high','max'],default='high')
+    p.add_argument('--api-budget-usd',type=float,default=0.0)
+    p.add_argument('--api-max-tokens',type=int,default=4096)
+    p.add_argument('--api-retries',type=int,default=2)
+    p.add_argument('--api-concurrency',type=int,default=2)
+    p.add_argument('--api-stream',action='store_true')
+    p.add_argument('--diagnose-unknown',action='store_true')
+    p.add_argument('--max-diagnoses',type=int,choices=range(1,9),default=2)
+    p.add_argument('--k',type=int,default=6);p.add_argument('--max-functions',type=int,default=20);p.add_argument('--max-checks',type=int,default=80);p.add_argument('--max-agent-calls',type=int,default=12);p.add_argument('--rounds',type=int,default=2);p.add_argument('--permutations',type=int,default=6);p.add_argument('--timeout',type=int,default=20)
+    p.add_argument('--repair',action='store_true',help='Try bounded candidate repairs on copies; formal, native and regression gates required')
+    p.add_argument('--repair-max-functions',type=int,default=1);p.add_argument('--repair-max-patches',type=int,default=6);p.add_argument('--repair-test-timeout',type=int,default=180)
+    p.add_argument('--prepare-build',action='store_true',help='Run recognized C project build rules in the snapshot and capture compiler arguments')
+    p.add_argument('--fetch-dependencies',action='store_true',help='Fetch declared Cargo dependencies before offline verification')
+    p.add_argument('--prepare-timeout',type=int,default=120)
+    p.add_argument('--candidate-pool',type=int,default=256)
+    p.add_argument('--buffer-max-length',type=int,choices=range(0,9),default=3,help='Infer read-only byte-buffer contracts up to this length; 0 disables')
+    p.add_argument('--memory-max-elements',type=int,choices=range(0,17),default=3,help='Infer typed disjoint memory contracts; 0 disables')
+    p.add_argument('--loop-bound',type=int,choices=range(1,65),default=16)
+    p.add_argument('--compile-commands',type=Path)
+    p.add_argument('--c-link-mode',choices=['auto','single','all'],default='auto')
+    p.add_argument('--no-records',dest='records',action='store_false',default=True)
+    p.add_argument('--contract',type=Path)
+    p.add_argument('--cargo-manifest');p.add_argument('--cargo-package');p.add_argument('--cargo-profile',default='release')
+    p.add_argument('--cargo-feature',action='append',default=[]);p.add_argument('--no-default-features',action='store_true')
+    p.add_argument('--provenance',type=Path);p.add_argument('--coverage',type=Path);p.add_argument('--c-flag',action='append',default=[])
+    args=p.parse_args(argv)
+    if any(getattr(args,k)<1 for k in ['candidate_pool','k','max_functions','max_checks','rounds','permutations','timeout','api_timeout']) or args.max_agent_calls<0:p.error('Budgets must be positive (agent calls may be zero)')
+    if args.llm and not args.base_url.startswith('https://'):p.error('Model endpoint requires HTTPS')
+    previous=signal.getsignal(signal.SIGTERM)
+    def cancelled(signum,frame):
+        # Unwind the backend's BaseException cleanup so its separate compiler/
+        # worker sessions are killed and reaped before the parent exits.
+        raise KeyboardInterrupt('verification cancelled')
+    signal.signal(signal.SIGTERM,cancelled)
+    try:return run(args)
+    except KeyboardInterrupt:print('Pipeline cancelled; incomplete evidence is not accepted.',file=sys.stderr);return 130
+    except Exception as exc:print('Pipeline failed:',type(exc).__name__,str(exc),file=sys.stderr);return 2
+    finally:signal.signal(signal.SIGTERM,previous)
+
+if __name__=='__main__':raise SystemExit(main())

@@ -39,6 +39,8 @@ def c_record(fn,root,ty,c_flags=()):
         try:s=_c_type(t,underlying)
         except ValueError:s=None
         if s in LEAF_TYPES:return {'kind':'scalar','type':s,'nominal':t}
+        if '*' in t or '*' in underlying:
+            raise ValueError('pointer-bearing state field requires a pointee/alias/lifetime contract: '+t)
         if t.startswith('struct '):matches=[n for n in records.values() if n.get('name')==t[7:]]
         else:
             record_aliases=[n for n in nodes if n.get('kind')=='TypedefDecl' and n.get('name')==t]
@@ -53,7 +55,9 @@ def c_record(fn,root,ty,c_flags=()):
             if n.get('kind')!='FieldDecl':continue
             name=n.get('name','');nt=n.get('type',{}).get('qualType','')
             if n.get('isBitfield') or not re.fullmatch(r'[A-Za-z_]\w*',name) or re.search(r'\b(?:const|volatile|_Atomic|restrict)\b',nt):raise ValueError('bit/anonymous/qualified state fields unsupported')
-            fields.append({'name':name,'shape':descend(nt,n.get('type',{}).get('desugaredQualType',''),ancestors+(record['id'],))})
+            try:shape=descend(nt,n.get('type',{}).get('desugaredQualType',''),ancestors+(record['id'],))
+            except ValueError as exc:raise ValueError(t+'.'+name+': '+str(exc)) from exc
+            fields.append({'name':name,'shape':shape})
         if not fields:raise ValueError('empty state record')
         return {'kind':'record','type':t,'fields':fields}
     result=check(descend(ty));result['type']=ty;return result
@@ -85,7 +89,9 @@ def rust_record(root,ty):
         for part in split_top_level(body):
             m=re.fullmatch(r'\s*(?:pub(?:\s*\([^)]*\))?\s+)?([A-Za-z_]\w*)\s*:\s*(.+?)\s*',part)
             if not m:raise ValueError('unsupported state field declaration')
-            fields.append({'name':m[1],'shape':descend(m[2],ancestors+(name,))})
+            try:shape=descend(m[2],ancestors+(name,))
+            except ValueError as exc:raise ValueError(t+'.'+m[1]+': '+str(exc)) from exc
+            fields.append({'name':m[1],'shape':shape})
         if not fields:raise ValueError('empty state record')
         return {'kind':'record','type':t,'fields':fields}
     result=check(descend(ty));result['type']=ty;return result

@@ -14,6 +14,7 @@ import time
 from .state_shapes import c_record,rust_record,construct
 
 _CACHE={}
+_SHAPE_ERRORS={}
 
 def c_pointer(p,fn=None):
     t=' '.join(p.get('type','').split())
@@ -46,7 +47,15 @@ def _shape(language,fn,root,ty,flags,cache):
     # A proposal cache can only change scheduling. Verification bypasses it.
     key=(language,str(root),fn.get('source_sha256'),fn.get('file'),ty,tuple(fn.get('compile_flags',[])),tuple(flags))
     if cache and key in _CACHE:return copy.deepcopy(_CACHE[key])
-    value=c_record(fn,root,ty,flags) if language=='c' else rust_record(root,ty)
+    if cache and key in _SHAPE_ERRORS:raise ValueError(_SHAPE_ERRORS[key])
+    try:value=c_record(fn,root,ty,flags) if language=='c' else rust_record(root,ty)
+    except ValueError as exc:
+        # Proposal-only negative cache. Source validation below bypasses both
+        # caches, so a cached shape never authorizes a proof or a source edit.
+        if cache:
+            if len(_SHAPE_ERRORS)>256:_SHAPE_ERRORS.clear()
+            _SHAPE_ERRORS[key]=str(exc)
+        raise
     if cache:
         if len(_CACHE)>256:_CACHE.clear()
         _CACHE[key]=value
@@ -67,15 +76,19 @@ def field_maps(cf,rf,limit):
         beam=sorted(next_,key=lambda v:(-v[0],v[1]))[:max(16,limit*4)]
     return [[{'c_field':a['name'],'rust_field':rf[j]['name'],'type':a['type']} for a,j in zip(cf,perm)] for _,perm in beam[:limit]]
 
-def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True):
+def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True,diagnostics=None):
     from .verify import _c_type,_scalar_type
     from .correspondence import argument_maps
     try:
         rr=expanded(r)
         cps=[p for p in c['params'] if c_pointer(p,c)];rps=[p for p in rr['params'] if rust_ref(p)]
-        if not 1<=len(cps)<=3 or len(cps)!=len(rps):return []
+        if not 1<=len(cps)<=3 or len(cps)!=len(rps):
+            if diagnostics is not None:diagnostics.append({'stage':'record_signature','reason':f'record reference count mismatch or unsupported: C={len(cps)}, Rust={len(rps)}'})
+            return []
         cs=[p for p in c['params'] if p not in cps];rs=[p for p in rr['params'] if p not in rps]
-        if len(cs)!=len(rs):return []
+        if len(cs)!=len(rs):
+            if diagnostics is not None:diagnostics.append({'stage':'record_signature','reason':f'residual scalar arity mismatch: C={len(cs)}, Rust={len(rs)}'})
+            return []
         cv=c['return_type'].split('(',1)[0].strip();rv=r['return_type']
         ck='void' if cv=='void' else _c_type(cv,c.get('return_desugared_type',''))
         rk='void' if rv=='()' else 'ordering' if rv in {'Ordering','std::cmp::Ordering','core::cmp::Ordering'} else _scalar_type(rv,'Rust')
@@ -83,6 +96,7 @@ def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True):
         answers=[]
         scalar_c={**c,'params':cs,'receiver':None};scalar_r={**r,'params':rs,'receiver':None}
         orders=argument_maps(scalar_c,scalar_r,limit) if cs else [[]]
+        state_options=[]
         for rp_order in itertools.permutations(rps):
             choices=[]
             for cp,rp in zip(cps,rp_order):
@@ -90,17 +104,23 @@ def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True):
                 rd=_shape('rust',r,rroot,rust_ref(rp)[0],c_flags,_cache)
                 fm=field_maps(cd['fields'],rd['fields'],min(limit,4))
                 if not fm:break
-                choices.append([{'c_arg':cp['name'],'rust_arg':rp['name'],'c_record':cd,'rust_record':rd,'fields':f,'rust_mutable':rust_ref(rp)[1]} for f in fm[:1]])
+                choices.append([{'c_arg':cp['name'],'rust_arg':rp['name'],'c_record':cd,'rust_record':rd,'fields':f,'rust_mutable':rust_ref(rp)[1]} for f in fm])
             else:
-                for state in itertools.product(*choices):
-                    for scalars in orders:
-                        cidx={p['name']:p for p in cs};ridx={p['name']:p for p in rs}
-                        if any(_c_type(cidx[x['c_arg']]['type'],cidx[x['c_arg']].get('desugared_type',''))!=_scalar_type(ridx[x['rust_arg']]['type'],'Rust') for x in scalars):continue
-                        rel={'kind':'logical_state','records':list(state),'scalars':scalars,'return':{'c':ck,'rust':rk},'loop_bound':loop_bound}
-                        if rel not in answers:answers.append(rel)
-                        if len(answers)>=limit:return answers
+                # Keep alternative field bijections, but try each argument order's
+                # best field mapping before spending budget on field alternatives.
+                for indices in itertools.product(*(range(len(x)) for x in choices)):
+                    state_options.append((sum(indices),[x[j] for x,j in zip(choices,indices)]))
+        for _,state in sorted(state_options,key=lambda x:x[0]):
+            for scalars in orders:
+                cidx={p['name']:p for p in cs};ridx={p['name']:p for p in rs}
+                if any(_c_type(cidx[x['c_arg']]['type'],cidx[x['c_arg']].get('desugared_type',''))!=_scalar_type(ridx[x['rust_arg']]['type'],'Rust') for x in scalars):continue
+                rel={'kind':'logical_state','records':list(state),'scalars':scalars,'return':{'c':ck,'rust':rk},'loop_bound':loop_bound}
+                if rel not in answers:answers.append(rel)
+                if len(answers)>=limit:return answers
         return answers
-    except (ValueError,KeyError,TypeError,OSError):return []
+    except (ValueError,KeyError,TypeError,OSError) as exc:
+        if diagnostics is not None:diagnostics.append({'stage':'record_shape_or_type','reason':str(exc),'exception':type(exc).__name__})
+        return []
 
 def contract(rel):
     obj={'schema_version':5,'kind':'logical_record_state','relation':rel,

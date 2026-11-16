@@ -235,6 +235,7 @@ def project_run(args, runtime, out):
     for feature in args.cargo_feature:
         command.extend(["--cargo-feature", feature])
     if args.no_records:command.append('--no-records')
+    if not getattr(args,'auto_prepare',True):command.append('--no-auto-prepare')
     for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:
         if getattr(args,name,False):command.append('--'+name.replace('_','-'))
     if args.no_default_features:
@@ -324,6 +325,7 @@ def main(argv=None):
     parser.add_argument("--cargo-feature", action="append", default=[])
     parser.add_argument("--no-default-features", action="store_true")
     parser.add_argument('--prepare-build',action='store_true')
+    parser.add_argument('--no-auto-prepare',dest='auto_prepare',action='store_false')
     parser.add_argument('--fetch-dependencies',action='store_true')
     parser.add_argument('--prepare-timeout',type=int,default=120)
     parser.add_argument('--repair',action='store_true')

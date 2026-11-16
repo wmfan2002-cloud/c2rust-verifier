@@ -51,6 +51,28 @@ def diagnose(result, artifact_dir=None):
     answer.update(detail=detail,next_step=next_step)
     return answer
 
+def function_resolution(row):
+    """Report the reached stage without inventing causes for unexecuted checks."""
+    attempts=row.get('attempts',[])
+    if any(a.get('verification',{}).get('status')=='PROVED_SCOPED' for a in attempts):
+        return {'stage':'scoped_proof','causes':[]}
+    if attempts:
+        return {'stage':'verification','causes':[diagnose(a['verification']) for a in attempts]}
+    if row.get('reason')=='Explicit verification budget exhausted':
+        return {'stage':'not_scheduled','causes':[{'category':'search_budget_exhausted','reason':row['reason']}]}
+    rejected=row.get('rejected_relations',[])
+    evidence=row.get('relation_generation_diagnostics',[])
+    causes=[dict(diagnose({'status':'UNKNOWN','reason':r['reason']}),stage=r.get('stage'),rust_entry=r.get('rust_entry')) for r in rejected]
+    for candidate in evidence:
+        for e in candidate.get('evidence',[]):
+            causes.append({'category':'relation_generation_unresolved','rust_entry':candidate.get('rust_entry'),**e})
+    if rejected:return {'stage':'relation_preflight','causes':causes}
+    if not row.get('candidates'):
+        return {'stage':'candidate_retrieval','causes':[{'category':'no_retrieved_candidate','reason':'No candidate recorded; absence of a corresponding function is not established'}]}
+    if not causes:causes=[{'category':'no_generated_relation','reason':'No checked relation recorded; historical evidence does not identify which generator rejected it'}]
+    return {'stage':'relation_generation','causes':causes}
+
+
 def coverage(rows, diagnostics):
     counts=Counter(); details=Counter(); entries=[]
     for row in rows:
@@ -60,12 +82,19 @@ def coverage(rows, diagnostics):
         proofs=[a for a in attempts if a['verification'].get('status')=='PROVED_SCOPED']
         entries.append({'c_entry':row['c_entry'],'name':row['c_name'],'attempted':bool(attempts),
                         'status':row['status'],'contracts':[a['verification'].get('observation_contract') for a in proofs],'preflight_rejections':len(row.get('rejected_relations',[])),
-                        'unresolved_reason':row.get('reason'),'signature_preflight':row.get('signature_preflight'),'diagnoses':[a['diagnosis'] for a in attempts]})
+                        'unresolved_reason':row.get('reason'),'signature_preflight':row.get('signature_preflight'),'diagnoses':[a['diagnosis'] for a in attempts],
+                        'resolution':function_resolution(row)})
     proved=sum(e['status']=='PROVED_SCOPED_CANDIDATE' for e in entries)
+    checks=sum(len(r.get('attempts',[])) for r in rows)
+    check_proofs=sum(a['verification'].get('status')=='PROVED_SCOPED' for r in rows for a in r.get('attempts',[]))
     return {'denominator':'extracted C function definitions, including budget-excluded entries',
             'inventory_complete':False,'inventory_diagnostics':len(diagnostics),'functions_in_inventory':len(entries),
             'functions_attempted':sum(e['attempted'] for e in entries),'relations_rejected_preflight':sum(e['preflight_rejections'] for e in entries),'functions_with_scoped_candidate_proof':proved,
             'scoped_candidate_coverage':proved/len(entries) if entries else None,
+            'candidate_checks_attempted':checks,'candidate_checks_proved':check_proofs,
+            'candidate_check_proof_rate':check_proofs/checks if checks else None,
+            'function_resolution_counts':dict(Counter(e['resolution']['stage'] for e in entries)),
+            'coverage_warning':'Inventory-scoped function coverage and attempted candidate-check proof rate have different denominators; neither establishes repository equivalence or intended correspondence.',
             'functions_with_bounded_buffer_proof':sum(any(c and c.get('memory',{}).get('policy')=='readonly_single_byte_buffer' or c and c.get('memory',{}).get('policy')=='bounded_disjoint_regions' for c in e['contracts']) for e in entries),
             'functions_with_unrestricted_scalar_proof':sum(any(c and c.get('memory',{}).get('policy')=='no_observable_access' and c.get('inputs')=='all_c_defined' for c in e['contracts']) for e in entries),
             'functions_with_restricted_scalar_proof':sum(any(c and isinstance(c.get('inputs'),dict) for c in e['contracts']) for e in entries),
