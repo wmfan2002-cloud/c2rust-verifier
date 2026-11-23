@@ -72,6 +72,7 @@ def _worker(spec_path):
     try:
         # The worker runs with config_dir as cwd. Resolve inherited Python paths
         # before that change so optional locally installed cvc5 stays findable.
+        if sys.byteorder!='little' or ctypes.sizeof(ctypes.c_void_p)!=8:raise ValueError('scalar memory engine requires a 64-bit little-endian host')
         sys.path[:0] = spec.get('python_paths', [])
         sys.path.insert(0, str(HERE))
         from memory_ir import MemoryEngine, verify_memory
@@ -87,7 +88,10 @@ def _worker(spec_path):
                 if any(part != 'ieee' for part in mode.split(',')):
                     raise ValueError('non-IEEE denormal mode requires an explicit floating-point contract')
         domain={'ranges':spec['input_ranges'],'types':types} if spec.get('input_ranges') else 'all'
-        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain)
+        callee_summaries = spec.get('callee_summaries') or []
+        subject = spec.get('subject')
+        advanced_memory = spec.get('advanced_memory', True)
+        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain, callee_summaries=callee_summaries, subject=subject, advanced_memory=advanced_memory)
         _write(directory / 'solver-result.json', proof)
         output['solver'] = proof
         output['ir_sha256'] = {language: _hash(directory / (language + '.ll')) for language in ['c', 'rust']}
@@ -100,7 +104,7 @@ def _worker(spec_path):
         for fn in natives:
             fn.argtypes = [TYPE_INFO[ty][1] for ty in types]
             fn.restype = TYPE_INFO[ret][1]
-        engine = MemoryEngine([],spec['timeout_ms'],spec.get('loop_bound',16))
+        engine = MemoryEngine([],spec['timeout_ms'],spec.get('loop_bound',16),callee_summaries=callee_summaries,subject=subject,advanced_memory=advanced_memory)
         expressions = [engine.execute(ir, name, initialize=(i == 0))[0] for i, ir in enumerate(irs)]
         rng = random.Random(725271)
         patterns = [0, 1, 0xffffffffffffffff, 0x8000000000000000, 0x7fffffffffffffff,

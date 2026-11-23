@@ -1,10 +1,4 @@
-"""Minimal chat-completions client with no third-party dependency.
-
-This targets DeepSeek's `/chat/completions` endpoint, so the same client also
-works with any provider that exposes that API. The API key is read from the
-environment; it is never written to disk by
-this module.
-"""
+"""Compatibility facade for the bounded official DeepSeek client. Offline by default."""
 
 from __future__ import annotations
 
@@ -18,11 +12,21 @@ from dataclasses import dataclass, field
 @dataclass
 class LLMConfig:
     base_url: str = "https://api.deepseek.com"
-    model: str = "deepseek-chat"
+    model: str = "auto"
     api_key: str = field(default_factory=lambda: os.environ.get("DEEPSEEK_API_KEY", ""), repr=False)
     temperature: float = 0.0
     max_tokens: int = 4096
     timeout: int = 120
+    source_authorized: bool = False
+    reasoning_effort: str = 'high'
+    task: str = 'matching'
+    max_requests: int = 12
+    retries: int = 2
+    concurrency: int = 2
+    budget_usd: float = 0.0
+    stream: bool = False
+    usage_path: str | None = None
+    _client: object = field(default=None,repr=False,compare=False)
 
 
 class LLMError(RuntimeError):
@@ -30,50 +34,26 @@ class LLMError(RuntimeError):
 
 
 def complete(messages: list[dict], config: LLMConfig, json_mode: bool = True) -> dict:
-    if not config.api_key:
-        raise LLMError("No API key configured in the selected environment.")
-    url = config.base_url.rstrip("/") + "/chat/completions"
-    payload = {
-        "model": config.model,
-        "messages": messages,
-        "temperature": config.temperature,
-        "max_tokens": config.max_tokens,
-        "stream": False,
-    }
-    if json_mode:
-        payload["response_format"] = {"type": "json_object"}
-    body = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {config.api_key}",
-        },
-    )
+    from .deepseek import Client, Limits, DeepSeekError
+    if config.base_url.rstrip('/') != 'https://api.deepseek.com':
+        raise LLMError('Only the official DeepSeek endpoint is enabled')
+    get_client(config)
     try:
-        with urllib.request.urlopen(request, timeout=config.timeout, context=_ssl_context()) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise LLMError(f"LLM HTTP {exc.code}") from None
-    except urllib.error.URLError as exc:
-        raise LLMError(f"LLM network error: {exc.reason}") from exc
-    try:
-        content = data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError) as exc:
-        raise LLMError("Unexpected LLM response shape") from None
-    if json_mode:
-        content = content.strip()
-        if content.startswith("```"):
-            content = content.strip("`")
-            if content.lower().startswith("json"):
-                content = content[4:]
-        try:
-            return json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise LLMError("LLM returned invalid JSON") from None
-    return {"text": content}
+        if json_mode:
+            return config._client.json(messages,model=config.model,effort=config.reasoning_effort,task=config.task,stream=config.stream)
+        message=config._client.chat(messages,model=config.model,effort=config.reasoning_effort,task=config.task,stream=config.stream,json_mode=False)
+        return {'text':message.get('content','')}
+    except DeepSeekError as exc:raise LLMError(str(exc)) from None
+
+
+def get_client(config):
+    from .deepseek import Client, Limits
+    if config._client is None:
+        config._client=Client(config.api_key,authorized=config.source_authorized,report_path=config.usage_path,
+            limits=Limits(max_requests=config.max_requests,retries=config.retries,
+                concurrency=config.concurrency,max_tokens=config.max_tokens,
+                timeout=config.timeout,budget_usd=config.budget_usd))
+    return config._client
 
 
 def _ssl_context() -> ssl.SSLContext:

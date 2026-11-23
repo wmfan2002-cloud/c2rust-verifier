@@ -12,20 +12,27 @@ def run(spec_path):
     spec=json.loads(Path(spec_path).read_text());directory=Path(spec['directory']);result={'status':'UNKNOWN'}
     try:
         if sys.byteorder!='little' or ctypes.sizeof(ctypes.c_void_p)!=8:raise ValueError('memory backend requires 64-bit little-endian host')
-        regions=spec['memory_allocations'];count=len(regions);sizes=[x['bytes'] for x in regions];total=sum(sizes)
-        types=spec['function']['inputs'][count:];ret=spec['function']['output'];symbol=spec['symbol']
+        regions=spec['memory_allocations'];sizes=[x['bytes'] for x in regions];total=sum(sizes)
+        pointer_map=spec.get('pointer_map') or [{'kind':'allocation','allocation':i} for i in range(len(regions))]
+        ptr_count=len(pointer_map)
+        types=spec['function']['inputs'][ptr_count:];ret=spec['function']['output'];symbol=spec['symbol']
         irs=[(directory/(lang+'.ll')).read_text() for lang in ['c','rust']]
-        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'])
+        callee_summaries=spec.get('callee_summaries') or []
+        subject=spec.get('subject')
+        advanced_memory=spec.get('advanced_memory',True)
+        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory)
         result['solver']=proof;_write(directory/'solver-result.json',proof)
         result['ir_sha256']={lang:_hash(directory/(lang+'.ll')) for lang in ['c','rust']}
         if proof['status']=='UNKNOWN':
             result['reason']=proof.get('reason','unsupported memory IR');_write(directory/'worker-result.json',result);return
         libs=[ctypes.CDLL(str(directory/(lang+spec['extension']))) for lang in ['c','rust']];natives=[getattr(lib,symbol) for lib in libs]
-        for fn in natives:fn.argtypes=[ctypes.c_void_p]*count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]
-        engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'])
+        for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]
+        engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory)
         expressions=[engine.execute(ir,symbol,initialize=i==0)[0] for i,ir in enumerate(irs)]
         flat=['u8']*total+types;rng=random.Random(725271)
-        cases=[[x % (1<<TYPE_INFO[t][2]) for t in flat] for x in [0,1,127,128,255,0xffffffffffffffff]]
+        patterns=[0,1,127,128,255,0xffffffffffffffff]
+        if 'f64' in types:patterns+=[0x7ff0000000000000,0xfff0000000000000,0x7ff8000000000000,0x7ff8000000000001,0x3ff0000000000000]
+        cases=[[x % (1<<TYPE_INFO[t][2]) for t in flat] for x in patterns]
         cases += [[rng.getrandbits(TYPE_INFO[t][2]) for t in flat] for _ in range(128)]
         if proof.get('input_bits') is not None:cases.append(proof['input_bits'])
         witness=None
@@ -46,8 +53,9 @@ def run(spec_path):
                     ctypes.memset(address-16,0xA5,size+32)
                     for j,x in enumerate(vector[offset:offset+size]):ctypes.c_uint8.from_address(address+j).value=x
                     blocks.append(block);addresses.append(address);offset+=size
+                ptr_args=[0 if pm.get('kind')=='null' else addresses[pm['allocation']] for pm in pointer_map]
                 args=[_bits_to_native(v,t) for v,t in zip(vector[total:],types)]
-                value=_normalize_output(fn(*addresses,*args),ret)
+                value=_normalize_output(fn(*ptr_args,*args),ret)
                 memory=[[ctypes.c_uint8.from_address(address+j).value for j in range(size)] for address,size in zip(addresses,sizes)]
                 for address,size in zip(addresses,sizes):
                     if ctypes.string_at(address-16,16)!=b'\xA5'*16 or ctypes.string_at(address+size,16)!=b'\xA5'*16:raise ValueError('native memory canary was overwritten')

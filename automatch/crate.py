@@ -44,7 +44,15 @@ def build(root, fn, bridge, out, execute, deadline, config):
     # Compile a bridge in the actual module, preserving its sibling imports and
     # privacy. Source hashes cover the untouched input; this is a separate copy.
     source=path.read_text()
-    if fn.get('scope_kinds'):
+    if fn.get('scope_kinds') == ['impl']:
+        # Return-record associated functions need a free bridge in the owning
+        # module. Validate the nongeneric inherent impl against source bytes and
+        # insert after its closing brace, never as an extern method inside it.
+        from .record_returns import associated_scope
+        scope = associated_scope(source, fn)
+        position = scope['closing'] + 1
+        source = source[:position]+'\n'+bridge+'\n'+source[position:]
+    elif fn.get('scope_kinds'):
         if any(k!='mod' for k in fn['scope_kinds']):raise ValueError('unsupported Rust scope for module bridge')
         lines=source.splitlines(keepends=True)
         position=sum(map(len,lines[:fn['end_line']-1]))+fn['end_column']-1

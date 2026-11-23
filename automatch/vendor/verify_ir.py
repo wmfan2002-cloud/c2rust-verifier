@@ -41,6 +41,8 @@ class Engine:
         self.s.setOption('incremental', 'true')
         self.true = self.s.mkBoolean(True)
         self.false = self.s.mkBoolean(False)
+        self.rm = self.s.mkRoundingMode(cvc5.RoundingMode.ROUND_NEAREST_TIES_TO_EVEN)
+        self._fp_bits = {}
         self.inputs = []
         self.input_types = []
         self.values = []
@@ -66,7 +68,9 @@ class Engine:
         raise Unsupported('Unsupported type ' + ty)
 
     def fp(self, bits):
-        return self.s.mkTerm(self.s.mkOp(K.FLOATINGPOINT_TO_FP_FROM_IEEE_BV, 11, 53), bits)
+        term = self.s.mkTerm(self.s.mkOp(K.FLOATINGPOINT_TO_FP_FROM_IEEE_BV, 11, 53), bits)
+        self._fp_bits[term] = bits
+        return term
 
     def input(self, ty, index):
         sort = self.s.mkBitVectorSort(64) if ty == 'double' else self.sort(ty)
@@ -121,7 +125,7 @@ class Engine:
             from .integer_ir import extended
         except ImportError:
             from integer_ir import extended
-        ranged=re.fullmatch(r'((?:tail )?call (?:noundef )?)range\((i\d+) (-?\d+), (-?\d+)\) (\2 @.+)',op)
+        ranged=re.fullmatch(r'((?:tail )?call (?:(?:fastcc|coldcc|cc\d+) )?(?:(?:noundef|signext|zeroext) )*)range\((i\d+) (-?\d+), (-?\d+)\) (\2 @.+)',op)
         if ranged:
             prefix,ty,lo,hi,rest=ranged.groups();width=int(ty[1:])
             value,ok=self.instruction(prefix+rest,env)
@@ -180,7 +184,38 @@ class Engine:
         m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double) ([^,]+), \2 (.+)', op)
         if m:
             cond, ty, av, bv = m.groups()
-            return self.t(K.ITE, self.const('i1', cond, env), self.const(ty, av, env), self.const(ty, bv, env)), self.true
+            c_term = self.const('i1', cond, env)
+            a_term = self.const(ty, av, env)
+            b_term = self.const(ty, bv, env)
+            if ty == 'double' and a_term in self._fp_bits and b_term in self._fp_bits:
+                return self.fp(self.t(K.ITE, c_term, self._fp_bits[a_term], self._fp_bits[b_term])), self.true
+            return self.t(K.ITE, c_term, a_term, b_term), self.true
+        m = re.fullmatch(r'fneg double (.+)', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self.fp(self.t(K.BITVECTOR_XOR, self._fp_bits[a], self.s.mkBitVector(64, 1 << 63))), self.true
+            return self.t(K.FLOATINGPOINT_NEG, a), self.true
+        m = re.fullmatch(r'(fadd|fsub|fmul|fdiv) double ([^,]+), (.+)', op)
+        if m:
+            name, av, bv = m.groups()
+            kinds = {'fadd': K.FLOATINGPOINT_ADD, 'fsub': K.FLOATINGPOINT_SUB, 'fmul': K.FLOATINGPOINT_MULT, 'fdiv': K.FLOATINGPOINT_DIV}
+            return self.t(kinds[name], self.rm, self.const('double', av, env), self.const('double', bv, env)), self.true
+        m = re.fullmatch(r'(sitofp|uitofp) (i(?:8|16|32|64)) (.+) to double', op)
+        if m:
+            name, ty, av = m.groups()
+            op_kind = K.FLOATINGPOINT_TO_FP_FROM_SBV if name == 'sitofp' else K.FLOATINGPOINT_TO_FP_FROM_UBV
+            return self.s.mkTerm(self.s.mkOp(op_kind, 11, 53), self.rm, self.const(ty, av, env)), self.true
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.fabs\.f64\(double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self.fp(self.t(K.BITVECTOR_AND, self._fp_bits[a], self.s.mkBitVector(64, (1 << 63) - 1))), self.true
+            return self.t(K.FLOATINGPOINT_ABS, a), self.true
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.fmuladd\.f64\(double ([^,]+), double ([^,]+), double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            a, b, c = (self.const('double', m.group(i), env) for i in (1, 2, 3))
+            return self.t(K.FLOATINGPOINT_FMA, self.rm, a, b, c), self.true
         # Scalar integer min/max: LLVM LangRef, llvm.{s,u}{min,max}.
         # All producers accepted here are non-poison; poison/undef and flags
         # requiring poison propagation remain rejected by the existing grammar.
@@ -271,6 +306,10 @@ class Engine:
             if label not in blocks: raise Unsupported('missing block ' + label)
             state = self.copy_state(state); history = history + (label,); old_state = self.copy_state(state)
             instructions = blocks[label]
+            # Any block terminating in LLVM `unreachable` cannot return safely;
+            # omitting it from `returns` forces safety to prove `path` infeasible.
+            if instructions and instructions[-1] == 'unreachable':
+                return
             # Phi nodes read predecessor values simultaneously.
             for pos, line in enumerate(instructions):
                 if line.startswith('ret '):
@@ -309,7 +348,11 @@ class Engine:
                     incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
                     residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
                     selected = [v for v, pred in incoming if pred == predecessor]
-                    if len(selected) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                    if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                    # LLVM repeats identical phi values for repeated switch edges.
+                    # Conflicting values for one predecessor are never accepted.
+                    for pred in {p for _,p in incoming}:
+                        if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
                     state[symbol] = self.const(pm.group(1), selected[0], old_state)
                 else:
                     value, ok = self.instruction(op, state); state[symbol] = value

@@ -12,6 +12,7 @@ import itertools
 import json
 from pathlib import Path
 import re
+from .process_env import native_environment
 import subprocess
 import time
 
@@ -54,10 +55,10 @@ def _c_record(fn, root, pointer, c_flags=None):
     from .verify import _c_type, _source
     root = Path(root).resolve()
     source = _source(root, fn)
-    cmd = ['clang', '-std=c11', '-I', str(root), '-I', str(source.parent),
+    cmd = ['clang', '-I', str(root), '-I', str(source.parent),
            *fn.get('compile_flags', []), *(c_flags or []), '-Xclang', '-ast-dump=json', '-fsyntax-only', str(source)]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        proc = subprocess.run(cmd, env=native_environment(), capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError('record declaration compiler unavailable: ' + str(exc)) from exc
     if proc.returncode:

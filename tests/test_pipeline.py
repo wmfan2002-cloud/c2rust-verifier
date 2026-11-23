@@ -54,7 +54,7 @@ class PipelineEvidenceTests(unittest.TestCase):
     def test_feedback_round_widens_retrieval_without_weakening_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);a=self.args(root)
-            a.llm=True;a.api_key_env='TEST_MODEL_KEY';a.base_url='https://example.invalid';a.api_timeout=1;a.rounds=2;a.k=1;a.max_agent_calls=4
+            a.llm=True;a.authorize_source=True;a.api_key_env='TEST_MODEL_KEY';a.base_url='https://example.invalid';a.api_timeout=1;a.rounds=2;a.k=1;a.max_agent_calls=4
             for lang in ['c','r']:(root/lang).mkdir();(root/lang/'source').write_text('source')
             c=Function('f','source',1,'uint32_t',params=[Param('x','uint32_t')],body='{return x;}')
             bad=Function('f','source',1,'u32',params=[Param('y','u32')],body='{y}')

@@ -1,0 +1,97 @@
+{
+  "set_c": {
+    "v1.1": {
+      "unsupported_feature_or_contract": 12,
+      "relation_generation_unresolved": 1,
+      "unclassified_failure": 1,
+      "contract_safety_or_termination_unestablished": 1,
+      "no_retrieved_candidate": 1
+    },
+    "v1.2-base": {
+      "unclassified_failure": 8,
+      "relation_generation_unresolved": 1,
+      "unsupported_feature_or_contract": 2,
+      "contract_safety_or_termination_unestablished": 1,
+      "no_retrieved_candidate": 1
+    },
+    "v1.2-compositional": {
+      "relation_generation_unresolved": 1,
+      "unclassified_failure": 3,
+      "unsupported_feature_or_contract": 2,
+      "contract_safety_or_termination_unestablished": 1,
+      "no_retrieved_candidate": 1
+    },
+    "v1.2-memory": {
+      "unclassified_failure": 7,
+      "relation_generation_unresolved": 1,
+      "contract_safety_or_termination_unestablished": 2,
+      "no_retrieved_candidate": 1
+    },
+    "v1.2-full": {
+      "relation_generation_unresolved": 1,
+      "unclassified_failure": 2,
+      "contract_safety_or_termination_unestablished": 2,
+      "no_retrieved_candidate": 1
+    }
+  },
+  "set_a": {
+    "v1.1": {
+      "unsupported_feature_or_contract": 15,
+      "relation_generation_unresolved": 27
+    },
+    "v1.2-base": {
+      "unsupported_feature_or_contract": 15,
+      "relation_generation_unresolved": 27
+    },
+    "v1.2-compositional": {
+      "unsupported_feature_or_contract": 15,
+      "relation_generation_unresolved": 27
+    },
+    "v1.2-memory": {
+      "unsupported_feature_or_contract": 15,
+      "relation_generation_unresolved": 23,
+      "build_or_configuration": 1
+    },
+    "v1.2-full": {
+      "unsupported_feature_or_contract": 15,
+      "relation_generation_unresolved": 23,
+      "build_or_configuration": 1
+    }
+  },
+  "set_b": {
+    "v1.1": {
+      "build_or_configuration": 6,
+      "unsupported_feature_or_contract": 93,
+      "relation_generation_unresolved": 71,
+      "no_retrieved_candidate": 1
+    },
+    "v1.2-base": {
+      "build_or_configuration": 6,
+      "unsupported_feature_or_contract": 91,
+      "relation_generation_unresolved": 71,
+      "no_retrieved_candidate": 1,
+      "contract_safety_or_termination_unestablished": 2
+    },
+    "v1.2-compositional": {
+      "build_or_configuration": 6,
+      "unsupported_feature_or_contract": 91,
+      "relation_generation_unresolved": 71,
+      "no_retrieved_candidate": 1,
+      "contract_safety_or_termination_unestablished": 2
+    },
+    "v1.2-memory": {
+      "build_or_configuration": 7,
+      "unsupported_feature_or_contract": 86,
+      "relation_generation_unresolved": 67,
+      "no_retrieved_candidate": 1,
+      "contract_safety_or_termination_unestablished": 2
+    },
+    "v1.2-full": {
+      "build_or_configuration": 7,
+      "unsupported_feature_or_contract": 86,
+      "relation_generation_unresolved": 67,
+      "no_retrieved_candidate": 1,
+      "contract_safety_or_termination_unestablished": 2
+    }
+  }
+}

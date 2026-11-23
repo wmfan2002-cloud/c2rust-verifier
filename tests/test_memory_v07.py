@@ -73,7 +73,7 @@ class StackMemoryIRTests(unittest.TestCase):
         self.assertEqual(self.check(before)['status'],'UNKNOWN')
 
     def test_dynamic_or_large_allocations_and_wrong_lifetimes_rejected(self):
-        for allocation in ['alloca i8, i8 %x, align 1','alloca [257 x i8], align 1','alloca i32, align 32']:
+        for allocation in ['alloca i8, i8 %x, align 1','alloca [2049 x i8], align 1','alloca i32, align 256']:
             r=self.check('%local = '+allocation+'\nret i8 0')
             self.assertEqual(r['status'],'UNKNOWN',r)
         body='%local = alloca i8, align 1\ncall void @llvm.lifetime.start.p0(i64 2, ptr %local)\nret i8 0'
