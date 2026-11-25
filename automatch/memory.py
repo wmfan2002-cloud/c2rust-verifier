@@ -275,13 +275,29 @@ def verify(c,r,relation,croot,rroot,out,timeout_s,c_flags=None,crate_config=None
             if remaining<=0:raise ValueError('memory obligation timeout')
             subdir=f'extent-{i:03d}' if topo['label']=='disjoint' else f'extent-{i:03d}-{topo["label"]}'
             checked=verify_pair(c,r,relation,croot,rroot,out/subdir,remaining,c_flags=c_flags,crate_config=crate_config,_memory_obligation={'extents':extent,'relation':relation,'topology':topo})
-            records.append({'elements':extent,'topology':topo['label'],'topology_mode':topo['mode'],'status':checked['status'],'reason':checked.get('reason'),'artifacts':subdir,'native_validation':checked.get('native_validation'),'diagnosis':checked.get('diagnosis'),'query_replay':checked.get('query_replay'),'safety':checked.get('solver',{}).get('memory_safety_query')})
+            rec_item={'elements':extent,'topology':topo['label'],'topology_mode':topo['mode'],'status':checked['status'],'reason':checked.get('reason'),'artifacts':subdir,'native_validation':checked.get('native_validation'),'diagnosis':checked.get('diagnosis'),'query_replay':checked.get('query_replay'),'safety':checked.get('solver',{}).get('memory_safety_query'),'summary_reuses':list(checked.get('solver',{}).get('summary_reuses') or [])}
+            if checked.get('safety_violations') or checked.get('solver',{}).get('safety_violations'):
+                rec_item['safety_violations']=checked.get('safety_violations') or checked.get('solver',{}).get('safety_violations')
+                rec_item['c_safe']=checked.get('c_safe', checked.get('solver',{}).get('c_safe'))
+                rec_item['rust_safe']=checked.get('rust_safe', checked.get('solver',{}).get('rust_safe'))
+            records.append(rec_item)
             result['extent_results']=records
-            if checked['status']=='DIFFERENT':result.update(status='DIFFERENT',counterexample={**checked['counterexample'],'elements':extent,'topology':topo['label'],'topology_mode':topo['mode']});break
+            if checked['status']=='DIFFERENT':
+                ce={**checked['counterexample'],'elements':extent,'topology':topo['label'],'topology_mode':topo['mode']}
+                if 'summary' in ce:
+                    ce['summary']=f"[{topo['label']}] {ce['summary']}"
+                result.update(status='DIFFERENT',counterexample=ce);break
         else:
+            all_reuses=[u for x in records for u in (x.get('summary_reuses') or [])]
+            if all_reuses:
+                result['solver']={'summary_reuses':all_reuses}
             if all(x['status']=='PROVED_SCOPED' for x in records):
                 result.update(status='PROVED_SCOPED',native_validation={'all_agree':True,'extents_validated':len(records),'final_memory_compared':True},query_replay={'matches':True,'scope':'safety/termination and equivalence at every extent and pointer topology'})
-            else:result['reason']='memory obligations unresolved: '+'; '.join(sorted({x['reason'] or 'unknown' for x in records if x['status']!='PROVED_SCOPED'}))
+            else:
+                all_viols=[v for x in records for v in (x.get('safety_violations') or [])]
+                if all_viols:
+                    result['safety_violations']=all_viols
+                result['reason']='memory obligations unresolved: '+'; '.join(sorted({x['reason'] or 'unknown' for x in records if x['status']!='PROVED_SCOPED'}))
     except (ValueError,TypeError,KeyError,OSError) as exc:result['reason']=str(exc)
     finally:
         if before is not None:

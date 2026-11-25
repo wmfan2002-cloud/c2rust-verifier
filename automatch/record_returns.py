@@ -35,18 +35,26 @@ def _c_return_info(fn, advanced_memory=False):
     return val, False
 
 
-def _rust_return(fn):
-    value = fn.get('return_type', '')
+def _rust_return_info(fn, advanced_memory=False):
+    value = fn.get('return_type', '').strip()
+    if advanced_memory:
+        bm = re.fullmatch(r'(?:(?:alloc|std)::boxed::)?Box<\s*((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)\s*>', value)
+        if bm and bm.group(1) not in FIELD_TYPES | {'usize', 'isize', 'f64'}:
+            return bm.group(1), True
     if value == 'Self':
         if fn.get('scope_kinds') != ['impl']:
             raise ValueError('Self return requires a plain inherent impl')
         parts = fn.get('qualified_name', '').split('::')
         if len(parts) != 2 or not all(IDENTIFIER.fullmatch(p) for p in parts):
             raise ValueError('Self return requires one plain inherent impl type')
-        return parts[0]
+        return parts[0], False
     if not PATH.fullmatch(value) or value in FIELD_TYPES | {'usize', 'isize', 'f64'}:
-        raise ValueError('Rust return must be a plain named record or inherent Self')
-    return value
+        raise ValueError('Rust return must be a plain named record, inherent Self, or Box<Record>')
+    return value, False
+
+
+def _rust_return(fn, advanced_memory=False):
+    return _rust_return_info(fn, advanced_memory=advanced_memory)[0]
 
 
 def c_shape(fn, advanced_memory=True):
@@ -99,7 +107,7 @@ def associated_scope(source, fn):
     return matches[0]
 
 
-def _c_record(fn, root, c_flags=None, advanced_memory=False):
+def _c_record(fn, root, c_flags=None, advanced_memory=False, allow_nested_heap=False):
     from .verify import _source, _c_type, _hash
     root = Path(root).resolve()
     source = _source(root, fn)
@@ -146,7 +154,7 @@ def _c_record(fn, root, c_flags=None, advanced_memory=False):
     if not bound:
         raise ValueError('return-record C body inventory is stale or not source bound')
     base, is_ptr = _c_return_info(fn, advanced_memory=advanced_memory)
-    if not is_ptr:
+    if not is_ptr and not allow_nested_heap:
         try:
             from .aggregate_shapes import c_fields
             return {'type': base, 'fields': c_fields(base, nodes)}
@@ -154,8 +162,9 @@ def _c_record(fn, root, c_flags=None, advanced_memory=False):
             if not advanced_memory:
                 raise
     from .state_shapes import c_record as state_c_record
-    rec = state_c_record(fn, root, base, c_flags or (), allow_pointer_tags=True)
-    return {'type': base, 'fields': [{'name': f['name'], 'type': f['type']} for f in rec['fields']]}
+    rec = state_c_record(fn, root, base, c_flags or (), allow_pointer_tags=True, allow_nested_heap=allow_nested_heap)
+    extra_keys = ('via_box', 'box_root')
+    return {'type': base, 'fields': [{'name': f['name'], 'type': f['type'], **{k: f[k] for k in extra_keys if k in f}} for f in rec['fields']]}
 
 
 def _rust_record(fn, root, advanced_memory=False):
@@ -184,7 +193,7 @@ def _rust_record(fn, root, advanced_memory=False):
         raise ValueError('return-record trait, nested or generic scopes unsupported')
     if fn.get('receiver') or fn.get('is_method'):
         raise ValueError('return-record receivers unsupported')
-    nominal = _rust_return(fn)
+    nominal, is_boxed = _rust_return_info(fn, advanced_memory=advanced_memory)
     if not advanced_memory:
         from .aggregate_shapes import rust_fields
         return {'type': nominal, 'fields': rust_fields(root, nominal)}
@@ -193,8 +202,8 @@ def _rust_record(fn, root, advanced_memory=False):
         return {'type': nominal, 'fields': rust_fields(root, nominal)}
     except ValueError:
         from .state_shapes import rust_record as state_rust_record
-        rec = state_rust_record(root, nominal, allow_option_tags=True, advanced_memory=True)
-        extra_keys = ('option_inner', 'option_kind', 'vec_role', 'vec_inner', 'vec_canonical')
+        rec = state_rust_record(root, nominal, allow_option_tags=True, advanced_memory=True, allow_nested_heap=True)
+        extra_keys = ('option_inner', 'option_kind', 'vec_role', 'vec_inner', 'vec_canonical', 'via_box', 'box_root')
         return {'type': nominal, 'fields': [{'name': f['name'], 'type': f['type'], **{k: f[k] for k in extra_keys if k in f}} for f in rec['fields']]}
 
 
@@ -206,13 +215,14 @@ def plan(c, r, relation, crate_context):
     from .verify import _signature
     from .aggregate_shapes import LEAF
     req = {'kind', 'c_record', 'rust_record', 'fields', 'scalars', 'loop_bound'}
-    opt = {'c_return_heap_pointer'}
+    opt = {'c_return_heap_pointer', 'rust_return_boxed', 'nested_heap_fields'}
     if not isinstance(relation, dict) or not req.issubset(set(relation)) or not set(relation).issubset(req | opt) or relation['kind'] != 'record_return':
         raise ValueError('invalid record-return relation schema')
     if type(relation['loop_bound']) != int or not 1 <= relation['loop_bound'] <= 64:
         raise ValueError('invalid record-return loop bound')
     is_heap = bool(relation.get('c_return_heap_pointer', False))
-    adv = is_heap or any(f.get('type') in {'f64', 'ptr_option'} or f.get('vec_role') for f in relation['fields'])
+    is_rbox = bool(relation.get('rust_return_boxed', False))
+    adv = is_heap or is_rbox or bool(relation.get('nested_heap_fields')) or any(f.get('type') in {'f64', 'ptr_option'} or f.get('vec_role') or f.get('via_box') for f in relation['fields'])
     allowed_fields = ADV_FIELD_TYPES if adv else FIELD_TYPES
     scopes = r.get('scope_kinds', [])
     if scopes == ['impl']:
@@ -227,7 +237,7 @@ def plan(c, r, relation, crate_context):
         raise ValueError('c_return_heap_pointer requires pointer-to-record C return type')
     leaf_pat = re.compile(r'[A-Za-z_]\w*(?:@[a-z]+|\.[A-Za-z_]\w*|\[\d+\])*') if adv else LEAF
     for declaration, expected, rust in [(relation['c_record'], c_expected, False),
-                                        (relation['rust_record'], _rust_return(r), True)]:
+                                        (relation['rust_record'], _rust_return(r, advanced_memory=adv), True)]:
         if not isinstance(declaration, dict) or set(declaration) != {'type', 'fields'} or declaration['type'] != expected:
             raise ValueError('record-return declaration type mismatch')
         if not (PATH.fullmatch(expected) if rust else re.fullmatch(r'(?:struct )?[A-Za-z_]\w*', expected)):
@@ -263,23 +273,37 @@ def proposals(c, r, croot, rroot, limit=8, loop_bound=16, c_flags=None, advanced
     try:
         if not c_shape(c, advanced_memory=advanced_memory) or len(c.get('params', [])) != len(r.get('params', [])):
             return []
-        _rust_return(r)
+        _, is_rbox = _rust_return_info(r, advanced_memory=advanced_memory)
         _, is_ptr = _c_return_info(c, advanced_memory=advanced_memory)
-        cd = _c_record(c, croot, c_flags, advanced_memory=advanced_memory)
         rd = _rust_record(r, rroot, advanced_memory=advanced_memory)
+        has_nested = any(f.get('via_box') for f in rd['fields'])
+        cd = _c_record(c, croot, c_flags, advanced_memory=advanced_memory, allow_nested_heap=has_nested)
         if len(cd['fields']) != len(rd['fields']):
             return []
         from .state_records import field_maps
         possible = field_maps(cd['fields'], rd['fields'], max(limit, 8))
+        c_by_name = {f['name']: f for f in cd['fields']}
         answers = []
         for fields in possible:
+            enriched = []
+            for fld in fields:
+                cf_meta = c_by_name.get(fld['c_field'], {})
+                item = dict(fld)
+                if cf_meta.get('via_box'):
+                    item['c_via_box'] = True
+                    item['c_box_root'] = cf_meta.get('box_root', fld['c_field'].split('.', 1)[0])
+                enriched.append(item)
             for scalar_order in itertools.islice(itertools.permutations(r['params']), max(1, limit)):
                 relation = {'kind': 'record_return', 'c_record': cd, 'rust_record': rd,
-                            'fields': fields, 'scalars': [{'c_arg': a['name'], 'rust_arg': b['name']}
+                            'fields': enriched, 'scalars': [{'c_arg': a['name'], 'rust_arg': b['name']}
                                                          for a, b in zip(c['params'], scalar_order)],
                             'loop_bound': loop_bound}
                 if is_ptr:
                     relation['c_return_heap_pointer'] = True
+                if is_rbox:
+                    relation['rust_return_boxed'] = True
+                if has_nested:
+                    relation['nested_heap_fields'] = True
                 try:
                     plan(c, r, relation, (Path(rroot) / 'Cargo.toml').is_file())
                 except (ValueError, TypeError, KeyError):
@@ -294,8 +318,9 @@ def proposals(c, r, croot, rroot, limit=8, loop_bound=16, c_flags=None, advanced
 
 def validate_sources(c, r, relation, croot, rroot, c_flags=None):
     plan(c, r, relation, (Path(rroot) / 'Cargo.toml').is_file())
-    adv = bool(relation.get('c_return_heap_pointer')) or any(f.get('type') in {'f64', 'ptr_option'} or f.get('vec_role') for f in relation['fields'])
-    if _c_record(c, croot, c_flags, advanced_memory=adv) != relation['c_record'] or _rust_record(r, rroot, advanced_memory=adv) != relation['rust_record']:
+    adv = bool(relation.get('c_return_heap_pointer')) or bool(relation.get('rust_return_boxed')) or bool(relation.get('nested_heap_fields')) or any(f.get('type') in {'f64', 'ptr_option'} or f.get('vec_role') for f in relation['fields'])
+    has_nested = bool(relation.get('nested_heap_fields'))
+    if _c_record(c, croot, c_flags, advanced_memory=adv, allow_nested_heap=has_nested) != relation['c_record'] or _rust_record(r, rroot, advanced_memory=adv) != relation['rust_record']:
         raise ValueError('return-record declaration relation is stale or incomplete')
 
 
@@ -330,7 +355,12 @@ def adapters(c, r, cpath, rpath, relation, crate_context):
         ctext += f'_Static_assert(__builtin_types_compatible_p({param["type"]}, {C_CANONICAL[ty]}), "return-record input type mismatch");\n'
     for field in relation['fields']:
         cf = field['c_field']; fty = field['type']
-        nom = f'__typeof__((({ctype}*)0)->{cf})'
+        if field.get('c_via_box'):
+            broot = field.get('c_box_root', cf.split('.', 1)[0])
+            sub = cf[len(broot)+1:]
+            nom = f'__typeof__((({ctype}*)0)->{broot}->{sub})'
+        else:
+            nom = f'__typeof__((({ctype}*)0)->{cf})'
         if fty == 'ptr_option':
             ctext += f'_Static_assert(__builtin_classify_type(({nom})0)==5, "return-record ptr field mismatch");\n'
         elif fty in {'bool', 'f64'}:
@@ -342,31 +372,42 @@ def adapters(c, r, cpath, rpath, relation, crate_context):
     params = ['uint8_t *logical'] + [C_CANONICAL[ty] + ' ' + arg for ty, arg in zip(ct, args)]
     ctext += 'uint8_t automatch_entry(' + ', '.join(params) + ') {\n'
     ccall = ', '.join('(' + p['type'] + ')(' + arg + ')' for p, arg in zip(c['params'], args))
+    c_box_roots = list(dict.fromkeys(f.get('c_box_root', f['c_field'].split('.', 1)[0]) for f in relation['fields'] if f.get('c_via_box')))
     if is_heap:
         ctext += f'{ctype} *record_ptr = {c["name"]}({ccall});\n'
         ctext += 'if (!record_ptr) { return 1; }\n'
-        c_acc = lambda f: f'record_ptr->{f}'
+        for br in c_box_roots:
+            ctext += f'if (!record_ptr->{br}) {{ return 1; }}\n'
+        def c_acc(fld):
+            cf = fld['c_field']
+            if fld.get('c_via_box'):
+                br = fld.get('c_box_root', cf.split('.', 1)[0])
+                return f'record_ptr->{br}->{cf[len(br)+1:]}'
+            return f'record_ptr->{cf}'
     else:
         ctext += f'{ctype} record = {c["name"]}({ccall});\n'
-        c_acc = lambda f: f'record.{f}'
+        def c_acc(fld):
+            return f'record.{fld["c_field"]}'
+    is_rbox = bool(relation.get('rust_return_boxed', False))
+    r_ret_ty = f'Box<{rtype}>' if is_rbox else rtype
     rtext = 'mod original {\ninclude!(' + json.dumps(str(rpath)) + ');\n#[no_mangle]\npub extern "C" fn automatch_entry('
     rtext += ', '.join(['logical: *mut u8'] + [arg + ': ' + ty for arg, ty in zip(args, ct)]) + ') -> u8 {\n'
     target = r['qualified_name'] if r.get('scope_kinds') == ['impl'] else r['name']
-    rtext += 'let target: fn(' + ', '.join(p['type'] for p in r['params']) + ') -> ' + rtype + ' = ' + target + ';\n'
+    rtext += 'let target: fn(' + ', '.join(p['type'] for p in r['params']) + ') -> ' + r_ret_ty + ' = ' + target + ';\n'
     rargs = [args[i] + (' as ' + p['type'] if p['type'] in {'usize', 'isize'} else '')
              for i, p in zip(spec['permutation'], r['params'])]
-    rtext += 'let record = target(' + ', '.join(rargs) + ');\n'
+    rtext += ('let record = *target(' if is_rbox else 'let record = target(') + ', '.join(rargs) + ');\n'
     offset = 0
-    free_sub_ptrs = []
+    free_sub_ptrs = list(c_box_roots)
     for field in relation['fields']:
         ty, cf, rf = field['type'], field['c_field'], field['rust_field']
         vrole = field.get('vec_role')
         width = _field_width(ty)
         if ty == 'bool':
-            ctext += f'logical[{offset}] = {c_acc(cf)} ? 1 : 0;\n'
+            ctext += f'logical[{offset}] = {c_acc(field)} ? 1 : 0;\n'
             rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}), if record.{rf} {{1u8}} else {{0u8}});}}\n'
         elif ty == 'ptr_option':
-            ctext += f'logical[{offset}] = ({c_acc(cf)} != NULL) ? 1 : 0;\n'
+            ctext += f'logical[{offset}] = ({c_acc(field)} != NULL) ? 1 : 0;\n'
             if vrole == 'ptr':
                 vbase = rf.split('@', 1)[0]
                 rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}), if record.{vbase}.capacity() > 0 {{1u8}} else {{0u8}});}}\n'
@@ -374,18 +415,18 @@ def adapters(c, r, cpath, rpath, relation, crate_context):
             else:
                 rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}), if record.{rf}.is_some() {{1u8}} else {{0u8}});}}\n'
         elif ty == 'f64':
-            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(cf)}, 8);\n'
+            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(field)}, 8);\n'
             rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}).cast::<u64>(), record.{rf}.to_bits());}}\n'
         elif vrole == 'cap':
             vbase = rf.split('@', 1)[0]
-            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(cf)}, {width});\n'
+            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(field)}, {width});\n'
             rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}).cast::<u64>(), record.{vbase}.capacity() as u64);}}\n'
         elif vrole == 'len':
             vbase = rf.split('@', 1)[0]
-            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(cf)}, {width});\n'
+            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(field)}, {width});\n'
             rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}).cast::<u64>(), record.{vbase}.len() as u64);}}\n'
         else:
-            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(cf)}, {width});\n'
+            ctext += f'__builtin_memcpy(logical+{offset}, &{c_acc(field)}, {width});\n'
             rtext += f'unsafe {{core::ptr::write_unaligned(logical.add({offset}).cast::<{ty}>(), record.{rf} as {ty});}}\n'
         offset += width
     if is_heap:
@@ -465,9 +506,11 @@ def external_adapter(c,r,relation):
     params=', '.join(arg+': '+ty for arg,ty in zip(args,ct))
     target=r['qualified_name'] if r.get('scope_kinds')==['impl'] else r['name']
     rargs=[args[i]+(' as '+p['type'] if p['type'] in {'usize','isize'} else '') for i,p in zip(spec['permutation'],r['params'])]
+    is_rbox = bool(relation.get('rust_return_boxed', False))
+    r_ret_ty = f"Box<{relation['rust_record']['type']}>" if is_rbox else relation['rust_record']['type']
     safe='pub fn '+NAME+'('+params+') -> [u8; '+str(spec['logical_bytes'])+'] {\n'
-    safe+='let target: fn('+', '.join(p['type'] for p in r['params'])+') -> '+relation['rust_record']['type']+' = '+target+';\n'
-    safe+='let record=target('+', '.join(rargs)+');\nlet mut bytes=[0u8; '+str(spec['logical_bytes'])+'];\n'
+    safe+='let target: fn('+', '.join(p['type'] for p in r['params'])+') -> '+r_ret_ty+' = '+target+';\n'
+    safe+=('let record=*target(' if is_rbox else 'let record=target(')+', '.join(rargs)+');\nlet mut bytes=[0u8; '+str(spec['logical_bytes'])+'];\n'
     offset=0
     for f in relation['fields']:
         ty, rf = f['type'], f['rust_field']

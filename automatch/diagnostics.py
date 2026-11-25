@@ -7,20 +7,46 @@ def diagnose(result, artifact_dir=None):
     if status=='DIFFERENT' and result.get('counterexample',{}).get('confirmed'):
         return {'category':'replayed_candidate_difference','translation_identity':'unestablished',
                 'possible_causes':['incorrect_correspondence','incorrect_argument_relation','translation_defect']}
+    viols = result.get('safety_violations') or result.get('solver',{}).get('safety_violations') or []
+    if not viols and result.get('extent_results'):
+        for er in result['extent_results']:
+            if er.get('safety_violations'):
+                viols = er['safety_violations']; break
     if 'timeout' in reason or 'timed out' in reason or 'budget exceeded' in reason or 'unknown'==reason: category='resource_or_solver_limit'
-    elif any(x in reason for x in ['safety not established','safety or bounded termination','safety not established','safety or']): category='contract_safety_or_termination_unestablished'
+    elif viols and any(v.get('kind','').startswith('callee_') for v in viols) or 'callee_aliasing_precondition' in reason or 'callee_nullability_precondition' in reason or 'callee_range_precondition' in reason: category='callee_precondition_violation'
+    elif viols and any(v.get('kind') in {'use_after_free','double_free','invalid_free','memory_leak','heap_layout_mismatch','uninitialized_read','null_dereference','dangling_dereference','out_of_bounds','alignment_violation','readonly_write'} for v in viols) or 'memory safety violation (' in reason or 'undef operand' in reason or 'poison' in reason: category='memory_safety_violation'
+    elif any(x in reason for x in ['safety not established','safety or bounded termination','safety or','loop_bound_cutoff','no returns']): category='contract_safety_or_termination_unestablished'
     elif any(x in reason for x in ['stale','integrity','changed']): category='invalid_evidence'
     elif any(x in reason for x in ['build failed','linked build','liblto','llvm-link','cargo','compiler','c-ir','rust-ir','clang and rustc','symbol provider','link failure','selected library module graph','module inclusion']): category='build_or_configuration'
     elif any(x in reason for x in ['mapping','bijection','signedness','preserve width']): category='incompatible_candidate_relation'
     elif 'unverified callee dependency' in reason: category='unverified_callee_dependency'
+    elif any(x in reason for x in ['recursive or deep local call','cyclic cfg','recursive records','bounded heap memory budget']): category='unsupported_heap_graph_or_recursion'
     elif any(x in reason for x in ['unsupported','require','receiver','floating','contract','instruction syntax:','access outside declared allocations:']): category='unsupported_feature_or_contract'
     else: category='unclassified_failure'
     answer={'category':category,'reason':result.get('reason','No supported evidence established')}
+    if viols:
+        answer['safety_violations']=viols
     if artifact_dir is None and result.get('diagnosis',{}).get('detail'):
         return result['diagnosis']
     detail='unresolved'; next_step='Inspect retained evidence; preserve UNKNOWN.'
-    if category=='unverified_callee_dependency':
+    if category=='memory_safety_violation':
+        primary = next((v for v in viols if v.get('kind') in {'use_after_free','double_free','invalid_free','memory_leak','heap_layout_mismatch','uninitialized_read','null_dereference','dangling_dereference','out_of_bounds','alignment_violation','readonly_write'}), None)
+        if primary:
+            detail=primary['kind']
+            answer['violating_language']=primary.get('language')
+        else:
+            import re as _re
+            m_v = _re.search(r'memory safety violation \(([^ )]+)', reason)
+            detail = m_v.group(1) if m_v else ('undefined_behavior_undef_or_poison' if ('undef operand' in reason or 'poison' in reason) else 'memory_safety_violation')
+        next_step=f'Confirmed {detail} witness in memory-safety.smt2. Fix the memory safety defect or strengthen explicit contract preconditions; never weaken safety gates.'
+    elif category=='callee_precondition_violation':
+        primary = next((v for v in viols if v.get('kind','').startswith('callee_')), None)
+        detail = primary['kind'] if primary else 'callee_precondition_violation'
+        next_step='Caller violated a verified callee summary precondition (aliasing, nullability, or input range). Verify the callee under a broader contract or guard the call site.'
+    elif category=='unverified_callee_dependency':
         detail='missing_verified_callee_summary'; next_step='Verify the callee first or enable compositional verification so a verified summary can be reused.'
+    elif category=='unsupported_heap_graph_or_recursion':
+        detail='recursive_or_unbounded_heap_structure'; next_step='Use bounded heap-graph verification within explicit node/depth bounds or supply an inductive invariant; preserve UNKNOWN otherwise.'
     elif category=='unsupported_feature_or_contract':
         detail=('memory_or_pointer_interface' if any(x in reason for x in ['*','pointer','slice','receiver','state relation','&','instruction: load','instruction: store','getelementptr']) else
                 'unsupported_scalar_type' if 'scalar type' in reason else
@@ -138,6 +164,7 @@ def coverage(rows, diagnostics, *, summary_store=None, compositional_enabled=Tru
             'functions_with_final_memory_proof':sum(any(c and any(o in c.get('observations',[]) for o in ['all_final_region_bytes','all_final_logical_integer_fields','all final logical field bits for every record']) for c in e['contracts']) for e in entries),
             'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),
             'functions_with_record_return_proof':sum(any(c and c.get('kind')=='logical_record_return' for c in e['contracts']) for e in entries),
+            'functions_with_heap_graph_proof':sum(any(c and c.get('kind')=='bounded_heap_graph' for c in e['contracts']) for e in entries),
             'functions_with_plain_char_bitpattern_proof':sum(any(c and c.get('kind')=='plain_char_bits' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),
             'unresolved_functions':len(entries)-proved,'test_coverage':None,'uncovered_regions_discharged':0,
             'repository_equivalence':'UNKNOWN','diagnosis_counts':dict(counts),'diagnosis_detail_counts':dict(details),'functions':entries}
@@ -155,6 +182,7 @@ def feature_coverage(rows):
             if policy=='one_live_record_with_flat_integer_fields':labels.update(['logical_record','final_memory'])
             if c.get('kind')=='logical_record_return':labels.add('record_return')
             if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])
+            if c.get('kind')=='bounded_heap_graph':labels.update(['bounded_heap_graph', 'heap_graph_' + str(c.get('graph_kind','unknown')), 'final_memory'])
             if c.get('kind')=='plain_char_bits':labels.add('plain_char_bitpatterns')
             if c.get('kind')=='finite_value_interface':
                 labels.add('finite_interface')

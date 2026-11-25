@@ -42,11 +42,13 @@ class OverflowResult:
     overflow: object
 
 class MemoryEngine(Engine):
-    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True):
+    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True, heap_graph=None, check_no_heap_leak=False):
         super().__init__(timeout)
         self.allocations=allocations; self.initial=[]; self.flat_types=[]
         self.pointer_map=list(pointer_map) if pointer_map is not None else [{'kind': 'allocation', 'allocation': i} for i in range(len(allocations))]
         self.advanced_memory=bool(advanced_memory)
+        self.heap_graph=heap_graph
+        self.check_no_heap_leak=bool(check_no_heap_leak)
         self.loop_bound=loop_bound; self.pointer_attrs=[]
         self.lifetime_allocas=set()
         self.callee_summaries=list(callee_summaries or [])
@@ -55,7 +57,14 @@ class MemoryEngine(Engine):
         self.current_ir=''
         self._call_stack=[]
         self._summary_cache={}
+        self._mem_summary_cache={}
         self.summary_reuses=[]
+        self.safety_checks=[]
+    def _record_safety(self, kind, detail, guard):
+        obligation = self.t(K.IMPLIES, self._current_path, guard)
+        if obligation != self.true and len(self.safety_checks) < 2048:
+            self.safety_checks.append((self.active_language, kind, detail, obligation))
+        return guard
     def bv(self,n,w=64):return self.s.mkBitVector(w,n % (1<<w))
     @staticmethod
     def _rust_symbol_matches(symbol, rust_name, qualified_name=''):
@@ -98,6 +107,9 @@ class MemoryEngine(Engine):
             return clean == self.subject.get('c_name') or symbol == self.subject.get('c_name')
         if '__automatch_observe_v09' in clean:
             return True
+        if self.advanced_memory and ('drop_glue' in clean or 'drop_in_place' in clean):
+            if re.search(r'^define [^\n]*@' + re.escape(symbol) + r'\(', self.current_ir, re.M):
+                return True
         return self._rust_symbol_matches(
             symbol,
             self.subject.get('rust_name', ''),
@@ -143,7 +155,20 @@ class MemoryEngine(Engine):
             for g, aid, off in p.branches
         ])
     def _execute_memory_callee(self, ret_ty, symbol, call_vals, call_tys, caller_env):
-        if symbol in self._call_stack or len(self._call_stack) >= 3:
+        rec_count = self._call_stack.count(symbol)
+        max_rec = min(self.loop_bound, 6) if self.advanced_memory and (self._is_subject_symbol(symbol) or 'drop_glue' in symbol or 'drop_in_place' in symbol) else 0
+        if rec_count > max_rec:
+            if max_rec > 0:
+                # Sound bounded recursion cutoff: memory-safety.smt2 MUST prove this cutoff path is unreachable!
+                self.cutoffs.append(self._current_path)
+                self._record_safety('loop_bound_cutoff', f'recursive call @{symbol} exceeded recursion depth bound {max_rec}', self.t(K.NOT, self._current_path))
+                if ret_ty == 'void':
+                    return None, self.false
+                if ret_ty == 'ptr':
+                    return Pointer(None, self.bv(0)), self.false
+                return (self.fp(self.bv(0, 64)) if ret_ty == 'double' else self.bv(0, int(ret_ty[1:]))), self.false
+            raise Unsupported(f'recursive or deep local call unsupported: @{symbol}')
+        if len(self._call_stack) >= 10:
             raise Unsupported(f'recursive or deep local call unsupported: @{symbol}')
         match = re.search(r'^define [^\n]*@' + re.escape(symbol) + r'\(([^\n]*)\)[^\n]*\{\n(.*?)^\}', self.current_ir, re.M | re.S)
         if not match:
@@ -152,10 +177,11 @@ class MemoryEngine(Engine):
         if len(param_specs) != len(call_vals):
             raise Unsupported(f'call arity mismatch for @{symbol}: got {len(call_vals)}, expected {len(param_specs)}')
         base_env = self.copy_state({k: v for k, v in caller_env.items() if k.startswith('__') or k.startswith('@')})
+        base_env['__ptr_int_syms__'] = {}
         numeric = []
         for arg, val, cty in zip(param_specs, call_vals, call_tys):
             if arg.startswith('ptr '):
-                pm = re.fullmatch(r'ptr\s+((?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|returned|inreg|sret\([^)]*\)|byval\([^)]*\)|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\(\(\d+, \d+\)\))\s+)*)(%[-\w.$]+)', arg)
+                pm = re.fullmatch(r'ptr\s+((?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|nofree|writable|dead_on_unwind|returned|inreg|sret\([^)]*\)|byval\([^)]*\)|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\((?:\(\d+, \d+\)(?:, )?)+\))\s+)*)(%[-\w.$]+)', arg)
                 if not pm or not isinstance(val, Pointer):
                     raise Unsupported(f'unsupported pointer parameter in @{symbol}: {arg}')
                 psym = pm.group(2)
@@ -167,6 +193,7 @@ class MemoryEngine(Engine):
                 numeric.append(int(psym[1:]))
         body = match.group(2)
         saved_lifetimes = set(self.lifetime_allocas)
+        caller_outer_path = self._current_path
         self._call_stack.append(symbol)
         try:
             self.lifetime_allocas = {marker[2] for line in self.body_lines(body) if (marker := self.lifetime_marker(line)) is not None}
@@ -187,7 +214,8 @@ class MemoryEngine(Engine):
             returns = []
             steps = [0]
             def visit(label, predecessor, state, path, defined, history):
-                if self.s.simplify(path) == self.false:
+                if path == self.false or self.s.simplify(path) == self.false:
+                    self._solver_stats['branches_pruned'] += 1
                     return
                 steps[0] += 1
                 if steps[0] > 10000:
@@ -196,6 +224,7 @@ class MemoryEngine(Engine):
                     if not self.loop_bound:
                         raise Unsupported('cyclic CFG requires an invariant')
                     self.cutoffs.append(path)
+                    self._record_safety('loop_bound_cutoff', f'callee @{symbol} block %{label} exceeded loop bound {self.loop_bound}', self.t(K.NOT, self.t(K.AND, caller_outer_path, path)))
                     return
                 if label not in blocks:
                     raise Unsupported('missing block ' + label)
@@ -204,71 +233,89 @@ class MemoryEngine(Engine):
                 old_state = self.copy_state(state)
                 instructions = blocks[label]
                 if instructions and instructions[-1] == 'unreachable':
+                    self._record_safety('unreachable_reached', f'callee @{symbol} reached unreachable block %{label}', self.t(K.NOT, self.t(K.AND, caller_outer_path, path)))
                     return
-                for pos, line in enumerate(instructions):
-                    if line.startswith('ret '):
-                        if pos != len(instructions) - 1:
-                            raise Unsupported('return syntax')
-                        if line == 'ret void':
-                            if ret_ty != 'void':
-                                raise Unsupported('void return in non-void call')
-                            returns.append((path, defined, None, self.copy_state(state)))
+                prev_path = self._current_path
+                self._current_path = self.t(K.AND, caller_outer_path, path)
+                try:
+                    for pos, line in enumerate(instructions):
+                        if line.startswith('ret '):
+                            if pos != len(instructions) - 1:
+                                raise Unsupported('return syntax')
+                            if line == 'ret void':
+                                if ret_ty != 'void':
+                                    raise Unsupported('void return in non-void call')
+                                returns.append((path, defined, None, self.copy_state(state)))
+                                return
+                            rm = re.fullmatch(r'ret (i\d+|double|ptr)\s+(?:(?:noundef|signext|zeroext|nonnull)\s+)*(.+)', line)
+                            if not rm:
+                                raise Unsupported('return syntax: ' + line)
+                            rty, rexpr = rm.groups()
+                            rval = self.pointer(rexpr, state) if rty == 'ptr' else self.const(rty, rexpr, state)
+                            returns.append((path, defined, rval, self.copy_state(state)))
                             return
-                        rm = re.fullmatch(r'ret (i\d+|double|ptr)\s+(?:(?:noundef|signext|zeroext|nonnull)\s+)*(.+)', line)
-                        if not rm:
-                            raise Unsupported('return syntax: ' + line)
-                        rty, rexpr = rm.groups()
-                        rval = self.pointer(rexpr, state) if rty == 'ptr' else self.const(rty, rexpr, state)
-                        returns.append((path, defined, rval, self.copy_state(state)))
-                        return
-                    bm = re.fullmatch(r'br label %([-\w.$]+)', line)
-                    if bm:
-                        if pos != len(instructions) - 1:
-                            raise Unsupported('branch not terminator')
-                        visit(bm.group(1), label, state, path, defined, history)
-                        return
-                    bm = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
-                    if bm:
-                        if pos != len(instructions) - 1:
-                            raise Unsupported('branch not terminator')
-                        condition = self.const('i1', bm.group(1), state)
-                        visit(bm.group(2), label, state, self.t(K.AND, path, condition), defined, history)
-                        visit(bm.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
-                        return
-                    successors = self.terminator(line, state)
-                    if successors is not None:
-                        if pos != len(instructions) - 1:
-                            raise Unsupported('branch not terminator')
-                        for destination, condition in successors:
-                            visit(destination, label, state, self.t(K.AND, path, condition), defined, history)
-                        return
-                    if line == 'unreachable':
-                        returns.append((path, self.false, None, self.copy_state(state)))
-                        return
-                    obligation = self.statement(line, state)
-                    if obligation is not None:
-                        defined = self.t(K.AND, defined, obligation)
-                        continue
-                    im = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
-                    if not im:
-                        raise Unsupported('instruction syntax: ' + line)
-                    sym, op = im.groups()
-                    pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
-                    if pm:
-                        incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
-                        residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
-                        selected = [v for v, pred in incoming if pred == predecessor]
-                        if not selected or len({v.strip() for v in selected}) != 1 or residue:
-                            raise Unsupported('phi incoming mismatch')
-                        for pred in {p for _, p in incoming}:
-                            if len({v.strip() for v, p in incoming if p == pred}) != 1:
-                                raise Unsupported('conflicting phi predecessor values')
-                        state[sym] = self.const(pm.group(1), selected[0], old_state)
-                    else:
-                        value, ok = self.instruction(op, state)
-                        state[sym] = value
-                        defined = self.t(K.AND, defined, ok)
-                raise Unsupported('missing terminator')
+                        bm = re.fullmatch(r'br label %([-\w.$]+)', line)
+                        if bm:
+                            if pos != len(instructions) - 1:
+                                raise Unsupported('branch not terminator')
+                            visit(bm.group(1), label, state, path, defined, history)
+                            return
+                        bm = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
+                        if bm:
+                            if pos != len(instructions) - 1:
+                                raise Unsupported('branch not terminator')
+                            condition = self.const('i1', bm.group(1), state)
+                            visit(bm.group(2), label, state, self.t(K.AND, path, condition), defined, history)
+                            visit(bm.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
+                            return
+                        self._last_invoke_ok = self.true
+                        successors = self.terminator(line, state)
+                        if successors is not None:
+                            if pos != len(instructions) - 1:
+                                raise Unsupported('branch not terminator')
+                            next_def = self.t(K.AND, defined, self._last_invoke_ok)
+                            for destination, condition in successors:
+                                visit(destination, label, state, self.t(K.AND, path, condition), next_def, history)
+                            return
+                        if line == 'unreachable':
+                            returns.append((path, self.false, None, self.copy_state(state)))
+                            return
+                        obligation = self.statement(line, state)
+                        if obligation is not None:
+                            defined = self.t(K.AND, defined, obligation)
+                            continue
+                        im = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
+                        if not im:
+                            raise Unsupported('instruction syntax: ' + line)
+                        sym, op = im.groups()
+                        pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
+                        if pm:
+                            incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
+                            residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
+                            selected = [v for v, pred in incoming if pred == predecessor]
+                            if not selected or len({v.strip() for v in selected}) != 1 or residue:
+                                raise Unsupported('phi incoming mismatch')
+                            for pred in {p for _, p in incoming}:
+                                if len({v.strip() for v, p in incoming if p == pred}) != 1:
+                                    raise Unsupported('conflicting phi predecessor values')
+                            sel_tok = selected[0].strip()
+                            state[sym] = self.const(pm.group(1), sel_tok, old_state)
+                            if sel_tok in old_state.get('__ptr_int_syms__', {}):
+                                state['__ptr_int_syms__'][sym] = old_state['__ptr_int_syms__'][sel_tok]
+                            else:
+                                state['__ptr_int_syms__'].pop(sym, None)
+                        else:
+                            self._last_ptr_provenance = None
+                            value, ok = self.instruction(op, state)
+                            state[sym] = value
+                            if self._last_ptr_provenance is not None:
+                                state['__ptr_int_syms__'][sym] = self._last_ptr_provenance
+                            else:
+                                state['__ptr_int_syms__'].pop(sym, None)
+                            defined = self.t(K.AND, defined, ok)
+                    raise Unsupported('missing terminator')
+                finally:
+                    self._current_path = prev_path
             try:
                 visit(entry, None, base_env, self.true, self.true, ())
             finally:
@@ -444,6 +491,335 @@ class MemoryEngine(Engine):
                 self.subject,
                 self._call_stack,
             ) = saved
+    def _pointer_overlap_cond(self, pa, pb):
+        terms = []
+        for ga, aida, _ in pa.branches:
+            for gb, aidb, _ in pb.branches:
+                if isinstance(aida, int) and aida == aidb:
+                    if ga is None and gb is None:
+                        return self.true
+                    cond = gb if ga is None else (ga if gb is None else self.t(K.AND, ga, gb))
+                    terms.append(cond)
+        return self.disjunction(terms)
+    def _compile_memory_summary_template(self, summary, topo_key, topo_spec):
+        cache_key = (summary['summary_id'], topo_key)
+        if cache_key in self._mem_summary_cache:
+            return self._mem_summary_cache[cache_key]
+        entry_ir = topo_spec.get('c_ir')
+        t_allocs = topo_spec.get('allocations') or []
+        t_pmap = topo_spec.get('pointer_map') or []
+        if not entry_ir:
+            return None
+        match = re.search(r'^define [^\n]*@automatch_entry\(([^\n]*)\)[^\n]*\{\n(.*?)^\}', entry_ir, re.M | re.S)
+        if not match:
+            return None
+        saved = (
+            list(self.allocations),
+            list(self.pointer_map),
+            list(self.inputs),
+            list(self.input_types),
+            list(self.values),
+            self.active_language,
+            list(self.cutoffs),
+            list(self.pointer_attrs),
+            set(self.lifetime_allocas),
+            list(self.initial),
+            list(self.flat_types),
+            self.current_ir,
+            dict(self.subject),
+            list(self._call_stack),
+            self.heap_graph,
+            self._current_path,
+            list(self.safety_checks),
+        )
+        try:
+            self.allocations = [dict(a) for a in t_allocs]
+            self.pointer_map = [dict(pm) for pm in t_pmap]
+            self.inputs = []
+            self.input_types = []
+            self.values = []
+            self.active_language = 'c'
+            self.cutoffs = []
+            self.pointer_attrs = []
+            self.lifetime_allocas = set()
+            self.initial = []
+            self.flat_types = []
+            self.current_ir = entry_ir
+            self.subject = {
+                'c_name': summary.get('c_name', ''),
+                'rust_name': summary.get('rust_name', ''),
+                'rust_qualified_name': summary.get('rust_qualified_name', ''),
+            }
+            self._call_stack = []
+            self.heap_graph = None
+            self._current_path = self.true
+            self.safety_checks = []
+            # Execute the verified callee entry IR capturing per-return full state
+            try:
+                from .layout_ir import Layout
+            except ImportError:
+                from layout_ir import Layout
+            self.layout = Layout(entry_ir)
+            body = match.group(2)
+            self.constant_regions = self.parse_constants(entry_ir, body)
+            self.range_metadata = {m[1]: m[2] for m in re.finditer(r'^!(\d+) = !\{([^\n]*)\}$', entry_ir, re.M)}
+            self.lifetime_allocas = {marker[2] for line in self.body_lines(body) if (marker := self.lifetime_marker(line)) is not None}
+            env = {}
+            numeric = []
+            scalar_vars = []
+            scalar_types = []
+            for i, arg in enumerate(split_args(match.group(1)) if match.group(1).strip() else []):
+                ty, sym = self.parse_parameter(arg)
+                if sym[1:].isdigit():
+                    numeric.append(int(sym[1:]))
+                val = self.input(ty, i)
+                env[sym] = val
+                if ty != 'ptr':
+                    scalar_vars.append(val)
+                    scalar_types.append(ty)
+            env = self.initial_state(env)
+            in_byte_vars = [b for group in self.initial for b in group]
+            entry_lbl = str(max(numeric, default=-1) + 1)
+            blocks = {}
+            cur = entry_lbl
+            for raw in self.body_lines(body):
+                line = raw.split(';')[0].strip()
+                if not line:
+                    continue
+                if line.endswith(':'):
+                    cur = line[:-1]
+                    if not blocks:
+                        entry_lbl = cur
+                    blocks.setdefault(cur, [])
+                else:
+                    blocks.setdefault(cur, []).append(line)
+            returns = []
+            steps = [0]
+            def visit(label, pred, state, path, defined, history):
+                if path == self.false or self.s.simplify(path) == self.false:
+                    return
+                steps[0] += 1
+                if steps[0] > 10000:
+                    raise Unsupported('summary template path budget exceeded')
+                if history.count(label) > self.loop_bound:
+                    return
+                state = self.copy_state(state)
+                history = history + (label,)
+                old_state = self.copy_state(state)
+                insts = blocks[label]
+                if insts and insts[-1] == 'unreachable':
+                    return
+                for pos, line in enumerate(insts):
+                    if line.startswith('ret '):
+                        rm = re.fullmatch(r'ret (i\d+|double) (.+)', line)
+                        if not rm or pos != len(insts) - 1:
+                            raise Unsupported('summary template return syntax')
+                        rval = self.const(rm.group(1), rm.group(2), state)
+                        returns.append((path, self.t(K.AND, defined, self.return_obligation(state)), rval, self.copy_state(state)))
+                        return
+                    bm = re.fullmatch(r'br label %([-\w.$]+)', line)
+                    if bm:
+                        visit(bm.group(1), label, state, path, defined, history); return
+                    bm = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
+                    if bm:
+                        cond = self.const('i1', bm.group(1), state)
+                        visit(bm.group(2), label, state, self.t(K.AND, path, cond), defined, history)
+                        visit(bm.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, cond)), defined, history)
+                        return
+                    self._last_invoke_ok = self.true
+                    succ = self.terminator(line, state)
+                    if succ is not None:
+                        next_def = self.t(K.AND, defined, self._last_invoke_ok)
+                        for dst, cond in succ:
+                            visit(dst, label, state, self.t(K.AND, path, cond), next_def, history)
+                        return
+                    ob = self.statement(line, state)
+                    if ob is not None:
+                        defined = self.t(K.AND, defined, ob); continue
+                    im = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
+                    if not im:
+                        raise Unsupported('summary template syntax')
+                    sym, op = im.groups()
+                    pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
+                    if pm:
+                        inc = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
+                        sel = [v for v, pr in inc if pr == pred]
+                        sel_tok = sel[0].strip()
+                        state[sym] = self.const(pm.group(1), sel_tok, old_state)
+                        if sel_tok in old_state.get('__ptr_int_syms__', {}):
+                            state['__ptr_int_syms__'][sym] = old_state['__ptr_int_syms__'][sel_tok]
+                        else:
+                            state['__ptr_int_syms__'].pop(sym, None)
+                    else:
+                        self._last_ptr_provenance = None
+                        v, ok = self.instruction(op, state)
+                        state[sym] = v
+                        if self._last_ptr_provenance is not None:
+                            state['__ptr_int_syms__'][sym] = self._last_ptr_provenance
+                        else:
+                            state['__ptr_int_syms__'].pop(sym, None)
+                        defined = self.t(K.AND, defined, ok)
+            try:
+                visit(entry_lbl, None, env, self.true, self.true, ())
+            finally:
+                visit = None
+            if not returns:
+                return None
+            # Reject template caching if any return produced untracked pointer slots or heap allocations
+            if any(len(st['__regions__']) > len(t_allocs) and any(r.get('heap') for r in st['__regions__'][len(t_allocs):]) for _, _, _, st in returns):
+                return None
+            tmpl_ret = returns[-1][2]
+            tmpl_def = self.disjunction([self.t(K.AND, p, ok) for p, ok, _, _ in returns])
+            final_mem = [[None] * a['bytes'] for a in t_allocs]
+            final_init = [[None] * a['bytes'] for a in t_allocs]
+            final_live = [None] * len(t_allocs)
+            for aid, a in enumerate(t_allocs):
+                for j in range(a['bytes']):
+                    m_acc = returns[-1][3]['__memory__'][aid][j]
+                    i_acc = returns[-1][3]['__initialized__'][aid][j]
+                    for p, _, _, st in reversed(returns[:-1]):
+                        m_acc = self.t(K.ITE, p, st['__memory__'][aid][j], m_acc)
+                        i_acc = self.t(K.ITE, p, st['__initialized__'][aid][j], i_acc)
+                    final_mem[aid][j] = m_acc
+                    final_init[aid][j] = i_acc
+                l_acc = returns[-1][3]['__live__'][aid]
+                for p, _, _, st in reversed(returns[:-1]):
+                    l_acc = self.t(K.ITE, p, st['__live__'][aid], l_acc)
+                final_live[aid] = l_acc
+            for p, _, rv, _ in reversed(returns[:-1]):
+                tmpl_ret = self.t(K.ITE, p, rv, tmpl_ret)
+            compiled = {
+                'in_byte_vars': in_byte_vars,
+                'scalar_vars': scalar_vars,
+                'scalar_types': scalar_types,
+                'allocations': [dict(a) for a in t_allocs],
+                'pointer_map': [dict(pm) for pm in t_pmap],
+                'tmpl_ret': tmpl_ret,
+                'tmpl_def': tmpl_def,
+                'final_mem': final_mem,
+                'final_init': final_init,
+                'final_live': final_live,
+            }
+            self._mem_summary_cache[cache_key] = compiled
+            return compiled
+        except Unsupported:
+            return None
+        finally:
+            (
+                self.allocations,
+                self.pointer_map,
+                self.inputs,
+                self.input_types,
+                self.values,
+                self.active_language,
+                self.cutoffs,
+                self.pointer_attrs,
+                self.lifetime_allocas,
+                self.initial,
+                self.flat_types,
+                self.current_ir,
+                self.subject,
+                self._call_stack,
+                self.heap_graph,
+                self._current_path,
+                self.safety_checks,
+            ) = saved
+    def _try_apply_memory_summary_template(self, summary, ret_ty, symbol, call_vals, call_tys, env):
+        templates = summary.get('postconditions', {}).get('topology_templates') or {}
+        if not templates:
+            return None
+        # Only apply when pointer arguments are single-branch offset-0 or null matching a verified topology template
+        ptr_params = summary.get('preconditions', {}).get('pointer_params') or []
+        if not ptr_params:
+            return None
+        # Map caller arguments to canonical (pointer_vals, scalar_vals)
+        caller_ptrs = [v for v, t in zip(call_vals, call_tys) if t == 'ptr']
+        caller_scalars = [(v, t) for v, t in zip(call_vals, call_tys) if t != 'ptr']
+        if len(caller_ptrs) != len(ptr_params):
+            return None
+        # Require each pointer to be null or single-branch at constant offset 0
+        caller_aids = []
+        for pv in caller_ptrs:
+            if pv.is_null_const:
+                caller_aids.append(None)
+            elif pv.is_single:
+                co = self.s.simplify(pv.offset)
+                if not co.isBitVectorValue() or int(co.getBitVectorValue(10)) != 0:
+                    return None
+                caller_aids.append(pv.allocation)
+            else:
+                return None
+        # Build canonical caller pointer_map and check against stored verified topology templates
+        aid_to_slot = {}
+        caller_slot_aids = []
+        caller_pmap = []
+        for aid in caller_aids:
+            if aid is None:
+                caller_pmap.append({'kind': 'null'})
+            else:
+                if aid not in aid_to_slot:
+                    aid_to_slot[aid] = len(caller_slot_aids)
+                    caller_slot_aids.append(aid)
+                caller_pmap.append({'kind': 'allocation', 'allocation': aid_to_slot[aid]})
+        matched_key = None
+        matched_spec = None
+        for topo_key, topo_spec in templates.items():
+            t_pmap = topo_spec.get('pointer_map') or []
+            t_allocs = topo_spec.get('allocations') or []
+            if t_pmap != caller_pmap or len(t_allocs) != len(caller_slot_aids):
+                continue
+            if all(env['__regions__'][caid]['bytes'] == ta['bytes'] for caid, ta in zip(caller_slot_aids, t_allocs)):
+                # Ensure writability matches if template mutates the slot
+                if any(ta.get('mutable') and (not env['__regions__'][caid]['mutable'] or any(x in env['__regions__'][caid]['attrs'] for x in ['readonly', 'readnone'])) for caid, ta in zip(caller_slot_aids, t_allocs)):
+                    continue
+                matched_key, matched_spec = topo_key, topo_spec
+                break
+        if matched_spec is None:
+            return None
+        # For Rust side, reorder scalar arguments if summary has a scalar permutation; require simple matching scalar arity
+        compiled = self._compile_memory_summary_template(summary, matched_key, matched_spec)
+        if compiled is None or len(caller_scalars) != len(compiled['scalar_vars']):
+            return None
+        # Verify caller bytes are initialized for every template allocation that is read, and allocations are live
+        extra_ok = self.true
+        sub_vars = []
+        sub_vals = []
+        byte_idx = 0
+        for t_aid, c_aid in enumerate(caller_slot_aids):
+            sz = compiled['allocations'][t_aid]['bytes']
+            live_ok = self._record_safety('use_after_free', f'callee @{symbol} accessed freed region {c_aid}', env['__live__'][c_aid])
+            extra_ok = self.t(K.AND, extra_ok, live_ok)
+            for j in range(sz):
+                sub_vars.append(compiled['in_byte_vars'][byte_idx])
+                sub_vals.append(env['__memory__'][c_aid][j])
+                init_ok = self._record_safety('uninitialized_read', f'callee @{symbol} read uninitialized byte {j} of region {c_aid}', env['__initialized__'][c_aid][j])
+                extra_ok = self.t(K.AND, extra_ok, init_ok)
+                byte_idx += 1
+        for (sv, _), tv, tty in zip(caller_scalars, compiled['scalar_vars'], compiled['scalar_types']):
+            sub_vars.append(tv)
+            sub_vals.append(self._coerce_term(sv, tty, False))
+        def _sub(term):
+            return term.substitute(sub_vars, sub_vals) if sub_vars else term
+        sub_def = _sub(compiled['tmpl_def'])
+        sub_ret = _sub(compiled['tmpl_ret'])
+        for t_aid, c_aid in enumerate(caller_slot_aids):
+            sz = compiled['allocations'][t_aid]['bytes']
+            for j in range(sz):
+                env['__memory__'][c_aid][j] = _sub(compiled['final_mem'][t_aid][j])
+                env['__initialized__'][c_aid][j] = _sub(compiled['final_init'][t_aid][j])
+            env['__live__'][c_aid] = self.t(K.AND, env['__live__'][c_aid], _sub(compiled['final_live'][t_aid]))
+        self.summary_reuses.append({
+            'summary_id': summary['summary_id'],
+            'c_name': summary.get('c_name'),
+            'rust_name': summary.get('rust_name'),
+            'language': self.active_language,
+            'symbol': symbol,
+            'reuse_mode': 'smt_memory_template',
+            'topology': matched_key,
+            'memory_effects': summary.get('postconditions', {}).get('memory_effects_summary', {}),
+        })
+        final_ret = None if ret_ty == 'void' else self._coerce_term(sub_ret, ret_ty, False)
+        return final_ret, self.t(K.AND, extra_ok, sub_def)
     def _invoke_callee_summary(self, ret_ty, symbol, args_str, env):
         raw_args = split_args(args_str) if args_str.strip() else []
         call_vals = []
@@ -451,7 +827,7 @@ class MemoryEngine(Engine):
         has_ptr_arg = False
         for arg in raw_args:
             if arg.startswith('ptr '):
-                pm = re.fullmatch(r'ptr\s+(?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|returned|inreg|sret\([^)]*\)|byval\([^)]*\)|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\(\(\d+, \d+\)\))\s+)*(null|[%@][-\w.$]+)', arg)
+                pm = re.fullmatch(r'ptr\s+(?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|nofree|writable|dead_on_unwind|returned|inreg|sret\([^)]*\)|byval\([^)]*\)|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\((?:\(\d+, \d+\)(?:, )?)+\))\s+)*(null|inttoptr \(i64 \d+ to ptr\)|[%@][-\w.$]+)', arg)
                 if not pm:
                     raise Unsupported(f'unsupported pointer call argument syntax in @{symbol}: {arg}')
                 call_tys.append('ptr')
@@ -473,12 +849,63 @@ class MemoryEngine(Engine):
         rel_kind = summary.get('relation_kind', 'scalar')
         if has_ptr_arg or ret_ty in {'void', 'ptr'} or rel_kind not in {'scalar', 'plain_char_bits', 'finite_interface'}:
             pre_guards = []
-            if pre.get('nonnull_pointers'):
-                for v in call_vals:
-                    if isinstance(v, Pointer):
-                        for g, aid, _ in v.branches:
-                            if aid is None:
-                                pre_guards.append(self.false if g is None else self.t(K.NOT, g))
+            ptr_vals = [v for v, t in zip(call_vals, call_tys) if t == 'ptr']
+            ptr_params = pre.get('pointer_params') or []
+            # 1. Per-parameter nullability precondition check
+            if ptr_params and len(ptr_params) == len(ptr_vals):
+                for pspec, pv in zip(ptr_params, ptr_vals):
+                    if not pspec.get('nullable', False):
+                        for g, aid, _ in pv.branches:
+                            if not isinstance(aid, int):
+                                guard = self.false if g is None else self.t(K.NOT, g)
+                                pre_guards.append(self._record_safety(
+                                    'callee_nullability_precondition_violation',
+                                    f'nullable/dangling pointer passed to non-null parameter {pspec.get("c_arg")} of @{symbol}',
+                                    guard,
+                                ))
+            elif pre.get('nonnull_pointers'):
+                for pv in ptr_vals:
+                    for g, aid, _ in pv.branches:
+                        if not isinstance(aid, int):
+                            guard = self.false if g is None else self.t(K.NOT, g)
+                            pre_guards.append(self._record_safety(
+                                'callee_nullability_precondition_violation',
+                                f'null/dangling pointer passed to non-null callee @{symbol}',
+                                guard,
+                            ))
+            # 2. Aliasing contract precondition check: reject aliasing if callee only proved disjoint_only
+            alias_contract = pre.get('aliasing_contract') or {}
+            for pair in alias_contract.get('disjoint_required_pairs', []):
+                i, j = pair[0], pair[1]
+                if i < len(ptr_vals) and j < len(ptr_vals):
+                    overlap = self._pointer_overlap_cond(ptr_vals[i], ptr_vals[j])
+                    if overlap != self.false:
+                        pre_guards.append(self._record_safety(
+                            'callee_aliasing_precondition_violation',
+                            f'aliased pointers passed to disjoint-only parameters ({i}, {j}) of @{symbol}',
+                            self.t(K.NOT, overlap),
+                        ))
+            # 3. Liveness precondition check for heap-consuming/reading callees
+            mem_effects = summary.get('postconditions', {}).get('memory_effects_summary') or {}
+            touched_ptrs = set(mem_effects.get('reads', [])) | set(mem_effects.get('writes', [])) | set(mem_effects.get('deallocates', []))
+            dealloc_ptrs = set(mem_effects.get('deallocates', []))
+            for pidx in sorted(touched_ptrs):
+                if pidx < len(ptr_vals):
+                    for g, aid, _ in ptr_vals[pidx].branches:
+                        if isinstance(aid, int):
+                            live_guard = env['__live__'][aid] if g is None else self.t(K.IMPLIES, g, env['__live__'][aid])
+                            vkind = 'double_free' if pidx in dealloc_ptrs else 'use_after_free'
+                            pre_guards.append(self._record_safety(
+                                vkind,
+                                f'freed region {aid} passed to parameter {pidx} of @{symbol}',
+                                live_guard,
+                            ))
+            # 4. Attempt cached SMT memory-summary template reuse (O(1) CFG paths!)
+            templated = self._try_apply_memory_summary_template(summary, ret_ty, symbol, call_vals, call_tys, env)
+            if templated is not None:
+                out_val, out_def = templated
+                return out_val, self.t(K.AND, self.conjunction(pre_guards), out_def)
+            # 5. Fallback to checked interprocedural execution with enforced preconditions & provenance
             out_val, out_def = self._execute_memory_callee(ret_ty, symbol, call_vals, call_tys, env)
             self.summary_reuses.append({
                 'summary_id': summary['summary_id'],
@@ -486,6 +913,8 @@ class MemoryEngine(Engine):
                 'rust_name': summary.get('rust_name'),
                 'language': self.active_language,
                 'symbol': symbol,
+                'reuse_mode': 'checked_interprocedural_execution',
+                'memory_effects': mem_effects,
             })
             return out_val, self.t(K.AND, self.conjunction(pre_guards), out_def)
         c_input_types = pre.get('c_input_types', [])
@@ -509,14 +938,14 @@ class MemoryEngine(Engine):
             v = self._coerce_term(c_ordered[idx], f'i{w}', signed)
             lo = self.bv(clause['min'], w)
             hi = self.bv(clause['max'], w)
-            pre_guards.append(self.t(K.BITVECTOR_SGE if signed else K.BITVECTOR_UGE, v, lo))
-            pre_guards.append(self.t(K.BITVECTOR_SLE if signed else K.BITVECTOR_ULE, v, hi))
+            pre_guards.append(self._record_safety('callee_range_precondition_violation', f'arg {idx} of @{symbol} below min {clause["min"]}', self.t(K.BITVECTOR_SGE if signed else K.BITVECTOR_UGE, v, lo)))
+            pre_guards.append(self._record_safety('callee_range_precondition_violation', f'arg {idx} of @{symbol} above max {clause["max"]}', self.t(K.BITVECTOR_SLE if signed else K.BITVECTOR_ULE, v, hi)))
         for ed in pre.get('enum_domains', []):
             idx = ed['arg_index']
             v = c_ordered[idx]
             w = v.getSort().getBitVectorSize() if v.getSort().isBitVector() else 32
             v_bv = self._coerce_term(v, f'i{w}', False)
-            pre_guards.append(self.disjunction([self.t(K.EQUAL, v_bv, self.bv(val, w)) for val in ed['values']]))
+            pre_guards.append(self._record_safety('callee_range_precondition_violation', f'arg {idx} of @{symbol} outside enum domain', self.disjunction([self.t(K.EQUAL, v_bv, self.bv(val, w)) for val in ed['values']])))
         tmpl_vars, param_types, tmpl_out, tmpl_def = self._compile_summary_template(summary)
         if len(tmpl_vars) != len(c_ordered):
             raise Unsupported(f'summary template parameter count mismatch for @{symbol}')
@@ -565,18 +994,38 @@ class MemoryEngine(Engine):
         self.lifetime_allocas={marker[2] for line in self.body_lines(body) if (marker:=self.lifetime_marker(line)) is not None}
         return super().execute(ir,name,initialize)
     def body_lines(self,body):
-        lines=[];pending=None
+        lines=[];pending=None;pending_kind=None
         for raw in body.splitlines():
             line=raw.split(';')[0].strip()
             if pending is not None:
                 pending+=' '+line
-                if ']' in line:
-                    lines.append(pending);pending=None
-            elif line.startswith('switch ') and '[' in line and ']' not in line:pending=line
+                if pending_kind=='switch' and ']' in line:
+                    lines.append(pending);pending=None;pending_kind=None
+                elif pending_kind=='invoke' and 'unwind label %' in line:
+                    lines.append(pending);pending=None;pending_kind=None
+            elif line.startswith('switch ') and '[' in line and ']' not in line:
+                pending=line;pending_kind='switch'
+            elif ('= invoke ' in line or line.startswith('invoke ')) and 'unwind label %' not in line:
+                pending=line;pending_kind='invoke'
             else:lines.append(line)
-        if pending is not None:raise Unsupported('unterminated switch case list')
+        if pending is not None:raise Unsupported('unterminated multi-line instruction')
         return lines
     def terminator(self,line,env):
+        if '= invoke ' in line or line.startswith('invoke '):
+            if not self.advanced_memory:
+                return None
+            cleaned=self.clean(line)
+            im=re.fullmatch(r'(?:(%[-\w.$]+)\s*=\s*)?invoke\s+(?:(?:fastcc|coldcc|cc\d+)\s+)?(?:(?:noundef|signext|zeroext|inreg|returned|noalias|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\))\s+)*(void|i\d+|double|ptr)\s+@([-\w.$\x01]+)\((.*)\)(?:\s+#\d+)?\s+to label %([-\w.$]+)\s+unwind label %([-\w.$]+)',cleaned)
+            if not im:
+                raise Unsupported('unsupported invoke syntax: '+line)
+            dest_sym,ret_ty,callee_sym,call_args,normal_lbl,_unwind_lbl=im.groups()
+            val,ok=self._invoke_callee_summary(ret_ty,callee_sym,call_args,env)
+            if dest_sym is not None and ret_ty!='void':
+                env[dest_sym]=val
+            # Safety obligation from callee (including any reachable panic/unreachable) is propagated via edge condition;
+            # if callee is not guaranteed safe/non-unwinding, ok is false on that path -> memory-safety.smt2 is SAT -> UNKNOWN!
+            self._last_invoke_ok=ok
+            return [(normal_lbl, self.true)]
         if not line.startswith('switch '):return None
         # Every integer value follows exactly one edge; use the original source
         # block as predecessor, preserving phi semantics in destination blocks.
@@ -597,7 +1046,7 @@ class MemoryEngine(Engine):
         return edges
     def parse_parameter(self,arg):
         if not arg.startswith('ptr '):return super().parse_parameter(arg)
-        m=re.fullmatch(r'ptr\s+((?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|captures\((?:none|address_is_null|address|read_provenance|address, read_provenance)\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\(\(\d+, \d+\)(?:, \(\d+, \d+\))*\))\s+)*)(%[-\w.$]+)',arg)
+        m=re.fullmatch(r'ptr\s+((?:(?:noundef|nocapture|readonly|writeonly|readnone|noalias|nonnull|nofree|writable|dead_on_unwind|captures\((?:none|address_is_null|address|read_provenance|address, read_provenance)\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)|initializes\(\(\d+, \d+\)(?:, \(\d+, \d+\))*\))\s+)*)(%[-\w.$]+)',arg)
         if not m:raise Unsupported('unsupported memory pointer attributes: '+arg)
         if not self.pointer_map:raise Unsupported('pointer parameter requires an explicit allocation contract')
         index=len(self.pointer_attrs)%len(self.pointer_map)
@@ -657,8 +1106,24 @@ class MemoryEngine(Engine):
             ranges=[(int(lo),int(hi)) for grp in re.findall(r'initializes\(((?:\(\d+, \d+\)(?:, )?)+)\)',attrs) for lo,hi in re.findall(r'\((\d+), (\d+)\)',grp)]
             initialized.append([self.false if any(lo<=j<hi for lo,hi in ranges) else self.true for j in range(self.allocations[i]['bytes'])])
         state={**env,'__memory__':[list(x) for x in self.initial],'__initialized__':initialized,
-                '__regions__':[{**x,'alignment':16,'attrs':self.active_attrs[i],'stack':False,'heap':False} for i,x in enumerate(self.allocations)],
-                '__live__':[self.true for x in self.allocations],'__ptr_slots__':{}}
+                '__regions__':[{**x,'alignment':16,'attrs':self.active_attrs[i],'stack':False,'heap':bool(x.get('heap',False))} for i,x in enumerate(self.allocations)],
+                '__live__':[self.true for x in self.allocations],'__ptr_slots__':{},'__ptr_int_syms__':{}}
+        if self.heap_graph:
+            for node in self.heap_graph.get('nodes', []):
+                aid = node['aid']
+                if aid < len(state['__regions__']):
+                    if node.get('heap'):
+                        state['__regions__'][aid]['heap'] = True
+                    for pf in node.get('ptr_fields', []):
+                        off = int(pf['offset'])
+                        target = pf.get('target_aid')
+                        ptr_val = Pointer(None, self.bv(0)) if target is None else Pointer(int(target), self.bv(0))
+                        state['__ptr_slots__'][(aid, off)] = ptr_val
+                        sent = 0 if target is None else (0x1000 + int(target) * 0x100)
+                        for k in range(8):
+                            if off + k < len(state['__memory__'][aid]):
+                                state['__memory__'][aid][off + k] = self.bv((sent >> (8 * k)) & 0xFF, 8)
+                                state['__initialized__'][aid][off + k] = self.true
         for symbol,data,alignment in self.constant_regions:
             aid=len(state['__regions__']);state[symbol]=Pointer(aid,self.bv(0))
             state['__regions__'].append({'bytes':len(data),'mutable':False,'alignment':alignment,'attrs':'readonly','stack':False,'heap':False})
@@ -694,13 +1159,73 @@ class MemoryEngine(Engine):
 
     def copy_state(self,state):
         return {**state,'__memory__':[list(x) for x in state['__memory__']],'__initialized__':[list(x) for x in state['__initialized__']],
-                '__regions__':list(state['__regions__']),'__live__':list(state['__live__']),'__ptr_slots__':dict(state.get('__ptr_slots__',{}))}
+                '__regions__':list(state['__regions__']),'__live__':list(state['__live__']),'__ptr_slots__':dict(state.get('__ptr_slots__',{})),
+                '__ptr_int_syms__':dict(state.get('__ptr_int_syms__',{}))}
+    def _encode_pointer_edge(self, ptr):
+        if ptr is None or ptr.is_null_const:
+            return self.bv(0, 8)
+        base_n = len(self.allocations)
+        def tag_for(aid):
+            if aid is None:
+                return self.bv(0, 8)
+            if isinstance(aid, tuple):
+                return self.bv(0xFD, 8)
+            if isinstance(aid, int) and aid < base_n:
+                return self.bv((aid + 1) & 0xFF, 8)
+            return self.bv(0xFE, 8)
+        if ptr.is_single:
+            return tag_for(ptr.allocation)
+        acc = self.bv(0, 8)
+        for g, aid, _ in reversed(ptr.branches):
+            tg = tag_for(aid)
+            acc = tg if g is None else self.t(K.ITE, g, tg, acc)
+        return acc
     def return_obligation(self,state):
-        # Only caller-visible bytes must be initialized on return. Unread stack
+        # Only live caller-visible bytes must be initialized on return. Unread stack
         # padding is allowed; every load checks its own shadow initializedness.
-        return self.conjunction([x for group in state['__initialized__'][:len(self.allocations)] for x in group])
+        if self.heap_graph:
+            obs = self.heap_graph.get('observable_nodes', list(range(len(self.allocations))))
+            checks = []
+            for aid in obs:
+                if aid < len(state['__initialized__']):
+                    live = state['__live__'][aid]
+                    for x in state['__initialized__'][aid]:
+                        checks.append(self._record_safety('uninitialized_read', f'observable heap node {aid} returned with uninitialized byte', self.t(K.IMPLIES, live, x)))
+            return self.conjunction(checks)
+        checks = [x for group in state['__initialized__'][:len(self.allocations)] for x in group]
+        if self.check_no_heap_leak:
+            for aid, reg in enumerate(state['__regions__']):
+                if reg.get('heap', False):
+                    checks.append(self._record_safety('memory_leak', f'heap allocation {aid} ({reg["bytes"]} bytes) leaked on return', self.t(K.NOT, state['__live__'][aid])))
+        return self.conjunction(checks)
     def returned(self,value,state):
         if value.getSort().isBoolean():value=self.t(K.ITE,value,self.bv(1,8),self.bv(0,8))
+        if self.heap_graph:
+            terms = [value]
+            obs = self.heap_graph.get('observable_nodes', list(range(len(self.allocations))))
+            node_map = {n['aid']: n for n in self.heap_graph.get('nodes', [])}
+            observe_live = bool(self.heap_graph.get('observe_liveness', False))
+            for aid in obs:
+                if aid >= len(state['__memory__']):
+                    continue
+                live = state['__live__'][aid]
+                if observe_live:
+                    terms.append(self.t(K.ITE, live, self.bv(1, 8), self.bv(0, 8)))
+                pf_list = node_map.get(aid, {}).get('ptr_fields', [])
+                ptr_byte_set = set()
+                for pf in pf_list:
+                    off = int(pf['offset'])
+                    for k in range(8):
+                        ptr_byte_set.add(off + k)
+                for j, byte_term in enumerate(state['__memory__'][aid]):
+                    if j not in ptr_byte_set:
+                        terms.append(self.t(K.ITE, live, byte_term, self.bv(0, 8)) if observe_live else byte_term)
+                for pf in pf_list:
+                    off = int(pf['offset'])
+                    slot_ptr = state.get('__ptr_slots__', {}).get((aid, off))
+                    edge_bv = self._encode_pointer_edge(slot_ptr)
+                    terms.append(self.t(K.ITE, live, edge_bv, self.bv(0, 8)) if observe_live else edge_bv)
+            return terms[0] if len(terms) == 1 else self.t(K.BITVECTOR_CONCAT, *terms)
         terms=[value]+[x for data in state['__memory__'][:len(self.allocations)] for x in data]
         return terms[0] if len(terms)==1 else self.t(K.BITVECTOR_CONCAT,*terms)
     def pointer(self,p,env):
@@ -716,43 +1241,66 @@ class MemoryEngine(Engine):
     def const(self,ty,value,env):
         if ty=='ptr':return self.pointer(value,env)
         return super().const(ty,value,env)
-    def _single_access(self,aid,offset,width,align,env=None):
-        if not isinstance(aid,int):return self.false
+    def _single_access(self,aid,offset,width,align,env=None,branch_guard=None):
+        def guard_check(kind, detail, cond):
+            gcond = cond if branch_guard is None else self.t(K.IMPLIES, branch_guard, cond)
+            self._record_safety(kind, detail, gcond)
+            return cond
+        if aid is None:
+            return guard_check('null_dereference', f'dereference of NULL pointer (width={width})', self.false)
+        if not isinstance(aid,int):
+            return guard_check('dangling_dereference', f'dereference of dangling pointer {aid} (width={width})', self.false)
         region=(env['__regions__'] if env is not None else self.allocations)[aid]
         size=region['bytes']
         if align not in [1,2,4,8,16,32,64,128]:raise Unsupported('unsupported memory alignment')
-        if width>size or align>region.get('alignment',16):return self.false
+        if width>size:
+            return guard_check('out_of_bounds', f'access width {width} exceeds allocation {aid} size {size}', self.false)
+        if align>region.get('alignment',16):
+            return guard_check('alignment_violation', f'access alignment {align} exceeds allocation {aid} alignment {region.get("alignment",16)}', self.false)
         live=env['__live__'][aid] if env is not None else self.true
-        return self.t(K.AND,live,self.t(K.BITVECTOR_ULE,offset,self.bv(size-width)),self.t(K.EQUAL,self.t(K.BITVECTOR_UREM,offset,self.bv(align)),self.bv(0)))
+        live_ok=guard_check('use_after_free', f'access to freed/dead allocation {aid}', live)
+        oob_ok=guard_check('out_of_bounds', f'access offset out of bounds on allocation {aid} (size={size}, width={width})', self.t(K.BITVECTOR_ULE,offset,self.bv(size-width)))
+        align_ok=self.true if align==1 else guard_check('alignment_violation', f'misaligned access (align={align}) on allocation {aid}', self.t(K.EQUAL,self.t(K.BITVECTOR_UREM,offset,self.bv(align)),self.bv(0)))
+        return self.t(K.AND,live_ok,oob_ok,align_ok)
     def access(self,p,width,align,env=None):
         if p.is_single:return self._single_access(p.allocation,p.offset,width,align,env)
         if align not in [1,2,4,8,16,32,64,128]:raise Unsupported('unsupported memory alignment')
         guards=[]
         for g,aid,off in p.branches:
             gt=self.true if g is None else g
-            if not isinstance(aid,int):guards.append(self.t(K.NOT,gt))
-            else:guards.append(self.t(K.IMPLIES,gt,self._single_access(aid,off,width,align,env)))
+            if aid is None:
+                guards.append(self._record_safety('null_dereference', f'nullable pointer dereference (width={width})', self.t(K.NOT,gt)))
+            elif not isinstance(aid,int):
+                guards.append(self._record_safety('dangling_dereference', f'dangling pointer {aid} dereference (width={width})', self.t(K.NOT,gt)))
+            else:
+                guards.append(self.t(K.IMPLIES,gt,self._single_access(aid,off,width,align,env,branch_guard=gt)))
         return self.conjunction(guards)
-    def _single_read_safe(self,aid,offset,width,env):
+    def _single_read_safe(self,aid,offset,width,env,branch_guard=None):
+        def guard_check(kind, detail, cond):
+            gcond = cond if branch_guard is None else self.t(K.IMPLIES, branch_guard, cond)
+            self._record_safety(kind, detail, gcond)
+            return cond
         if not isinstance(aid,int):return self.false
-        if 'readnone' in env['__regions__'][aid]['attrs']:return self.false
+        if 'readnone' in env['__regions__'][aid]['attrs']:
+            return guard_check('readonly_or_readnone_violation', f'read from readnone allocation {aid}', self.false)
         constant=self.s.simplify(offset)
         if constant.isBitVectorValue():
             start=int(constant.getBitVectorValue(10))
-            if start+width>len(env['__initialized__'][aid]):return self.false
-            return self.conjunction(env['__initialized__'][aid][start:start+width])
+            if start+width>len(env['__initialized__'][aid]):
+                return guard_check('out_of_bounds', f'read past end of allocation {aid}', self.false)
+            return guard_check('uninitialized_read', f'read of uninitialized memory at allocation {aid} offset {start}..{start+width}', self.conjunction(env['__initialized__'][aid][start:start+width]))
         guards=[]
         for j,initialized in enumerate(env['__initialized__'][aid]):
             touched=self.disjunction([self.t(K.EQUAL,offset,self.bv(j-k)) for k in range(width)])
             guards.append(self.t(K.OR,self.t(K.NOT,touched),initialized))
-        return self.conjunction(guards)
+        return guard_check('uninitialized_read', f'symbolic read of potentially uninitialized byte in allocation {aid}', self.conjunction(guards))
     def read_safe(self,p,width,env):
         if p.is_single:return self._single_read_safe(p.allocation,p.offset,width,env)
         guards=[]
         for g,aid,off in p.branches:
             if not isinstance(aid,int):continue
             gt=self.true if g is None else g
-            guards.append(self.t(K.IMPLIES,gt,self._single_read_safe(aid,off,width,env)))
+            guards.append(self.t(K.IMPLIES,gt,self._single_read_safe(aid,off,width,env,branch_guard=gt)))
         return self.conjunction(guards)
     def _single_read(self,aid,offset,width,env):
         data=env['__memory__'][aid];value=self.bv(0,width*8)
@@ -773,17 +1321,38 @@ class MemoryEngine(Engine):
             branch_val=self._single_read(aid,off,width,env)
             value=branch_val if g is None else self.t(K.ITE,g,branch_val,value)
         return value
-    def _single_write(self,aid,offset,value,width,env):
+    def _single_read_init(self,aid,offset,env):
+        if not isinstance(aid,int):return self.false
+        init_arr=env['__initialized__'][aid]
+        constant=self.s.simplify(offset)
+        if constant.isBitVectorValue():
+            start=int(constant.getBitVectorValue(10))
+            return init_arr[start] if 0<=start<len(init_arr) else self.false
+        value=self.false
+        for j in reversed(range(len(init_arr))):
+            value=self.t(K.ITE,self.t(K.EQUAL,offset,self.bv(j)),init_arr[j],value)
+        return value
+    def read_init(self,p,env):
+        if p.is_single:return self._single_read_init(p.allocation,p.offset,env)
+        value=self.false
+        for g,aid,off in reversed(p.branches):
+            if not isinstance(aid,int):continue
+            branch_val=self._single_read_init(aid,off,env)
+            value=branch_val if g is None else self.t(K.ITE,g,branch_val,value)
+        return value
+    def _single_write(self,aid,offset,value,width,env,init_flag=None):
         data=env['__memory__'][aid]
+        init_val=self.true if init_flag is None else init_flag
         constant=self.s.simplify(offset)
         if constant.isBitVectorValue():
             start=int(constant.getBitVectorValue(10))
             if start+width>len(data):return self.false
             for k in range(width):
                 data[start+k]=value if width==1 else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,8*k+7,8*k),value)
-                env['__initialized__'][aid][start+k]=self.true
+                env['__initialized__'][aid][start+k]=init_val
             region=env['__regions__'][aid]
-            return self.true if region['mutable'] and not any(x in region['attrs'] for x in ['readonly','readnone']) else self.false
+            ok_w=self.true if region['mutable'] and not any(x in region['attrs'] for x in ['readonly','readnone']) else self.false
+            return self._record_safety('readonly_write', f'write to readonly/immutable allocation {aid}', ok_w)
         for j in range(len(data)):
             term=data[j]
             for k in range(width):
@@ -791,11 +1360,12 @@ class MemoryEngine(Engine):
                 term=self.t(K.ITE,self.t(K.EQUAL,offset,self.bv(j-k)),byte,term)
             data[j]=term
             touched=self.disjunction([self.t(K.EQUAL,offset,self.bv(j-k)) for k in range(width)])
-            env['__initialized__'][aid][j]=self.t(K.OR,env['__initialized__'][aid][j],touched)
+            env['__initialized__'][aid][j]=self.t(K.OR,env['__initialized__'][aid][j],touched) if init_flag is None else self.t(K.ITE,touched,init_val,env['__initialized__'][aid][j])
         region=env['__regions__'][aid]
-        return self.true if region['mutable'] and not any(x in region['attrs'] for x in ['readonly','readnone']) else self.false
-    def write(self,p,value,width,env):
-        if p.is_single:return self._single_write(p.allocation,p.offset,value,width,env)
+        ok_w=self.true if region['mutable'] and not any(x in region['attrs'] for x in ['readonly','readnone']) else self.false
+        return self._record_safety('readonly_write', f'write to readonly/immutable allocation {aid}', ok_w)
+    def write(self,p,value,width,env,init_flag=None):
+        if p.is_single:return self._single_write(p.allocation,p.offset,value,width,env,init_flag=init_flag)
         guards=[]
         for g,aid,off in p.branches:
             gt=self.true if g is None else g
@@ -803,11 +1373,11 @@ class MemoryEngine(Engine):
                 guards.append(self.t(K.NOT,gt))
                 continue
             if g is None:
-                guards.append(self._single_write(aid,off,value,width,env))
+                guards.append(self._single_write(aid,off,value,width,env,init_flag=init_flag))
             else:
                 old_mem=list(env['__memory__'][aid])
                 old_init=list(env['__initialized__'][aid])
-                ok_b=self._single_write(aid,off,value,width,env)
+                ok_b=self._single_write(aid,off,value,width,env,init_flag=init_flag)
                 env['__memory__'][aid]=[self.t(K.ITE,gt,nb,ob) for nb,ob in zip(env['__memory__'][aid],old_mem)]
                 env['__initialized__'][aid]=[self.t(K.ITE,gt,ni,oi) for ni,oi in zip(env['__initialized__'][aid],old_init)]
                 guards.append(self.t(K.IMPLIES,gt,ok_b))
@@ -832,22 +1402,26 @@ class MemoryEngine(Engine):
             if aid is None:
                 # C free(NULL) is a valid no-op; Rust __rust_dealloc requires nonnull.
                 if expected_size is not None:
-                    guards.append(self.t(K.NOT,gt))
+                    guards.append(self._record_safety('null_dereference', 'Rust __rust_dealloc called with NULL pointer', self.t(K.NOT,gt)))
                 continue
             if not isinstance(aid,int):
-                guards.append(self.t(K.NOT,gt))
+                guards.append(self._record_safety('dangling_dereference', f'free/dealloc called with dangling pointer {aid}', self.t(K.NOT,gt)))
                 continue
             reg=env['__regions__'][aid]
             if not reg.get('heap',False):
-                guards.append(self.t(K.NOT,gt))
+                guards.append(self._record_safety('invalid_free', f'free/dealloc of non-heap allocation {aid}', self.t(K.NOT,gt)))
                 continue
             if expected_size is not None and reg['bytes']!=expected_size:
-                guards.append(self.t(K.NOT,gt))
+                guards.append(self._record_safety('heap_layout_mismatch', f'__rust_dealloc size {expected_size} != allocated size {reg["bytes"]}', self.t(K.NOT,gt)))
                 continue
             if expected_align is not None and reg.get('alignment')!=expected_align:
-                guards.append(self.t(K.NOT,gt))
+                guards.append(self._record_safety('heap_layout_mismatch', f'__rust_dealloc align {expected_align} != allocated align {reg.get("alignment")}', self.t(K.NOT,gt)))
                 continue
-            ok_b=self.t(K.AND,env['__live__'][aid],self.t(K.EQUAL,off,self.bv(0)))
+            live_ok=env['__live__'][aid]
+            off_ok=self.t(K.EQUAL,off,self.bv(0))
+            self._record_safety('double_free', f'double-free of heap allocation {aid}', live_ok if g is None else self.t(K.IMPLIES,gt,live_ok))
+            self._record_safety('invalid_free', f'free of interior pointer into heap allocation {aid}', off_ok if g is None else self.t(K.IMPLIES,gt,off_ok))
+            ok_b=self.t(K.AND,live_ok,off_ok)
             guards.append(ok_b if g is None else self.t(K.IMPLIES,gt,ok_b))
             env['__live__'][aid]=self.false if g is None else self.t(K.AND,env['__live__'][aid],self.t(K.NOT,gt))
         return self.conjunction(guards)
@@ -903,7 +1477,7 @@ class MemoryEngine(Engine):
                 terms.append(self.t(K.AND,gp,bres))
         return self.disjunction(terms)
     def clean(self,line):
-        line=re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|llvm\.loop)\s*!\d+','',line).strip()
+        line=re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|nonnull|align|dereferenceable|llvm\.loop)\s*!\d+','',line).strip()
         if '!' in line:raise Unsupported('unsupported memory metadata: '+line)
         return line
     def statement(self,line,env):
@@ -965,16 +1539,65 @@ class MemoryEngine(Engine):
             val_sym,dest_sym,alignment=m.groups();val_ptr=self.pointer(val_sym,env);dest_ptr=self.pointer(dest_sym,env)
             if val_ptr.is_null_const:sentinel=self.bv(0,64)
             elif len(val_ptr.branches)==1 and isinstance(val_ptr.branches[0][1],tuple):sentinel=self.bv(val_ptr.branches[0][1][1],64)
-            else:sentinel=self.bv(0x1000,64)
+            else:
+                # Encode null vs non-null sentinel per branch for byte-level null tests
+                sentinel=self.bv(0x1000,64)
+                if not val_ptr.is_single:
+                    s_acc=self.bv(0x1000,64)
+                    for g,aid,_ in reversed(val_ptr.branches):
+                        sb=self.bv(0,64) if aid is None else (self.bv(aid[1],64) if isinstance(aid,tuple) else self.bv(0x1000,64))
+                        s_acc=sb if g is None else self.t(K.ITE,g,sb,s_acc)
+                    sentinel=s_acc
             ok=self.t(K.AND,self.access(dest_ptr,8,int(alignment),env),self.write(dest_ptr,sentinel,8,env))
+            slots=env.setdefault('__ptr_slots__',{})
             if dest_ptr.is_single:
                 co=self.s.simplify(dest_ptr.offset)
                 if co.isBitVectorValue():
-                    env.setdefault('__ptr_slots__',{})[(dest_ptr.allocation,int(co.getBitVectorValue(10)))]=val_ptr
+                    slots[(dest_ptr.allocation,int(co.getBitVectorValue(10)))]=val_ptr
+            else:
+                for g,aid,off in dest_ptr.branches:
+                    if not isinstance(aid,int):continue
+                    co=self.s.simplify(off)
+                    if co.isBitVectorValue():
+                        key=(aid,int(co.getBitVectorValue(10)))
+                        old_slot=slots.get(key,Pointer(None,self.bv(0)))
+                        slots[key]=val_ptr if g is None else self._merge_pointers(g,val_ptr,old_slot)
             return ok
         m=re.fullmatch(r'store (i8|i16|i24|i32|i40|i48|i56|i64|i72|i80|i88|i96|i104|i112|i120|i128) ([^,]+), ptr ([%@][-\w.$]+), align (\d+)',line)
         if m:
-            ty,value,p,alignment=m.groups();width=int(ty[1:])//8;p=self.pointer(p,env)
+            ty,value,p_sym,alignment=m.groups();width=int(ty[1:])//8;p=self.pointer(p_sym,env)
+            val_tok=value.strip()
+            if ty=='i64' and val_tok in env.get('__ptr_int_syms__',{}):
+                # Propagate exact unmodified pointer provenance (e.g., Rust core::mem::swap on Option<Box<T>>)
+                val_ptr=env['__ptr_int_syms__'][val_tok]
+                slots=env.setdefault('__ptr_slots__',{})
+                if p.is_single:
+                    co=self.s.simplify(p.offset)
+                    if co.isBitVectorValue():
+                        slots[(p.allocation,int(co.getBitVectorValue(10)))]=val_ptr
+                else:
+                    for g,aid,off in p.branches:
+                        if not isinstance(aid,int):continue
+                        co=self.s.simplify(off)
+                        if co.isBitVectorValue():
+                            key=(aid,int(co.getBitVectorValue(10)))
+                            old_slot=slots.get(key,Pointer(None,self.bv(0)))
+                            slots[key]=val_ptr if g is None else self._merge_pointers(g,val_ptr,old_slot)
+            elif ty=='i64':
+                sv_i64=self.s.simplify(self.const(ty,value,env))
+                if sv_i64.isBitVectorValue() and int(sv_i64.getBitVectorValue(10))==0:
+                    slots=env.setdefault('__ptr_slots__',{})
+                    if p.is_single:
+                        co=self.s.simplify(p.offset)
+                        if co.isBitVectorValue() and (p.allocation,int(co.getBitVectorValue(10))) in slots:
+                            slots[(p.allocation,int(co.getBitVectorValue(10)))]=Pointer(None,self.bv(0))
+                    else:
+                        for g,aid,off in p.branches:
+                            if not isinstance(aid,int):continue
+                            co=self.s.simplify(off)
+                            if co.isBitVectorValue() and (aid,int(co.getBitVectorValue(10))) in slots:
+                                key=(aid,int(co.getBitVectorValue(10)))
+                                slots[key]=Pointer(None,self.bv(0)) if g is None else self._merge_pointers(g,Pointer(None,self.bv(0)),slots[key])
             return self.t(K.AND,self.access(p,width,int(alignment),env),self.write(p,self.const(ty,value,env),width,env))
         m=re.fullmatch(r'(?:tail )?call void @llvm\.assume\(i1 ([^)]+)\)(?: #\d+)?',line)
         if m:return self.const('i1',m.group(1),env)
@@ -994,19 +1617,42 @@ class MemoryEngine(Engine):
             if not count or int(count.group(1))>2048:raise Unsupported('memory intrinsic requires bounded constant length')
             n=int(count.group(1))
             def ptr_arg(arg):
-                am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|align \d+|dereferenceable\(\d+\)) )*([%@][-\w.$]+)',arg)
+                am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)) )*([%@][-\w.$]+)',arg)
                 if not am:raise Unsupported('memory intrinsic pointer syntax')
                 p=self.pointer(am.group(1),env);ok=self.access(p,n,1,env)
                 for alignment in re.findall(r'align (\d+)',arg):ok=self.t(K.AND,ok,self.access(p,0,int(alignment),env))
                 for extent in re.findall(r'dereferenceable\((\d+)\)',arg):ok=self.t(K.AND,ok,self.access(p,int(extent),1,env))
                 return p,ok
             dest,ok=ptr_arg(args[0])
+            copied_slots={}
+            inits=None
             if name=='memset':
                 am=re.fullmatch(r'i8 (?:noundef )?(.+)',args[1])
                 if not am:raise Unsupported('memory fill value syntax')
-                vals=[self.const('i8',am.group(1),env)]*n
+                fill_val=self.const('i8',am.group(1),env)
+                vals=[fill_val]*n
+                fill_const=self.s.simplify(fill_val)
+                if dest.is_single:
+                    do_c=self.s.simplify(dest.offset)
+                    if do_c.isBitVectorValue():
+                        dstart=int(do_c.getBitVectorValue(10))
+                        slots=env.setdefault('__ptr_slots__',{})
+                        for k in list(slots):
+                            if k[0]==dest.allocation and dstart<=k[1]<dstart+n:
+                                if fill_const.isBitVectorValue() and int(fill_const.getBitVectorValue(10))==0 and k[1]+8<=dstart+n:
+                                    slots[k]=Pointer(None,self.bv(0))
+                                else:
+                                    slots.pop(k,None)
             else:
-                src,valid=ptr_arg(args[1]);ok=self.t(K.AND,ok,valid,self.read_safe(src,n,env))
+                src,valid=ptr_arg(args[1])
+                # LLVM memcpy/memmove copies raw bytes including padding/niche undef bytes without UB;
+                # initializedness is propagated byte-for-byte so any typed load or observable return of
+                # an uninitialized byte is still caught soundly as uninitialized_read.
+                rn_checks=[]
+                for br_g,said,_ in src.branches:
+                    if isinstance(said,int) and 'readnone' in env['__regions__'][said]['attrs']:
+                        rn_checks.append(self._record_safety('readonly_or_readnone_violation', f'memcpy/memmove read from readnone allocation {said}', self.false if br_g is None else self.t(K.NOT,br_g)))
+                ok=self.t(K.AND,ok,valid,self.conjunction(rn_checks))
                 if name=='memcpy' and n:
                     for gs,sa,so in src.branches:
                         for gd,da,do in dest.branches:
@@ -1016,7 +1662,26 @@ class MemoryEngine(Engine):
                                 ok=self.t(K.AND,ok,self.t(K.IMPLIES,cond,non_ov))
                 # Snapshot before writes implements memmove overlap correctly.
                 vals=[self.read(self._offset_pointer(src,self.bv(j)),1,env) for j in range(n)]
-            for j,value in enumerate(vals):ok=self.t(K.AND,ok,self.write(self._offset_pointer(dest,self.bv(j)),value,1,env))
+                inits=[self.read_init(self._offset_pointer(src,self.bv(j)),env) for j in range(n)]
+                # Propagate tracked pointer slots across memcpy/memmove!
+                if dest.is_single:
+                    do_c=self.s.simplify(dest.offset)
+                    if do_c.isBitVectorValue():
+                        dstart=int(do_c.getBitVectorValue(10))
+                        slots=env.setdefault('__ptr_slots__',{})
+                        if src.is_single:
+                            so_c=self.s.simplify(src.offset)
+                            if so_c.isBitVectorValue():
+                                sstart=int(so_c.getBitVectorValue(10))
+                                for (said,soff),sptr in list(slots.items()):
+                                    if said==src.allocation and sstart<=soff and soff+8<=sstart+n:
+                                        copied_slots[(dest.allocation,dstart+(soff-sstart))]=sptr
+                        for k in list(slots):
+                            if k[0]==dest.allocation and dstart<=k[1]<dstart+n:
+                                slots.pop(k,None)
+            for j,value in enumerate(vals):ok=self.t(K.AND,ok,self.write(self._offset_pointer(dest,self.bv(j)),value,1,env,init_flag=None if inits is None else inits[j]))
+            if copied_slots:
+                env.setdefault('__ptr_slots__',{}).update(copied_slots)
             return ok
         m=re.fullmatch(r'(?:tail )?call (?:(?:fastcc|coldcc|cc\d+) )?void @([-\w.$\x01]+)\((.*)\)(?: #\d+)?',line)
         if m and not m.group(1).startswith('llvm.'):
@@ -1116,21 +1781,77 @@ class MemoryEngine(Engine):
         if m:
             p_sym,alignment=m.groups();p=self.pointer(p_sym,env)
             ok=self.t(K.AND,self.access(p,8,int(alignment),env),self.read_safe(p,8,env))
-            if p.is_single:
-                co=self.s.simplify(p.offset)
+            slots=env.get('__ptr_slots__',{})
+            def load_slot(aid, off):
+                co=self.s.simplify(off)
                 if co.isBitVectorValue():
-                    key=(p.allocation,int(co.getBitVectorValue(10)))
-                    if key in env.get('__ptr_slots__',{}):
-                        return env['__ptr_slots__'][key],ok
-                    raw_val=self.s.simplify(self.read(p,8,env))
+                    key=(aid,int(co.getBitVectorValue(10)))
+                    if key in slots:
+                        return slots[key]
+                    raw_val=self.s.simplify(self._single_read(aid,off,8,env))
                     if raw_val.isBitVectorValue() and int(raw_val.getBitVectorValue(10))==0:
-                        return Pointer(None,self.bv(0)),ok
-            raise Unsupported('loading symbolic pointer value requires tracked pointer slot or null-initialized memory')
+                        return Pointer(None,self.bv(0))
+                raise Unsupported('loading symbolic pointer value requires tracked pointer slot or null-initialized memory')
+            if p.is_single:
+                return load_slot(p.allocation, p.offset), ok
+            valid_branches=[(g,aid,off) for g,aid,off in p.branches if isinstance(aid,int)]
+            if not valid_branches:
+                # Only NULL/dangling branches: access() already recorded null/dangling_dereference -> false
+                return Pointer(None,self.bv(0)),ok
+            acc=None
+            for g,aid,off in valid_branches:
+                loaded=load_slot(aid,off)
+                if acc is None:
+                    acc=loaded
+                else:
+                    acc=self._merge_pointers(self.true if g is None else g, loaded, acc)
+            return acc,ok
         m=re.fullmatch(r'load (double|i8|i16|i24|i32|i40|i48|i56|i64|i72|i80|i88|i96|i104|i112|i120|i128), ptr (null|[%@][-\w.$]+), align (\d+)',op)
         if m:
-            ty,p,alignment=m.groups();p=self.pointer(p,env);width=8 if ty=='double' else int(ty[1:])//8
+            ty,p_sym,alignment=m.groups();p=self.pointer(p_sym,env);width=8 if ty=='double' else int(ty[1:])//8
             value=self.read(p,width,env)
+            if ty=='i64':
+                slots=env.get('__ptr_slots__',{})
+                if p.is_single:
+                    co=self.s.simplify(p.offset)
+                    if co.isBitVectorValue() and (p.allocation,int(co.getBitVectorValue(10))) in slots:
+                        self._last_ptr_provenance=slots[(p.allocation,int(co.getBitVectorValue(10)))]
+                else:
+                    valid_br=[(g,aid,off) for g,aid,off in p.branches if isinstance(aid,int)]
+                    if valid_br:
+                        prov_acc=None;all_tracked=True
+                        for g,aid,off in valid_br:
+                            co=self.s.simplify(off)
+                            if co.isBitVectorValue() and (aid,int(co.getBitVectorValue(10))) in slots:
+                                lp=slots[(aid,int(co.getBitVectorValue(10)))]
+                                prov_acc=lp if prov_acc is None else self._merge_pointers(self.true if g is None else g, lp, prov_acc)
+                            else:
+                                all_tracked=False;break
+                        if all_tracked and prov_acc is not None:
+                            self._last_ptr_provenance=prov_acc
             return (self.fp(value) if ty=='double' else value),self.t(K.AND,self.access(p,width,int(alignment),env),self.read_safe(p,width,env))
+        m=re.fullmatch(r'ptrtoint ptr (null|inttoptr \(i64 \d+ to ptr\)|[%@][-\w.$]+) to i64',op)
+        if m:
+            p=self.pointer(m.group(1),env)
+            self._last_ptr_provenance=p
+            if p.is_null_const:return self.bv(0,64),self.true
+            if p.is_single:return self.bv(0x1000,64),self.true
+            s_acc=self.bv(0x1000,64)
+            for g,aid,_ in reversed(p.branches):
+                sb=self.bv(0,64) if aid is None else self.bv(0x1000,64)
+                s_acc=sb if g is None else self.t(K.ITE,g,sb,s_acc)
+            return s_acc,self.true
+        m=re.fullmatch(r'inttoptr i64 (%[-\w.$]+|\d+) to ptr',op)
+        if m:
+            tok=m.group(1).strip()
+            if tok=='0':return Pointer(None,self.bv(0)),self.true
+            if tok in env.get('__ptr_int_syms__',{}):
+                return env['__ptr_int_syms__'][tok],self.true
+            if tok.startswith('%') and tok in env:
+                sv=self.s.simplify(env[tok])
+                if sv.isBitVectorValue() and int(sv.getBitVectorValue(10))==0:
+                    return Pointer(None,self.bv(0)),self.true
+            raise Unsupported('unsupported instruction: '+op)
         m=re.fullmatch(r'icmp (eq|ne|ult|ule|ugt|uge) ptr (null|inttoptr \(i64 \d+ to ptr\)|[%@][-\w.$]+), (null|inttoptr \(i64 \d+ to ptr\)|[%@][-\w.$]+)',op)
         if m:
             pred,a,b=m.groups()
@@ -1147,23 +1868,48 @@ class MemoryEngine(Engine):
             return self._invoke_callee_summary(ret_ty,callee_sym,call_args,env)
         return super().instruction(op,env)
 
-def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True):
+def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True,heap_graph=None,check_no_heap_leak=False):
     import time
     started=time.monotonic()
-    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}
+    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}
+    if heap_graph:
+        result['heap_graph']={'kind':heap_graph.get('kind'),'topology':heap_graph.get('topology'),'node_count':len(heap_graph.get('nodes',[]))}
     try:
         c,dc,cm=e.execute(c_ir,name,initialize=True);r,dr,rm=e.execute(r_ir,name)
-        result.update(c=cm,rust=rm,input_types=e.input_types,flat_types=e.flat_types,cutoff_paths=len(e.cutoffs),summary_reuses=list(e.summary_reuses))
+        result.update(c=cm,rust=rm,input_types=e.input_types,flat_types=e.flat_types,cutoff_paths=len(e.cutoffs),summary_reuses=list(e.summary_reuses),solver_stats=dict(e._solver_stats))
         pre=e.precondition(domain)
         e.s.push();e.s.assertFormula(pre);feasible=e.s.checkSat();e.s.pop()
         if not feasible.isSat():result['reason']='input contract feasibility not established';return result
         safety=e.t(K.AND,pre,e.t(K.NOT,e.t(K.AND,dc,dr)));e.dump_query(safety,out.parent/'memory-safety.smt2')
         e.s.push();e.s.assertFormula(safety);safe=e.s.checkSat()
         result['memory_safety_query']=str(safe)
-        if safe.isSat():result['unsafe_input_bits']=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
+        if safe.isSat():
+            result['unsafe_input_bits']=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
+            result['c_safe']=bool(e.s.getValue(dc).getBooleanValue())
+            result['rust_safe']=bool(e.s.getValue(dr).getBooleanValue())
+            violations=[]
+            seen_v=set()
+            for lang,vkind,vdetail,guard in e.safety_checks:
+                try:
+                    val=e.s.getValue(guard)
+                    if val.isBooleanValue() and not val.getBooleanValue():
+                        key=(lang,vkind,vdetail)
+                        if key not in seen_v:
+                            seen_v.add(key)
+                            violations.append({'language':lang,'kind':vkind,'detail':vdetail})
+                except Exception:
+                    continue
+            if violations:
+                result['safety_violations']=violations
         e.s.pop()
         if not safe.isUnsat():
-            result['reason']='memory/arithmetic safety or bounded termination not established for every declared input';return result
+            viols=result.get('safety_violations') or []
+            if viols:
+                top=viols[0]
+                result['reason']=f"memory safety violation ({top['kind']} in {top['language']}): {top['detail']}"
+            else:
+                result['reason']='memory/arithmetic safety or bounded termination not established for every declared input'
+            return result
         if c.getSort()!=r.getSort():raise Unsupported('observation type mismatch')
         query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out);e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)
         if answer.isUnsat():result['status']='PROVED_SCOPED'

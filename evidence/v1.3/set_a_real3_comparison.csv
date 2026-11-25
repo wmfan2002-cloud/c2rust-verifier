@@ -1,0 +1,4 @@
+config,chtrie_proved,kd3_proved,lib2bit_proved,total_proved,total_functions,coverage_pct,different,unknown,unknown_rate_pct,false_proofs,checks_proved,checks_attempted,check_proof_rate_pct,compositional_proofs,memory_related_proofs,heap_graph_proofs,smt_template_reuses,solver_seconds,total_seconds
+v1.0,0,5,2,7,52,13.46,2,43,82.69,0,7,19,36.84,0,5,0,0,0.0,146.04
+v1.2,0,9,2,11,52,21.15,2,39,75.0,0,14,34,41.18,1,9,0,0,8.6761,221.44
+v1.3,0,9,2,11,52,21.15,2,39,75.0,0,14,34,41.18,1,9,0,0,9.6107,242.5

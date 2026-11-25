@@ -243,7 +243,7 @@ def _execute(argv, remaining, log, *, cwd=None):
 
 
 def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
-                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
     """Verify one untrusted candidate with compiler-checked generated adapters.
 
     Set AUTOMATCH_SOLVER_PYTHON to a Python interpreter containing cvc5 if it is
@@ -259,7 +259,8 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             _buffer_obligation=_buffer_obligation, _memory_obligation=_memory_obligation,
             _record_obligation=_record_obligation, _record_return_obligation=_record_return_obligation,
             _char_obligation=_char_obligation, _finite_obligation=_finite_obligation,
-            _state_obligation=_state_obligation, scalar_loop_bound=scalar_loop_bound,
+            _state_obligation=_state_obligation, _heap_graph_obligation=_heap_graph_obligation,
+            scalar_loop_bound=scalar_loop_bound,
             callee_summaries=active_summaries,
         )
     finally:
@@ -267,7 +268,11 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
 
 
 def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
-                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+    if isinstance(mapping,dict) and mapping.get('kind')=='bounded_heap_graph' and _heap_graph_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by heap-graph inference'}
+        from .heap_graph import verify as verify_heap_graph
+        return verify_heap_graph(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
     if isinstance(mapping,dict) and mapping.get('kind')=='logical_state' and _state_obligation is None:
         if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by state inference'}
         from .state_records import verify as verify_state
@@ -311,9 +316,15 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
     deadline = started + max(0.0, float(timeout_s))
     roots = {"c": Path(c_root).resolve(), "rust": Path(rust_root).resolve()}
     initial = None
+    memory_spec = None
     try:
         from .contracts import validate
-        if _state_obligation is not None:
+        if _heap_graph_obligation is not None:
+            from .heap_graph import contract as hg_contract
+            result['observation_contract']=hg_contract(mapping)
+            result['scope']=f"Bounded {mapping['graph_kind']} heap-graph equivalence on topology {_heap_graph_obligation['topology']['label']}"
+            result['backend']='bounded-heap-graph-llvm-smt'
+        elif _state_obligation is not None:
             from .state_records import contract as state_contract
             result['observation_contract']=state_contract(mapping)
             result['scope']='All logical record input/final-state fields and integer/Boolean return; exact recorded disjoint-state relation'
@@ -358,7 +369,11 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             raise ValueError("c_flags must be a list of strings")
         result["build_configuration"] = {"c_flags": flags, "rust_edition": "2021"}
         use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()
-        if _state_obligation is not None:
+        if _heap_graph_obligation is not None:
+            from .heap_graph import plan as hg_plan
+            plan=hg_plan(c_fn,r_fn,mapping,use_crate)
+            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
+        elif _state_obligation is not None:
             from .state_records import plan as state_plan
             plan=state_plan(c_fn,r_fn,mapping,use_crate)
             c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
@@ -386,7 +401,7 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             from .buffer import plan as buffer_plan
             plan=buffer_plan(c_fn,r_fn,mapping,use_crate)
             c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:
             from .contracts import bind_ranges
             bind_ranges(result['observation_contract'],c_types)
         c_path, r_path = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)
@@ -395,13 +410,18 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             if inventory_hash and inventory_hash != _hash(path):
                 raise ValueError(language + " source inventory is stale: source_sha256 differs")
         initial = {language: _tree_hashes(root) for language, root in roots.items()}
-        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
+        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:
             result['scope']='Scalar return equivalence within the explicit integer input ranges; all-input operation safety; compiled host only'
         result["contract"] = {"inputs_in_c_parameter_order": c_types, "output": output,
                               "rust_argument_indices": permutation, "domain": "all C-defined inputs"}
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _heap_graph_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
         _write(out / "source-sha256.json", initial)
-        if _state_obligation is not None:
+        if _heap_graph_obligation is not None:
+            from .heap_graph import adapters as hg_adapters
+            c_text,r_text,memory_spec=hg_adapters(c_fn,r_fn,c_path,r_path,mapping,_heap_graph_obligation['topology'],use_crate)
+            result['contract']['domain']=f"all initialized bounded heap-graph values under topology {_heap_graph_obligation['topology']['label']}"
+            result['contract']['allocations']=memory_spec['allocations']
+        elif _state_obligation is not None:
             from .state_records import adapters as state_adapters
             c_text,r_text,memory_spec=state_adapters(c_fn,r_fn,c_path,r_path,mapping,use_crate)
             result['contract']['domain']='all initialized logical field/scalar values of nonnull disjoint records; no implicit range restriction'
@@ -463,6 +483,10 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             raise ValueError("native replay currently supports macOS and Linux")
         cc = [clang, *flags, "-O2", "-fno-vectorize", "-fno-slp-vectorize",
               "-I", str(roots["c"]), "-I", str(c_path.parent)]
+        if _ADVANCED_MEMORY_CTX.get() or (memory_spec and memory_spec.get("check_no_heap_leak")):
+            # Prevent clang dead-allocation / builtin heap elision from silently erasing
+            # double-free, use-after-free, uninitialized heap reads, or leaked malloc() calls.
+            cc.extend(["-fno-builtin-malloc", "-fno-builtin-calloc", "-fno-builtin-free", "-fno-builtin-realloc"])
         rc = [rustc, "--edition=2021", "--crate-name=automatch_candidate", "-C", "opt-level=3",
               "-C", "no-vectorize-loops", "-C", "no-vectorize-slp"]
         build = [
@@ -473,7 +497,8 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
         ]
         if c_fn.get('link_units'):
             from .link_c import build as build_linked_c
-            result['build_configuration']['c_link']=build_linked_c(roots['c'],c_fn,out,clang,[] if c_flags is None else c_flags,_execute,deadline,shared,extension)
+            link_flags = ([] if c_flags is None else list(c_flags)) + (["-fno-builtin-malloc", "-fno-builtin-calloc", "-fno-builtin-free", "-fno-builtin-realloc"] if (_ADVANCED_MEMORY_CTX.get() or (memory_spec and memory_spec.get("check_no_heap_leak"))) else [])
+            result['build_configuration']['c_link']=build_linked_c(roots['c'],c_fn,out,clang,link_flags,_execute,deadline,shared,extension)
             build=[(argv,label) for argv,label in build if not label.startswith('c-')]
         if use_crate:
             build = [(argv, label) for argv, label in build if not label.startswith("rust-")]
@@ -491,7 +516,7 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             from .crate import build as build_crate
             bridge = r_text.split("#[no_mangle]", 1)[1].rsplit("}", 1)[0]
             bridge = "#[unsafe(no_mangle)]" + bridge
-            if _state_obligation is not None:
+            if _state_obligation is not None or _heap_graph_obligation is not None:
                 from .external_crate import build as external_build
                 bridge_fn={**r_fn,'receiver':None,'is_method':False}
                 result['build_configuration']['cargo']=external_build(roots['rust'],bridge_fn,memory_spec['external'],out,_execute,deadline,crate_config or {})
@@ -507,20 +532,21 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                 result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,scalar_adapter(bridge),out,_execute,deadline,crate_config or {})
             else:
                 result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})
-        worker = HERE / ("vendor/memory_worker.py" if _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
+        worker = HERE / ("vendor/memory_worker.py" if _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
         spec = {"function": {"inputs": c_types, "output": output}, "symbol": "automatch_entry",
                 "subject": {"c_name": c_fn.get("name", ""), "rust_name": r_fn.get("name", ""), "rust_qualified_name": r_fn.get("qualified_name") or r_fn.get("name", "")},
                 "advanced_memory": _ADVANCED_MEMORY_CTX.get(),
                 "directory": str(out), "extension": extension,
                 "timeout_ms": max(1, int((deadline - time.monotonic()) * 1000))}
-        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None:
+        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:
             from .contracts import bind_ranges
             spec['input_ranges']=bind_ranges(result['observation_contract'],c_types)
             termination=result['observation_contract']['termination']
             spec['loop_bound']=termination['block_repeat_bound'] if isinstance(termination,dict) else 0
-        if _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None:
+        if _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None:
             spec.update(memory_allocations=memory_spec['allocations'],loop_bound=mapping['loop_bound'])
             if 'pointer_map' in memory_spec:spec['pointer_map']=memory_spec['pointer_map']
+            if memory_spec.get('check_no_heap_leak'):spec['check_no_heap_leak']=True
         if _char_obligation is not None or _finite_obligation is not None:spec.update(input_ranges=[],loop_bound=mapping['loop_bound'])
         if _buffer_obligation is not None:spec['buffer_length']=_buffer_obligation['length']
         if callee_summaries:
@@ -569,7 +595,7 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                                         "restricted LLVM interpreter", "cvc5", "native replay ABI"]
         result["checker_sha256"] = {str(p.relative_to(HERE)): _hash(p) for p in [Path(__file__),
                                         HERE / "vendor/scalar_worker.py", HERE / "vendor/verify_ir.py", HERE / "buffer.py",
-                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"]}
+                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "heap_graph.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"]}
         result["untracked_build_inputs"] = "System headers and dependencies outside the project roots remain trusted."
         from .diagnostics import diagnose
         result["diagnosis"] = diagnose(result, out)

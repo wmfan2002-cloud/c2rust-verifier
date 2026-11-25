@@ -27,9 +27,14 @@ def c_pointer(p,fn=None):
     casts=set(re.findall(r'\(\s*(?:const\s+)?((?:struct\s+)?[A-Za-z_]\w*)\s*\*\s*\)\s*'+re.escape(p['name'])+r'\b',body))
     return next(iter(casts)) if len(casts)==1 and 'void' not in casts else None
 
-def rust_ref(p):
-    m=re.fullmatch(r'&\s*(?:\x27[A-Za-z_]\w*\s+)?(mut\s+)?((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)',p.get('type',''))
-    return (m[2],bool(m[1])) if m else None
+def rust_ref(p, advanced_memory=False):
+    ty=' '.join(p.get('type','').split())
+    m=re.fullmatch(r'&\s*(?:\x27[A-Za-z_]\w*\s+)?(mut\s+)?((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)',ty)
+    if m:return (m[2],bool(m[1]),False)
+    if advanced_memory:
+        bm=re.fullmatch(r'(?:(?:alloc|std)::boxed::)?Box<\s*((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)\s*>',ty)
+        if bm:return (bm[1],True,True)
+    return None
 
 def expanded(r):
     r=copy.deepcopy(r)
@@ -43,12 +48,12 @@ def expanded(r):
 
 def c_shape(c):return 1<=sum(bool(c_pointer(p,c)) for p in c['params'])<=3
 
-def _shape(language,fn,root,ty,flags,cache,allow_tags=False,advanced_memory=False):
+def _shape(language,fn,root,ty,flags,cache,allow_tags=False,advanced_memory=False,allow_nested_heap=False):
     # A proposal cache can only change scheduling. Verification bypasses it.
-    key=(language,str(root),fn.get('source_sha256'),fn.get('file'),ty,tuple(fn.get('compile_flags',[])),tuple(flags),allow_tags,advanced_memory)
+    key=(language,str(root),fn.get('source_sha256'),fn.get('file'),ty,tuple(fn.get('compile_flags',[])),tuple(flags),allow_tags,advanced_memory,allow_nested_heap)
     if cache and key in _CACHE:return copy.deepcopy(_CACHE[key])
     if cache and key in _SHAPE_ERRORS:raise ValueError(_SHAPE_ERRORS[key])
-    try:value=c_record(fn,root,ty,flags,allow_pointer_tags=allow_tags) if language=='c' else rust_record(root,ty,allow_option_tags=allow_tags,advanced_memory=advanced_memory)
+    try:value=c_record(fn,root,ty,flags,allow_pointer_tags=allow_tags,allow_nested_heap=allow_nested_heap) if language=='c' else rust_record(root,ty,allow_option_tags=allow_tags,advanced_memory=advanced_memory,allow_nested_heap=allow_nested_heap)
     except ValueError as exc:
         # Proposal-only negative cache. Source validation below bypasses both
         # caches, so a cached shape never authorizes a proof or a source edit.
@@ -77,15 +82,15 @@ def field_maps(cf,rf,limit):
                 if b.get('vec_role')=='ptr' and re.search(r'data|ptr|buf|items|elems',an,re.I):hint+=5
                 next_.append((score+hint,perm+(j,)))
         beam=sorted(next_,key=lambda v:(-v[0],v[1]))[:max(16,limit*4)]
-    extra_keys=('option_inner','option_kind','vec_role','vec_inner','vec_canonical')
-    return [[{'c_field':a['name'],'rust_field':rf[j]['name'],'type':a['type'],**{k:rf[j][k] for k in extra_keys if k in rf[j]}} for a,j in zip(cf,perm)] for _,perm in beam[:limit]]
+    extra_keys=('option_inner','option_kind','vec_role','vec_inner','vec_canonical','via_box','box_root')
+    return [[{'c_field':a['name'],'rust_field':rf[j]['name'],'type':a['type'],**{k:rf[j][k] for k in extra_keys if k in rf[j]},**({'c_via_box':True,'c_box_root':a['box_root']} if a.get('via_box') else {})} for a,j in zip(cf,perm)] for _,perm in beam[:limit]]
 
 def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True,diagnostics=None,advanced_memory=True):
     from .verify import _c_type,_scalar_type
     from .correspondence import argument_maps
     try:
         rr=expanded(r)
-        cps=[p for p in c['params'] if c_pointer(p,c)];rps=[p for p in rr['params'] if rust_ref(p)]
+        cps=[p for p in c['params'] if c_pointer(p,c)];rps=[p for p in rr['params'] if rust_ref(p,advanced_memory=advanced_memory)]
         if not 1<=len(cps)<=3 or len(cps)!=len(rps):
             if diagnostics is not None:diagnostics.append({'stage':'record_signature','reason':f'record reference count mismatch or unsupported: C={len(cps)}, Rust={len(rps)}'})
             return []
@@ -107,11 +112,17 @@ def proposals(c,r,croot,rroot,limit=6,loop_bound=16,c_flags=(),_cache=True,diagn
                 for rp_order in itertools.permutations(rps):
                     choices=[]
                     for cp,rp in zip(cps,rp_order):
-                        cd=_shape('c',c,croot,c_pointer(cp,c),c_flags,_cache,allow_tags,advanced_memory=advanced_memory)
-                        rd=_shape('rust',r,rroot,rust_ref(rp)[0],c_flags,_cache,allow_tags,advanced_memory=advanced_memory)
+                        rty_name,rmut,rowned=rust_ref(rp,advanced_memory=advanced_memory)
+                        try:
+                            rd=_shape('rust',r,rroot,rty_name,c_flags,_cache,allow_tags,advanced_memory=advanced_memory,allow_nested_heap=advanced_memory)
+                        except (ValueError,KeyError,TypeError,OSError):
+                            _shape('c',c,croot,c_pointer(cp,c),c_flags,_cache,allow_tags,advanced_memory=advanced_memory,allow_nested_heap=False)
+                            raise
+                        has_nested=any(f.get('via_box') for f in rd['fields'])
+                        cd=_shape('c',c,croot,c_pointer(cp,c),c_flags,_cache,allow_tags,advanced_memory=advanced_memory,allow_nested_heap=has_nested)
                         fm=field_maps(cd['fields'],rd['fields'],min(limit,4))
                         if not fm:break
-                        choices.append([{'c_arg':cp['name'],'rust_arg':rp['name'],'c_record':cd,'rust_record':rd,'fields':f,'rust_mutable':rust_ref(rp)[1]} for f in fm])
+                        choices.append([{'c_arg':cp['name'],'rust_arg':rp['name'],'c_record':cd,'rust_record':rd,'fields':f,'rust_mutable':rmut,**({'rust_owned_box':True} if rowned else {})} for f in fm])
                     else:
                         # Keep alternative field bijections, but try each argument order's
                         # best field mapping before spending budget on field alternatives.
@@ -182,13 +193,28 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
     ca={p['name']:'arg'+str(i) for i,p in enumerate(spec['c_scalar'])}
     ra={p['name']:'arg'+str(j)+(' as '+p['type'] if p['type'] in {'usize','isize'} else '') for p,j in zip(spec['r_scalar'],spec['permutation'])}
     signature=', '.join(p['type'] for p in c['params']) or 'void';nom=c['return_type'].split('(',1)[0].strip()
-    pre='#include <stdint.h>\n#include <stddef.h>\n#include '+json.dumps(str(cpath))+'\n'
+    pre='#include <stdint.h>\n#include <stddef.h>\n#include <stdlib.h>\n#include '+json.dumps(str(cpath))+'\n'
     pre+=f'_Static_assert(__builtin_types_compatible_p(__typeof__(&{c["name"]}), {nom} (*)({signature})),"state signature mismatch");\n'
-    cinit=[];cfinal=[];rinit=[];rfinal=[];rforget=[];offset=0
+    cinit=[];cfinal=[];cfree=[];rinit=[];rfinal=[];rforget=[];offset=0
     vec_idx=0
+    any_owned_box=any(rec.get('rust_owned_box') for rec in rel['records'])
     for i,rec in enumerate(rel['records']):
-        name='record'+str(i);ctype=rec['c_record']['type'];ca[rec['c_arg']]='&'+name;ra[rec['rust_arg']]=('&mut ' if rec['rust_mutable'] else '&')+name
-        cinit.append(ctype+' '+name+';');values={}
+        name='record'+str(i);ctype=rec['c_record']['type']
+        is_owned_box=bool(rec.get('rust_owned_box'))
+        c_box_roots=list(dict.fromkeys(f['c_box_root'] for f in rec['fields'] if f.get('c_via_box')))
+        if is_owned_box:
+            ca[rec['c_arg']]=name+'_ptr'
+            ra[rec['rust_arg']]='Box::new('+name+')'
+            cinit.append(f'{ctype} *{name}_ptr=({ctype}*)malloc(sizeof({ctype})); if (!{name}_ptr) return 0;')
+            for br in c_box_roots:
+                cinit.append(f'{name}_ptr->{br}=malloc(sizeof(*({name}_ptr->{br}))); if (!{name}_ptr->{br}) return 0;')
+        else:
+            ca[rec['c_arg']]='&'+name;ra[rec['rust_arg']]=('&mut ' if rec['rust_mutable'] else '&')+name
+            cinit.append(ctype+' '+name+';')
+            for br in c_box_roots:
+                cinit.append(f'{name}.{br}=malloc(sizeof(*({name}.{br}))); if (!{name}.{br}) return 0;')
+                cfree.append(f'free({name}.{br});')
+        values={}
         need_forget=False
         field_offsets={}
         for f in rec['fields']:
@@ -241,9 +267,14 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
         for f in rec['fields']:
             if f['rust_field'] in handled_vec_fields:continue
             ty,cf,rf=f['type'],f['c_field'],f['rust_field'];w=width(ty);foff=field_offsets[rf]
-            access=name+('.'+cf if cf else '')
+            if f.get('c_via_box'):
+                br=f['c_box_root'];sub=cf[len(br)+1:]
+                access=(f'{name}_ptr->{br}->{sub}' if is_owned_box else f'{name}.{br}->{sub}')
+                nominal=f'__typeof__((({ctype}*)0)->{br}->{sub})'
+            else:
+                access=(f'{name}_ptr->{cf}' if is_owned_box else name+('.'+cf if cf else ''))
+                nominal=f'__typeof__((({ctype}*)0)->{cf})' if cf else f'__typeof__(*({ctype}*)0)'
             raccess=name+('.'+rf if rf else '')
-            nominal=f'__typeof__((({ctype}*)0)->{cf})' if cf else f'__typeof__(*({ctype}*)0)'
             if ty=='ptr_option':check=f'__builtin_classify_type(({nominal})0)==5'
             elif ty in {'f64','bool'}:check=f'__builtin_types_compatible_p({nominal},{C_CANONICAL[ty]})'
             else:check=f'sizeof({nominal})=={w} && __builtin_classify_type(({nominal})0)==1 && !__builtin_types_compatible_p({nominal},_Bool) && (({nominal})-1 {"<" if ty[0]=="i" else ">"} 0)'
@@ -251,7 +282,8 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
             if ty=='ptr_option':
                 okind=f.get('option_kind')
                 cinit.append(f'{access}=(logical[{foff}]&1)?(({nominal})((uintptr_t)0x1000)):(({nominal})0);')
-                cfinal.append(f'logical[{foff}]=({access}!=({nominal})0)?((logical[{foff}]&0xfe)|1):0;')
+                if not is_owned_box:
+                    cfinal.append(f'logical[{foff}]=({access}!=({nominal})0)?((logical[{foff}]&0xfe)|1):0;')
                 if okind=='box_dyn_any':
                     need_forget=True
                     values[rf]=f'if (bytes[{foff}]&1)!=0 {{core::option::Option::Some(unsafe{{Box::from_raw(0x1000 as *mut u8) as Box<dyn core::any::Any>}})}} else {{core::option::Option::None}}'
@@ -262,25 +294,29 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
                 else:
                     inner=f.get('option_inner','usize')
                     values[rf]=f'if (bytes[{foff}]&1)!=0 {{core::option::Option::Some(((bytes[{foff}]>>1) as {inner}))}} else {{core::option::Option::None}}'
-                rfinal.append(f'bytes[{foff}]=if {raccess}.is_some() {{(bytes[{foff}]&0xfe)|1}} else {{0}};')
+                if not is_owned_box:
+                    rfinal.append(f'bytes[{foff}]=if {raccess}.is_some() {{(bytes[{foff}]&0xfe)|1}} else {{0}};')
             elif ty=='bool':
-                cinit.append(f'{access}=(logical[{foff}]&1)!=0;');cfinal.append(f'logical[{foff}]={access}?1:0;')
-                values[rf]=f'(bytes[{foff}]&1)!=0';rfinal.append(f'bytes[{foff}]=if {raccess} {{1}} else {{0}};')
+                cinit.append(f'{access}=(logical[{foff}]&1)!=0;')
+                if not is_owned_box:cfinal.append(f'logical[{foff}]={access}?1:0;')
+                values[rf]=f'(bytes[{foff}]&1)!=0'
+                if not is_owned_box:rfinal.append(f'bytes[{foff}]=if {raccess} {{1}} else {{0}};')
             else:
-                cinit.append(f'__builtin_memcpy(&{access},logical+{foff},{w});');cfinal.append(f'__builtin_memcpy(logical+{foff},&{access},{w});')
+                cinit.append(f'__builtin_memcpy(&{access},logical+{foff},{w});')
+                if not is_owned_box:cfinal.append(f'__builtin_memcpy(logical+{foff},&{access},{w});')
                 conv='u64' if ty=='f64' else ty
                 bits=f'{conv}::from_le_bytes(bytes[{foff}..{foff+w}].try_into().unwrap())'
                 values[rf]='f64::from_bits('+bits+')' if ty=='f64' else bits
                 expr=f'{raccess}.to_bits()' if ty=='f64' else f'{raccess}'
-                rfinal.append(f'bytes[{foff}..{foff+w}].copy_from_slice(&({expr}).to_le_bytes());')
+                if not is_owned_box:rfinal.append(f'bytes[{foff}..{foff+w}].copy_from_slice(&({expr}).to_le_bytes());')
         rinit.append('let mut '+name+'='+construct(rec['rust_record']['tree'],values)+';')
-        if need_forget:
+        if need_forget and not is_owned_box:
             rforget.append(f'core::mem::forget({name});')
     for p,ty in zip(spec['c_scalar'],ct):pre+=f'_Static_assert(__builtin_types_compatible_p({p["type"]},{C_CANONICAL[ty]}),"state scalar mismatch");\n'
     cps=['uint8_t *logical']+[C_CANONICAL[t]+' arg'+str(i) for i,t in enumerate(ct)]
     ccall=c['name']+'('+','.join(ca[p['name']] for p in c['params'])+')'
     statement=ccall+'; uint64_t answer=0;' if rel['return']['c']=='void' else 'uint64_t answer=(uint64_t)('+ccall+');'
-    ctext=pre+'uint64_t automatch_entry('+','.join(cps)+'){\n'+'\n'.join(cinit)+'\n'+statement+'\n'+'\n'.join(cfinal)+'\nreturn answer;\n}\n'
+    ctext=pre+'uint64_t automatch_entry('+','.join(cps)+'){\n'+'\n'.join(cinit)+'\n'+statement+'\n'+'\n'.join(cfinal)+'\n'+'\n'.join(cfree)+'\nreturn answer;\n}\n'
     target=r['qualified_name'] if r.get('scope_kinds')==['impl'] else r['name']
     args=','.join(ra[p['name']] for p in expanded(r)['params'])
     rcall=target+'('+args+')';rstatement=rcall+'; let answer=0u64;' if rel['return']['rust']=='void' else ('let answer=match '+rcall+' {core::cmp::Ordering::Less=>u64::MAX,core::cmp::Ordering::Equal=>0,core::cmp::Ordering::Greater=>1};' if rel['return']['rust']=='ordering' else 'let answer=('+rcall+') as u64;')
@@ -293,6 +329,8 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
     standalone='mod subject{\ninclude!('+json.dumps(str(rpath))+');\n'+safe+'}\n'+outer
     spec['allocations']=[{'bytes':size,'elements':size,'element':'u8','mutable':True}]
     spec['external']={'safe_bridge':safe,'outer_bridge':outer}
+    if any_owned_box:
+        spec['check_no_heap_leak']=True
     return ctext,standalone,spec
 
 def verify(c,r,rel,croot,rroot,out,timeout_s=60,c_flags=None,crate_config=None):
@@ -303,7 +341,7 @@ def verify(c,r,rel,croot,rroot,out,timeout_s=60,c_flags=None,crate_config=None):
     try:
         before=[_tree_hashes(Path(p)) for p in [croot,rroot]]
         validate_sources(c,r,croot,rroot,c_flags)
-        has_adv=any(f.get('option_kind') or f.get('vec_role') for rec in rel.get('records',[]) for f in rec.get('fields',[]))
+        has_adv=any(rec.get('rust_owned_box') or any(f.get('option_kind') or f.get('vec_role') or f.get('via_box') for f in rec.get('fields',[])) for rec in rel.get('records',[]))
         candidates=proposals(c,r,croot,rroot,limit=96,loop_bound=rel.get('loop_bound',16),c_flags=c_flags or [],_cache=False,advanced_memory=has_adv)
         if rel not in candidates:raise ValueError('state relation is not source validated or complete')
         if r.get('receiver'):

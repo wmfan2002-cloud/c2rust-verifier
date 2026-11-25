@@ -48,9 +48,103 @@ class Engine:
         self.values = []
         self.loop_bound = 0
         self.cutoffs = []
+        self._current_path = self.true
+        self._term_cache = {}
+        self._solver_stats = {'terms_created': 0, 'terms_folded': 0, 'cache_hits': 0, 'branches_pruned': 0}
 
     def t(self, kind, *args):
-        return self.s.mkTerm(kind, *args)
+        # Soundness-preserving constant folding and identity simplification
+        if kind == K.NOT and len(args) == 1:
+            a = args[0]
+            if a == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+            if a == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if a.getKind() == K.NOT:
+                self._solver_stats['terms_folded'] += 1
+                return a[0]
+        elif kind == K.AND:
+            flat = []
+            seen = set()
+            for a in args:
+                if a == self.false:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.false
+                if a == self.true:
+                    self._solver_stats['terms_folded'] += 1
+                    continue
+                if a not in seen:
+                    seen.add(a)
+                    flat.append(a)
+            if not flat:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if len(flat) == 1:
+                self._solver_stats['terms_folded'] += 1
+                return flat[0]
+            args = tuple(flat)
+        elif kind == K.OR:
+            flat = []
+            seen = set()
+            for a in args:
+                if a == self.true:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.true
+                if a == self.false:
+                    self._solver_stats['terms_folded'] += 1
+                    continue
+                if a not in seen:
+                    seen.add(a)
+                    flat.append(a)
+            if not flat:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+            if len(flat) == 1:
+                self._solver_stats['terms_folded'] += 1
+                return flat[0]
+            args = tuple(flat)
+        elif kind == K.IMPLIES and len(args) == 2:
+            a, b = args
+            if a == self.false or b == self.true or a == b:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if a == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return b
+            if b == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return self.t(K.NOT, a)
+        elif kind == K.ITE and len(args) == 3:
+            c, a, b = args
+            if c == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return a
+            if c == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return b
+            if a == b:
+                self._solver_stats['terms_folded'] += 1
+                return a
+        elif kind == K.EQUAL and len(args) == 2:
+            if args[0] == args[1]:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+        elif kind == K.DISTINCT and len(args) == 2:
+            if args[0] == args[1]:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+        key = (kind, args)
+        cached = self._term_cache.get(key)
+        if cached is not None:
+            self._solver_stats['cache_hits'] += 1
+            return cached
+        term = self.s.mkTerm(kind, *args)
+        if len(self._term_cache) < 65536:
+            self._term_cache[key] = term
+        self._solver_stats['terms_created'] += 1
+        return term
 
     def conjunction(self, xs):
         return self.true if not xs else xs[0] if len(xs) == 1 else self.t(K.AND, *xs)
@@ -212,6 +306,17 @@ class Engine:
             if a in self._fp_bits:
                 return self.fp(self.t(K.BITVECTOR_AND, self._fp_bits[a], self.s.mkBitVector(64, (1 << 63) - 1))), self.true
             return self.t(K.FLOATINGPOINT_ABS, a), self.true
+        m = re.fullmatch(r'bitcast double (%[-\w.$]+|0x[0-9a-fA-F]+|-?[0-9.eE+-]+) to i64', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self._fp_bits[a], self.true
+            raise Unsupported('bitcast of computed non-bit-exact floating-point value requires NaN-payload policy')
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.(minnum|maxnum)\.f64\(double ([^,]+), double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            name, av, bv = m.groups()
+            a, b = self.const('double', av, env), self.const('double', bv, env)
+            return self.t(K.FLOATINGPOINT_MIN if name == 'minnum' else K.FLOATINGPOINT_MAX, a, b), self.true
         m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.fmuladd\.f64\(double ([^,]+), double ([^,]+), double ([^)]+)\)(?: #[0-9]+)?', op)
         if m:
             a, b, c = (self.const('double', m.group(i), env) for i in (1, 2, 3))
@@ -296,12 +401,16 @@ class Engine:
         returns = []; steps = [0]
 
         def visit(label, predecessor, state, path, defined, history):
-            if self.s.simplify(path) == self.false: return
+            if path == self.false or self.s.simplify(path) == self.false:
+                self._solver_stats['branches_pruned'] += 1
+                return
             steps[0] += 1
             if steps[0] > 10000: raise Unsupported('path budget exceeded')
             if history.count(label) > self.loop_bound:
                 if not self.loop_bound: raise Unsupported('cyclic CFG requires an invariant')
                 self.cutoffs.append(path)
+                if hasattr(self, '_record_safety'):
+                    self._record_safety('loop_bound_cutoff', f'block %{label} exceeded loop bound {self.loop_bound}', self.t(K.NOT, path))
                 return
             if label not in blocks: raise Unsupported('missing block ' + label)
             state = self.copy_state(state); history = history + (label,); old_state = self.copy_state(state)
@@ -309,55 +418,76 @@ class Engine:
             # Any block terminating in LLVM `unreachable` cannot return safely;
             # omitting it from `returns` forces safety to prove `path` infeasible.
             if instructions and instructions[-1] == 'unreachable':
+                if hasattr(self, '_record_safety'):
+                    self._record_safety('unreachable_reached', f'unreachable block %{label} reachable', self.t(K.NOT, path))
                 return
             # Phi nodes read predecessor values simultaneously.
-            for pos, line in enumerate(instructions):
-                if line.startswith('ret '):
-                    # Float outputs need a separately declared NaN payload /
-                    # signed-zero observation policy. This backend returns
-                    # integers/booleans only, although inputs may be IEEE f64.
-                    m = re.fullmatch(r'ret (i\d+) (.+)', line)
-                    if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
-                    returns.append((path, self.t(K.AND,defined,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
-                    return
-                m = re.fullmatch(r'br label %([-\w.$]+)', line)
-                if m:
-                    if pos != len(instructions)-1: raise Unsupported('branch not terminator')
-                    visit(m.group(1), label, state, path, defined, history); return
-                m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
-                if m:
-                    if pos != len(instructions)-1: raise Unsupported('branch not terminator')
-                    condition = self.const('i1', m.group(1), state)
-                    visit(m.group(2), label, state, self.t(K.AND, path, condition), defined, history)
-                    visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
-                    return
-                successors=self.terminator(line,state)
-                if successors is not None:
-                    if pos != len(instructions)-1:raise Unsupported('branch not terminator')
-                    for destination,condition in successors:
-                        visit(destination,label,state,self.t(K.AND,path,condition),defined,history)
-                    return
-                obligation=self.statement(line,state)
-                if obligation is not None:
-                    defined=self.t(K.AND,defined,obligation);continue
-                m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
-                if not m: raise Unsupported('instruction syntax: ' + line)
-                symbol, op = m.groups()
-                pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
-                if pm:
-                    incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
-                    residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
-                    selected = [v for v, pred in incoming if pred == predecessor]
-                    if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
-                    # LLVM repeats identical phi values for repeated switch edges.
-                    # Conflicting values for one predecessor are never accepted.
-                    for pred in {p for _,p in incoming}:
-                        if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
-                    state[symbol] = self.const(pm.group(1), selected[0], old_state)
-                else:
-                    value, ok = self.instruction(op, state); state[symbol] = value
-                    defined = self.t(K.AND, defined, ok)
-            raise Unsupported('missing terminator')
+            prev_path = self._current_path
+            self._current_path = path
+            try:
+                for pos, line in enumerate(instructions):
+                    if line.startswith('ret '):
+                        # Float outputs need a separately declared NaN payload /
+                        # signed-zero observation policy. This backend returns
+                        # integers/booleans only, although inputs may be IEEE f64.
+                        m = re.fullmatch(r'ret (i\d+) (.+)', line)
+                        if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
+                        returns.append((path, self.t(K.AND,defined,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
+                        return
+                    m = re.fullmatch(r'br label %([-\w.$]+)', line)
+                    if m:
+                        if pos != len(instructions)-1: raise Unsupported('branch not terminator')
+                        visit(m.group(1), label, state, path, defined, history); return
+                    m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
+                    if m:
+                        if pos != len(instructions)-1: raise Unsupported('branch not terminator')
+                        condition = self.const('i1', m.group(1), state)
+                        visit(m.group(2), label, state, self.t(K.AND, path, condition), defined, history)
+                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
+                        return
+                    self._last_invoke_ok = self.true
+                    successors=self.terminator(line,state)
+                    if successors is not None:
+                        if pos != len(instructions)-1:raise Unsupported('branch not terminator')
+                        next_def = self.t(K.AND, defined, self._last_invoke_ok)
+                        for destination,condition in successors:
+                            visit(destination,label,state,self.t(K.AND,path,condition),next_def,history)
+                        return
+                    obligation=self.statement(line,state)
+                    if obligation is not None:
+                        defined=self.t(K.AND,defined,obligation);continue
+                    m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
+                    if not m: raise Unsupported('instruction syntax: ' + line)
+                    symbol, op = m.groups()
+                    pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
+                    if pm:
+                        incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
+                        residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
+                        selected = [v for v, pred in incoming if pred == predecessor]
+                        if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                        # LLVM repeats identical phi values for repeated switch edges.
+                        # Conflicting values for one predecessor are never accepted.
+                        for pred in {p for _,p in incoming}:
+                            if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
+                        sel_tok = selected[0].strip()
+                        state[symbol] = self.const(pm.group(1), sel_tok, old_state)
+                        if '__ptr_int_syms__' in state:
+                            if sel_tok in old_state.get('__ptr_int_syms__', {}):
+                                state['__ptr_int_syms__'][symbol] = old_state['__ptr_int_syms__'][sel_tok]
+                            else:
+                                state['__ptr_int_syms__'].pop(symbol, None)
+                    else:
+                        self._last_ptr_provenance = None
+                        value, ok = self.instruction(op, state); state[symbol] = value
+                        if '__ptr_int_syms__' in state:
+                            if self._last_ptr_provenance is not None:
+                                state['__ptr_int_syms__'][symbol] = self._last_ptr_provenance
+                            else:
+                                state['__ptr_int_syms__'].pop(symbol, None)
+                        defined = self.t(K.AND, defined, ok)
+                raise Unsupported('missing terminator')
+            finally:
+                self._current_path = prev_path
 
         try:
             visit(entry, None, env, self.true, self.true, ())
@@ -366,7 +496,10 @@ class Engine:
             # destroyed. Letting cyclic GC choose their destruction order can
             # crash the cvc5 Python extension.
             visit = None
-        if not returns: raise Unsupported('no returns')
+        if not returns:
+            if self.cutoffs:
+                raise Unsupported('loop_bound_cutoff: no terminating path within loop bound')
+            raise Unsupported('no returns')
         output = returns[-1][2]
         for path, _, value in reversed(returns[:-1]): output = self.t(K.ITE, path, value, output)
         defined = self.disjunction([self.t(K.AND, path, ok) for path, ok, _ in returns])

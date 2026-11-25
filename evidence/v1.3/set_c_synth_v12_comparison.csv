@@ -1,0 +1,4 @@
+config,comp_suite_proved,mem_suite_proved,total_proved,total_functions,coverage_pct,different,unknown,unknown_rate_pct,false_proofs,checks_proved,checks_attempted,check_proof_rate_pct,compositional_proofs,memory_related_proofs,heap_graph_proofs,smt_template_reuses,solver_seconds,total_seconds
+v1.0,0,7,7,23,30.43,0,16,69.57,2,8,50,16.0,0,7,0,0,0.0,40.41
+v1.2,7,8,15,23,65.22,2,6,26.09,0,15,38,39.47,4,7,0,0,0.6193,67.29
+v1.3,7,8,15,23,65.22,2,6,26.09,0,15,38,39.47,4,7,0,0,0.6537,91.62

@@ -1,0 +1,82 @@
+{
+  "set_d_synth_v13": {
+    "v1.0": {
+      "incompatible_candidate_relation": 15,
+      "unclassified_failure": 2,
+      "unsupported_feature_or_contract": 8
+    },
+    "v1.2": {
+      "incompatible_candidate_relation": 15,
+      "unclassified_failure": 2,
+      "unsupported_feature_or_contract": 1,
+      "unverified_callee_dependency": 1
+    },
+    "v1.3": {
+      "memory_safety_violation": 4,
+      "callee_precondition_violation": 1
+    }
+  },
+  "set_c_synth_v12": {
+    "v1.0": {
+      "unsupported_feature_or_contract": 12,
+      "incompatible_candidate_relation": 1,
+      "unclassified_failure": 1,
+      "contract_safety_or_termination_unestablished": 1,
+      "no_supported_relation": 1
+    },
+    "v1.2": {
+      "incompatible_candidate_relation": 1,
+      "unverified_callee_dependency": 2,
+      "contract_safety_or_termination_unestablished": 2,
+      "no_supported_relation": 1
+    },
+    "v1.3": {
+      "incompatible_candidate_relation": 1,
+      "unverified_callee_dependency": 2,
+      "memory_safety_violation": 2,
+      "no_supported_relation": 1
+    }
+  },
+  "set_b_real9": {
+    "v1.0": {
+      "build_or_configuration": 8,
+      "incompatible_candidate_relation": 128,
+      "no_supported_relation": 32,
+      "unsupported_feature_or_contract": 5
+    },
+    "v1.2": {
+      "build_or_configuration": 6,
+      "incompatible_candidate_relation": 123,
+      "relation_generation_unresolved": 27,
+      "unsupported_feature_or_contract": 4,
+      "no_supported_relation": 1,
+      "contract_safety_or_termination_unestablished": 2
+    },
+    "v1.3": {
+      "build_or_configuration": 6,
+      "incompatible_candidate_relation": 117,
+      "relation_generation_unresolved": 27,
+      "unsupported_feature_or_contract": 6,
+      "no_supported_relation": 1,
+      "memory_safety_violation": 2
+    }
+  },
+  "set_a_real3": {
+    "v1.0": {
+      "incompatible_candidate_relation": 28,
+      "no_supported_relation": 15
+    },
+    "v1.2": {
+      "incompatible_candidate_relation": 25,
+      "unsupported_feature_or_contract": 1,
+      "build_or_configuration": 1,
+      "relation_generation_unresolved": 12
+    },
+    "v1.3": {
+      "incompatible_candidate_relation": 25,
+      "unsupported_feature_or_contract": 1,
+      "build_or_configuration": 1,
+      "relation_generation_unresolved": 12
+    }
+  }
+}

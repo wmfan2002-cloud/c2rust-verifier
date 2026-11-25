@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "suite": "v13-dedicated-suite",
+  "description": "Controlled C-to-Rust benchmark suite for evaluating v1.3 memory-aware compositional verification, bounded heap-graph verification (linked lists, doubly linked lists, binary trees, nested heap structs, shared tails), and memory-safety diagnostics with known ground-truth labels.",
+  "projects": {
+    "heap_graph_suite": {
+      "c_root": "heap_graph_suite/c",
+      "rust_root": "heap_graph_suite/rust",
+      "expected": {
+        "slist_sum": "PROVED_SCOPED_CANDIDATE",
+        "slist_inc": "PROVED_SCOPED_CANDIDATE",
+        "slist_sum_bug": "CANDIDATE_DIFFERENCES",
+        "slist_shared_tail_bump": "PROVED_SCOPED_CANDIDATE",
+        "slist_shared_tail_bug": "CANDIDATE_DIFFERENCES",
+        "dlist_check_sum": "PROVED_SCOPED_CANDIDATE",
+        "dlist_unlink_mid": "PROVED_SCOPED_CANDIDATE",
+        "btree_sum": "PROVED_SCOPED_CANDIDATE",
+        "btree_height": "PROVED_SCOPED_CANDIDATE",
+        "btree_mirror": "PROVED_SCOPED_CANDIDATE",
+        "btree_sum_bug": "CANDIDATE_DIFFERENCES",
+        "nested_outer_sum": "PROVED_SCOPED_CANDIDATE",
+        "nested_outer_new": "PROVED_SCOPED_CANDIDATE",
+        "nested_outer_free_ok": "PROVED_SCOPED_CANDIDATE",
+        "nested_outer_free_leaky": "UNKNOWN"
+      }
+    },
+    "mem_comp_suite": {
+      "c_root": "mem_comp_suite/c",
+      "rust_root": "mem_comp_suite/rust",
+      "expected": {
+        "mix_pair": "PROVED_SCOPED_CANDIDATE",
+        "double_mix": "PROVED_SCOPED_CANDIDATE",
+        "triple_mix": "PROVED_SCOPED_CANDIDATE",
+        "double_mix_bug": "CANDIDATE_DIFFERENCES",
+        "disjoint_only_helper": "PROVED_SCOPED_CANDIDATE",
+        "caller_aliased_violation": "UNKNOWN",
+        "nonnull_read_helper": "PROVED_SCOPED_CANDIDATE",
+        "caller_null_violation": "UNKNOWN",
+        "heap_roundtrip_ok": "PROVED_SCOPED_CANDIDATE",
+        "heap_uaf_bug": "UNKNOWN",
+        "heap_double_free_bug": "UNKNOWN",
+        "heap_uninit_memcpy_bug": "UNKNOWN"
+      }
+    }
+  }
+}

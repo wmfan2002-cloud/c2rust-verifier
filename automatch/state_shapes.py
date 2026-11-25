@@ -10,10 +10,16 @@ LEAF_TYPES={s+str(w) for s in ('u','i') for w in (8,16,32,64)}|{'bool','f64'}
 
 def leaves(node,prefix=''):
     if node['kind']=='scalar':
-        extra={k:node[k] for k in ('option_inner','option_kind','vec_role','vec_inner','vec_canonical') if k in node}
+        extra={k:node[k] for k in ('option_inner','option_kind','vec_role','vec_inner','vec_canonical','via_box') if k in node}
         return [{'name':prefix,'type':node['type'],**extra}]
     if node['kind']=='vec_header':
         return [x for f in node['fields'] for x in leaves(f['shape'],prefix+f['name'])]
+    if node['kind']=='boxed_record':
+        sub=leaves(node['inner'],prefix)
+        for x in sub:
+            x['via_box']=True
+            x['box_root']=prefix
+        return sub
     if node['kind']=='array':return [x for i in range(node['count']) for x in leaves(node['element'],prefix+f'[{i}]')]
     return [x for f in node['fields'] for x in leaves(f['shape'],prefix+('.' if prefix else '')+f['name'])]
 
@@ -22,7 +28,7 @@ def check(node):
     if not 1<=len(found)<=MAX_LEAVES:raise ValueError('state record requires 1..24 scalar leaves')
     return {'type':node['type'],'tree':node,'fields':found}
 
-def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False):
+def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=False):
     from .extract import _walk
     from .verify import _source,_c_type
     path=_source(Path(root).resolve(),fn)
@@ -44,6 +50,16 @@ def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False):
         except ValueError:s=None
         if s in LEAF_TYPES:return {'kind':'scalar','type':s,'nominal':t}
         if '*' in t or '*' in underlying:
+            if allow_nested_heap and ancestors:
+                pm=re.fullmatch(r'(?:const\s+)?((?:struct\s+)?[A-Za-z_]\w*)\s*\*',t)
+                if pm and '**' not in underlying and pm.group(1) not in {'void','char','FILE'}:
+                    target=pm.group(1).strip()
+                    try:
+                        inner=descend(target,'',ancestors)
+                        if inner.get('kind')=='record':
+                            return {'kind':'boxed_record','type':t,'target':target,'inner':inner}
+                    except ValueError:
+                        pass
             if allow_pointer_tags and ancestors and re.fullmatch(r'(?:const\s+)?(?:struct\s+)?[A-Za-z_]\w*\s*\*',t) and '**' not in underlying:
                 return {'kind':'scalar','type':'ptr_option','nominal':t}
             raise ValueError('pointer-bearing state field requires a pointee/alias/lifetime contract: '+t)
@@ -68,7 +84,7 @@ def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False):
         return {'kind':'record','type':t,'fields':fields}
     result=check(descend(ty));result['type']=ty;return result
 
-def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False):
+def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_nested_heap=False):
     from .extract import _mask_trivia,_match_brace,split_top_level,_excluded_file
     definitions={}
     for p in sorted(Path(root).rglob('*.rs')):
@@ -82,6 +98,12 @@ def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False):
         if len(ancestors)>4:raise ValueError('state record nesting exceeds four levels')
         canonical={'usize':'u64','isize':'i64'}.get(t,t)
         if canonical in LEAF_TYPES:return {'kind':'scalar','type':canonical,'nominal':t}
+        if (allow_nested_heap or advanced_memory) and ancestors:
+            box_m=re.fullmatch(r'(?:(?:alloc|std)::boxed::)?Box<\s*((?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)\s*>',t.strip())
+            if box_m:
+                inner=descend(box_m[1],ancestors)
+                if inner.get('kind')=='record':
+                    return {'kind':'boxed_record','type':t.strip(),'target':box_m[1],'inner':inner}
         if allow_option_tags and ancestors:
             ts=t.strip()
             opt=re.fullmatch(r'(?:(?:core|std)::option::)?Option<\s*([A-Za-z_]\w*)\s*>',ts)
@@ -134,5 +156,7 @@ def construct(node,values,prefix=''):
         return '('+values[prefix]+' as '+node['nominal']+')'
     if node['kind']=='vec_header':
         return values[prefix]
+    if node['kind']=='boxed_record':
+        return 'Box::new('+construct(node['inner'],values,prefix)+')'
     if node['kind']=='array':return '['+','.join(construct(node['element'],values,prefix+f'[{i}]') for i in range(node['count']))+']'
     return node['type']+'{'+','.join(f['name']+':'+construct(f['shape'],values,prefix+('.' if prefix else '')+f['name']) for f in node['fields'])+'}'

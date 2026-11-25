@@ -133,6 +133,7 @@ def run(args):
     from .records import c_shape as record_shape,proposals as record_proposals
     from .state_records import c_shape as state_shape,proposals as state_proposals
     from .record_returns import c_shape as record_return_shape,proposals as record_return_proposals
+    from .heap_graph import c_shape as heap_graph_shape,proposals as heap_graph_proposals
     from .char_contracts import c_shape as char_shape,proposals as char_proposals
     from .finite_contracts import proposals as finite_proposals
     records_enabled=getattr(args,'records',True) and not getattr(args,'contract',None)
@@ -154,6 +155,10 @@ def run(args):
     if records_enabled:
         for f in c:
             if record_return_shape(f,advanced_memory=advanced_memory_enabled):support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible by-value or heap logical record-return relation; declarations and every returned field require checking'}
+    if records_enabled and advanced_memory_enabled:
+        for f in c:
+            if not support[identity(f)]['eligible'] and heap_graph_shape(f):
+                support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible bounded heap-graph relation; recursive pointer topologies require checking'}
     if char_enabled:
         for f in c:
             if char_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':0,'scope':'possible plain-C-char byte-pattern relation; signedness behavior checked in the actual compilation'}
@@ -214,6 +219,8 @@ def run(args):
                             options=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                             options+=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
                             options+=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
+                            if advanced_memory_enabled:
+                                options+=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                             if options:relations[rid]=options
                     proposal=propose(cf,c,r,candidates,config,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
                     row['agent_proposals'].append(proposal)
@@ -231,6 +238,7 @@ def run(args):
                     if relation_diagnostics:
                         row.setdefault('relation_generation_diagnostics',[]).append({'rust_entry':identity(rf),'family':'logical_state','evidence':relation_diagnostics})
                 if not mappings and records_enabled:mappings=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
+                if not mappings and records_enabled and advanced_memory_enabled:mappings=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                 if not mappings and char_enabled:mappings=char_proposals(cf,rf,args.permutations,loop_bound,crate_context=crate_config is not None)
                 if not mappings and char_enabled:mappings=finite_proposals(cf,rf,roots['c'],roots['rust'],limit=args.permutations,loop_bound=loop_bound)
                 if not mappings:mappings=buffer_proposals(cf,rf,buffer_bound,args.permutations) if buffer_bound else []
@@ -255,6 +263,9 @@ def run(args):
                         preflight(cf,rust[rid],mapping,crate_config is not None)
                     elif mapping.get('kind')=='record_return':
                         from .record_returns import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='bounded_heap_graph':
+                        from .heap_graph import plan as preflight
                         preflight(cf,rust[rid],mapping,crate_config is not None)
                     elif mapping.get('kind')=='plain_char_bits':
                         from .char_contracts import plan as preflight

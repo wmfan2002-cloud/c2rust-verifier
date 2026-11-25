@@ -262,6 +262,100 @@ def _extract_entry_ir(ir_text: str, symbol: str = "automatch_entry") -> str | No
     return match.group(0) if match else None
 
 
+def _analyze_ir_memory_effects(ir_text: str | None, c_name: str, ptr_count: int) -> dict:
+    """Extract conservative read, write, allocation, and deallocation effects from verified C LLVM IR."""
+    effects = {
+        "reads": [],
+        "writes": [],
+        "allocates": [],
+        "deallocates": [],
+        "return_pointer": {"kind": "none", "param_index": None},
+    }
+    if not ir_text:
+        return effects
+    # Inspect the target C function definition if present, else automatch_entry
+    target_match = re.search(
+        r"^define [^\n]*@" + re.escape(c_name) + r"\(([^\n]*)\)[^\n]*\{\n(.*?)^\}",
+        ir_text,
+        re.M | re.S,
+    ) or re.search(
+        r"^define [^\n]*@automatch_entry\(([^\n]*)\)[^\n]*\{\n(.*?)^\}",
+        ir_text,
+        re.M | re.S,
+    )
+    if not target_match:
+        return effects
+    header, body = target_match.group(1), target_match.group(2)
+    from .vendor.verify_ir import split_args
+    params = split_args(header) if header.strip() else []
+    ptr_syms = {}
+    pidx = 0
+    for arg in params:
+        if arg.startswith("ptr "):
+            m = re.search(r"(%[-\w.$]+)$", arg.strip())
+            if m:
+                ptr_syms[m.group(1)] = pidx
+                if "readonly" not in arg and "readnone" not in arg:
+                    pass
+                pidx += 1
+    # Propagate simple GEP / bitcast / phi aliases to track which pointer params are read/written/freed
+    derived = {sym: {idx} for sym, idx in ptr_syms.items()}
+    reads, writes, deallocs = set(), set(), set()
+    allocs = []
+    for raw in body.splitlines():
+        line = raw.split(";")[0].strip()
+        if not line:
+            continue
+        gep_m = re.match(r"(%[-\w.$]+)\s*=\s*getelementptr[^,]+,\s*ptr\s+(%[-\w.$]+)", line)
+        if gep_m and gep_m.group(2) in derived:
+            derived[gep_m.group(1)] = set(derived[gep_m.group(2)])
+        sel_m = re.match(r"(%[-\w.$]+)\s*=\s*select\s+i1\s+[^,]+,\s*ptr\s+(%[-\w.$]+|null),\s*ptr\s+(%[-\w.$]+|null)", line)
+        if sel_m:
+            s_set = derived.get(sel_m.group(2), set()) | derived.get(sel_m.group(3), set())
+            if s_set:
+                derived[sel_m.group(1)] = set(s_set)
+        load_m = re.search(r"\bload\s+[^,]+,\s*ptr\s+(%[-\w.$]+)", line)
+        if load_m and load_m.group(1) in derived:
+            reads.update(derived[load_m.group(1)])
+        store_m = re.search(r"\bstore\s+[^,]+,\s*ptr\s+(%[-\w.$]+)", line)
+        if store_m and store_m.group(1) in derived:
+            writes.update(derived[store_m.group(1)])
+        mc_m = re.search(r"@llvm\.(?:memcpy|memmove)\.[^\(]+\(ptr\s+[^%]*?(%[-\w.$]+),\s*ptr\s+[^%]*?(%[-\w.$]+)", line)
+        if mc_m:
+            if mc_m.group(1) in derived:
+                writes.update(derived[mc_m.group(1)])
+            if mc_m.group(2) in derived:
+                reads.update(derived[mc_m.group(2)])
+        ms_m = re.search(r"@llvm\.memset\.[^\(]+\(ptr\s+[^%]*?(%[-\w.$]+)", line)
+        if ms_m and ms_m.group(1) in derived:
+            writes.update(derived[ms_m.group(1)])
+        free_m = re.search(r"call\s+void\s+@free\(ptr\s+(?:[^%]*?\s+)?(%[-\w.$]+)\)", line)
+        if free_m and free_m.group(1) in derived:
+            deallocs.update(derived[free_m.group(1)])
+        mal_m = re.search(r"call\s+[^\n]*ptr\s+@malloc\(i64\s+(?:noundef\s+)?(\d+)\)", line)
+        if mal_m:
+            allocs.append({"bytes": int(mal_m.group(1)), "alignment": 16, "zeroed": False})
+        cal_m = re.search(r"call\s+[^\n]*ptr\s+@calloc\(i64\s+(?:noundef\s+)?(\d+),\s*i64\s+(?:noundef\s+)?(\d+)\)", line)
+        if cal_m:
+            allocs.append({"bytes": int(cal_m.group(1)) * int(cal_m.group(2)), "alignment": 16, "zeroed": True})
+    effects["reads"] = sorted(reads)
+    effects["writes"] = sorted(writes)
+    effects["allocates"] = allocs
+    effects["deallocates"] = sorted(deallocs)
+    ret_m = re.search(r"\bret\s+ptr\s+(?:(?:noundef|nonnull)\s+)*(%[-\w.$]+|null)", body)
+    if ret_m:
+        rsym = ret_m.group(1)
+        if rsym in derived and len(derived[rsym]) == 1:
+            effects["return_pointer"] = {"kind": "alias_param", "param_index": next(iter(derived[rsym]))}
+        elif allocs:
+            effects["return_pointer"] = {"kind": "fresh_heap", "param_index": None}
+        elif rsym == "null":
+            effects["return_pointer"] = {"kind": "null", "param_index": None}
+        else:
+            effects["return_pointer"] = {"kind": "pointer", "param_index": None}
+    return effects
+
+
 def build_function_summary(
     c_fn: dict,
     r_fn: dict,
@@ -270,7 +364,7 @@ def build_function_summary(
     artifact_dir: Path | str,
     used_summaries: list[dict] | None = None,
 ) -> dict:
-    """Create a formal summary from a PROVED_SCOPED verification outcome.
+    """Create a formal memory-aware summary from a PROVED_SCOPED verification outcome.
 
     Raises ValueError if the outcome is not PROVED_SCOPED or lacks required
     contract/validation evidence.
@@ -293,7 +387,7 @@ def build_function_summary(
     perm = list(contract_info.get("rust_argument_indices") or range(len(c_inputs)))
     output_ty = contract_info.get("output", "i32")
 
-    # Extract formal preconditions
+    # Extract formal scalar/enum preconditions
     input_ranges = []
     if isinstance(obs_contract.get("inputs"), dict) and "ranges" in obs_contract["inputs"]:
         input_ranges = copy.deepcopy(obs_contract["inputs"]["ranges"])
@@ -315,11 +409,130 @@ def build_function_summary(
 
     allocations = contract_info.get("allocations") or []
     memory_policy = obs_contract.get("memory", {}).get("policy", "no_observable_access")
-    is_pure = memory_policy in {"no_observable_access", "readonly_single_byte_buffer"} or not any(
-        a.get("mutable", False) for a in allocations
+    artifact_path = Path(artifact_dir)
+
+    # Extract v1.3 memory-aware pointer preconditions, aliasing contract, and verified topology templates
+    pointer_params = []
+    aliasing_contract = {"mode": "none", "allowed_alias_pairs": [], "disjoint_required_pairs": []}
+    topology_templates = {}
+    sample_ir_text = None
+
+    if rel_kind == "bounded_memory" and isinstance(mapping, dict):
+        buffers = mapping.get("buffers", [])
+        for idx, b in enumerate(buffers):
+            pointer_params.append({
+                "arg_index": idx,
+                "c_arg": b["c_arg"],
+                "rust_arg": b["rust_arg"],
+                "element": b["element"],
+                "mutable": bool(b["mutable"]),
+                "nullable": bool(b.get("nullable", False)),
+                "rust_form": b["rust_form"],
+                "max_elements": mapping.get("max_elements", 1),
+            })
+        verified_alias_pairs = set()
+        for er in verification.get("extent_results") or []:
+            if er.get("status") != "PROVED_SCOPED":
+                continue
+            topo_lbl = er.get("topology", "disjoint")
+            if er.get("topology_mode") == "aliased" and topo_lbl.startswith("aliased_"):
+                parts = topo_lbl.split("_")[1:]
+                if len(parts) == 2 and all(x.isdigit() for x in parts):
+                    verified_alias_pairs.add((int(parts[0]), int(parts[1])))
+            sub = er.get("artifacts")
+            if sub:
+                sub_dir = artifact_path / sub
+                c_ll = sub_dir / "c.ll"
+                res_j = sub_dir / "result.json"
+                if c_ll.is_file() and res_j.is_file():
+                    ir_txt = c_ll.read_text()
+                    if sample_ir_text is None:
+                        sample_ir_text = ir_txt
+                    sub_res = json.loads(res_j.read_text())
+                    sub_contract = sub_res.get("contract") or {}
+                    t_allocs = sub_contract.get("allocations") or []
+                    t_pmap = sub_contract.get("pointer_map") or [{"kind": "allocation", "allocation": i} for i in range(len(t_allocs))]
+                    if len(topology_templates) < 16:
+                        topology_templates[sub] = {
+                            "topology": topo_lbl,
+                            "topology_mode": er.get("topology_mode", "disjoint"),
+                            "elements": er.get("elements"),
+                            "allocations": t_allocs,
+                            "pointer_map": t_pmap,
+                            "c_ir": ir_txt,
+                        }
+        allowed_pairs = sorted([list(p) for p in verified_alias_pairs])
+        disjoint_req = []
+        for i in range(len(buffers)):
+            for j in range(i + 1, len(buffers)):
+                if (i, j) not in verified_alias_pairs:
+                    disjoint_req.append([i, j])
+        aliasing_contract = {
+            "mode": "alias_aware" if allowed_pairs else ("disjoint_only" if len(buffers) >= 2 else "single_pointer"),
+            "allowed_alias_pairs": allowed_pairs,
+            "disjoint_required_pairs": disjoint_req,
+        }
+    elif rel_kind == "logical_state" and isinstance(mapping, dict):
+        recs = mapping.get("records", [])
+        for idx, rec in enumerate(recs):
+            pointer_params.append({
+                "arg_index": idx,
+                "c_arg": rec["c_arg"],
+                "rust_arg": rec["rust_arg"],
+                "element": rec["c_record"]["type"],
+                "mutable": bool(rec.get("rust_mutable", False)),
+                "nullable": False,
+                "rust_form": "record_ref",
+            })
+        disjoint_req = [[i, j] for i in range(len(recs)) for j in range(i + 1, len(recs))]
+        aliasing_contract = {
+            "mode": "disjoint_only" if len(recs) >= 2 else "single_pointer",
+            "allowed_alias_pairs": [],
+            "disjoint_required_pairs": disjoint_req,
+        }
+    elif rel_kind == "bounded_heap_graph" and isinstance(mapping, dict):
+        roots = mapping.get("roots", [])
+        for idx, rt in enumerate(roots):
+            pointer_params.append({
+                "arg_index": idx,
+                "c_arg": rt["c_arg"],
+                "rust_arg": rt["rust_arg"],
+                "element": rt.get("node_type", "node"),
+                "mutable": bool(rt.get("mutable", False)),
+                "nullable": bool(rt.get("nullable", True)),
+                "rust_form": rt.get("rust_form", "heap_graph"),
+            })
+        alias_ok = bool(mapping.get("allow_aliasing", False))
+        aliasing_contract = {
+            "mode": "alias_aware" if alias_ok else ("disjoint_only" if len(roots) >= 2 else "single_pointer"),
+            "allowed_alias_pairs": [[i, j] for i in range(len(roots)) for j in range(i + 1, len(roots))] if alias_ok else [],
+            "disjoint_required_pairs": [] if alias_ok else [[i, j] for i in range(len(roots)) for j in range(i + 1, len(roots))],
+        }
+
+    if sample_ir_text is None and (artifact_path / "c.ll").is_file():
+        sample_ir_text = (artifact_path / "c.ll").read_text()
+
+    mem_effects_summary = _analyze_ir_memory_effects(sample_ir_text, c_fn["name"], len(pointer_params))
+    if rel_kind == "bounded_memory" and isinstance(mapping, dict):
+        for idx, b in enumerate(mapping.get("buffers", [])):
+            if b.get("mutable") and idx not in mem_effects_summary["writes"]:
+                # Preserve IR-observed writes; if IR didn't match c_name directly, mark conservatively
+                if not mem_effects_summary["writes"] and not mem_effects_summary["reads"]:
+                    mem_effects_summary["writes"].append(idx)
+        mem_effects_summary["writes"] = sorted(set(mem_effects_summary["writes"]))
+    if rel_kind == "record_return" and isinstance(mapping, dict) and mapping.get("c_return_heap_pointer"):
+        mem_effects_summary["return_pointer"] = {"kind": "fresh_heap", "param_index": None}
+
+    is_pure = (
+        memory_policy in {"no_observable_access", "readonly_single_byte_buffer"}
+        and not mem_effects_summary["writes"]
+        and not mem_effects_summary["allocates"]
+        and not mem_effects_summary["deallocates"]
+    ) or (
+        rel_kind in {"scalar", "plain_char_bits", "finite_interface"}
+        and not any(a.get("mutable", False) for a in allocations)
     )
 
-    artifact_path = Path(artifact_dir)
     c_entry_ir = None
     if is_pure and "ptr" not in c_inputs and (artifact_path / "c.ll").is_file():
         c_entry_ir = (artifact_path / "c.ll").read_text()
@@ -327,8 +540,18 @@ def build_function_summary(
     used = list(used_summaries or [])
     comp_depth = 0 if not used else 1 + max(int(s.get("composition_depth", 0)) for s in used)
 
+    effects_kind = (
+        "pure" if is_pure else
+        "heap_alloc_or_free" if (mem_effects_summary["allocates"] or mem_effects_summary["deallocates"]) else
+        "bounded_heap_graph_mutation" if rel_kind == "bounded_heap_graph" else
+        "bounded_state_mutation"
+    )
+    mem_effects_sha = hashlib.sha256(
+        json.dumps({"aliasing": aliasing_contract, "pointer_params": pointer_params, "effects": mem_effects_summary}, sort_keys=True).encode()
+    ).hexdigest()
+
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "c_entry": _fn_id(c_fn),
         "c_name": c_fn["name"],
         "c_file": c_fn["file"],
@@ -343,6 +566,7 @@ def build_function_summary(
         "relation_kind": rel_kind,
         "argument_mapping": copy.deepcopy(mapping),
         "contract_sha256": contract_sha,
+        "memory_effects_sha256": mem_effects_sha,
         "preconditions": {
             "domain": contract_info.get("domain", "all C-defined inputs"),
             "c_input_types": c_inputs,
@@ -351,14 +575,19 @@ def build_function_summary(
             "enum_domains": enum_domains,
             "memory_policy": memory_policy,
             "nonnull_pointers": bool(obs_contract.get("memory", {}).get("nonnull", True)),
+            "pointer_params": pointer_params,
+            "aliasing_contract": aliasing_contract,
+            "requires_live_heap": list(mem_effects_summary["deallocates"]),
         },
         "postconditions": {
             "output_type": output_ty,
             "return_relation": "exact_bitvector_equality",
-            "memory_effects": "pure" if is_pure else "bounded_state_mutation",
+            "memory_effects": effects_kind,
+            "memory_effects_summary": mem_effects_summary,
             "allocations": copy.deepcopy(allocations),
             "observations": list(obs_contract.get("observations", ["return"])),
             "canonical_entry_ir": c_entry_ir,
+            "topology_templates": topology_templates,
         },
         "used_summaries": [s["summary_id"] for s in used],
         "composition_depth": comp_depth,
@@ -366,7 +595,13 @@ def build_function_summary(
         "artifact_directory": str(artifact_dir),
     }
     summary_id = hashlib.sha256(
-        json.dumps({k: v for k, v in payload.items() if k not in {"solver_seconds", "artifact_directory"}}, sort_keys=True).encode()
+        json.dumps(
+            {
+                k: v for k, v in payload.items()
+                if k not in {"solver_seconds", "artifact_directory"}
+            },
+            sort_keys=True,
+        ).encode()
     ).hexdigest()[:24]
     return {"summary_id": summary_id, **payload}
 
@@ -384,6 +619,10 @@ class SummaryStore:
     def register(self, summary: dict) -> dict:
         if not isinstance(summary, dict) or not summary.get("summary_id"):
             raise ValueError("Invalid summary object")
+        if "status" in summary and summary["status"] != "PROVED_SCOPED":
+            raise ValueError("Cannot register summary with non-PROVED_SCOPED status")
+        if not summary.get("contract_sha256") or not isinstance(summary.get("preconditions"), dict) or not isinstance(summary.get("postconditions"), dict):
+            raise ValueError("Summary missing required formal contract/precondition/postcondition fields")
         for dep_id in summary.get("used_summaries", []):
             if dep_id not in self.summaries:
                 raise ValueError(f"Cannot register summary with missing/invalidated dependency {dep_id}")
@@ -464,6 +703,18 @@ class SummaryStore:
                 if contract_overrides[(s["c_entry"], s["rust_entry"])] != s["contract_sha256"]:
                     invalidated.extend(self.invalidate_summary(sid, "callee contract modified"))
                     continue
+            # Validate internal memory-effect hash consistency
+            if "memory_effects_sha256" in s:
+                expected_msha = hashlib.sha256(
+                    json.dumps({
+                        "aliasing": s.get("preconditions", {}).get("aliasing_contract", {}),
+                        "pointer_params": s.get("preconditions", {}).get("pointer_params", []),
+                        "effects": s.get("postconditions", {}).get("memory_effects_summary", {}),
+                    }, sort_keys=True).encode()
+                ).hexdigest()
+                if expected_msha != s["memory_effects_sha256"]:
+                    invalidated.extend(self.invalidate_summary(sid, "callee memory-effect or aliasing contract modified"))
+                    continue
         return invalidated
 
     def resolve_caller_dependencies(
@@ -533,7 +784,7 @@ class SummaryStore:
 
     def to_dict(self) -> dict:
         return {
-            "schema_version": 1,
+            "schema_version": 2,
             "total_summaries": len(self.summaries),
             "independent_summaries": sum(1 for s in self.summaries.values() if s["composition_depth"] == 0),
             "composed_summaries": sum(1 for s in self.summaries.values() if s["composition_depth"] > 0),
@@ -541,3 +792,14 @@ class SummaryStore:
             "invalidated_history": list(self.invalidated_history),
             "summaries": [self.summaries[k] for k in sorted(self.summaries)],
         }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "SummaryStore":
+        store = cls()
+        ordered = sorted(
+            data.get("summaries", []),
+            key=lambda s: (int(s.get("composition_depth", 0)), str(s.get("summary_id", ""))),
+        )
+        for entry in ordered:
+            store.register(dict(entry))
+        return store

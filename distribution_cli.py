@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (1.2.0).
+"""C-to-Rust verifier, single-file distribution (1.3.0).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
 Install cvc5 in the Python environment used to run this file:
@@ -78,7 +78,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 # EMBEDDED_FILES_INSERTED_HERE
 
