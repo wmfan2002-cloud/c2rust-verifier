@@ -293,6 +293,15 @@ def verify(c,r,relation,croot,rroot,out,timeout_s,c_flags=None,crate_config=None
                 result['solver']={'summary_reuses':all_reuses}
             if all(x['status']=='PROVED_SCOPED' for x in records):
                 result.update(status='PROVED_SCOPED',native_validation={'all_agree':True,'extents_validated':len(records),'final_memory_compared':True},query_replay={'matches':True,'scope':'safety/termination and equivalence at every extent and pointer topology'})
+                from .verify import _UNBOUNDED_INDUCTION_CTX
+                if _UNBOUNDED_INDUCTION_CTX.get() and len(relation.get('buffers',[]))==1:
+                    rem_ind=timeout_s-(time.monotonic()-start)
+                    if rem_ind>2.0:
+                        from .unbounded_proof import verify_unbounded_array_loop
+                        ind_res=verify_unbounded_array_loop(c,r,relation,croot,rroot,out/'unbounded-induction',min(rem_ind,15.0),c_flags=c_flags,crate_config=crate_config)
+                        if ind_res and ind_res.get('status')=='PROVED_SCOPED':
+                            result['unbounded_induction']=ind_res['unbounded_induction']
+                            result['scope']+='; upgraded to unbounded array length N via QF_ABV relational loop induction'
             else:
                 all_viols=[v for x in records for v in (x.get('safety_violations') or [])]
                 if all_viols:

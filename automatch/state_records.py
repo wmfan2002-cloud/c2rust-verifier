@@ -312,7 +312,13 @@ def adapters(c,r,cpath,rpath,rel,crate_context):
         rinit.append('let mut '+name+'='+construct(rec['rust_record']['tree'],values)+';')
         if need_forget and not is_owned_box:
             rforget.append(f'core::mem::forget({name});')
-    for p,ty in zip(spec['c_scalar'],ct):pre+=f'_Static_assert(__builtin_types_compatible_p({p["type"]},{C_CANONICAL[ty]}),"state scalar mismatch");\n'
+    for p,ty in zip(spec['c_scalar'],ct):
+        nom=p['type']
+        if ty in {'bool','f64'}:
+            pre+=f'_Static_assert(__builtin_types_compatible_p({nom},{C_CANONICAL[ty]}),"state scalar mismatch");\n'
+        else:
+            cmp='<' if ty.startswith('i') else '>'
+            pre+=f'_Static_assert(sizeof({nom})==sizeof({C_CANONICAL[ty]}) && __builtin_classify_type(({nom})0)==1 && !__builtin_types_compatible_p({nom},_Bool) && ((({nom})-1){cmp}0),"state scalar mismatch");\n'
     cps=['uint8_t *logical']+[C_CANONICAL[t]+' arg'+str(i) for i,t in enumerate(ct)]
     ccall=c['name']+'('+','.join(ca[p['name']] for p in c['params'])+')'
     statement=ccall+'; uint64_t answer=0;' if rel['return']['c']=='void' else 'uint64_t answer=(uint64_t)('+ccall+');'

@@ -56,12 +56,16 @@ def localized_patch(target,text,before,after):
     return text[:start+opening+1]+revised_body+text[end-1:]
 
 
-def repair_proposals(cf,targets,rroot,witness,contract,config,budget):
+def repair_proposals(cf,targets,rroot,witness,contract,config,budget,*,counterexample_history=None,prior_attempts=None):
     from .correspondence import identity
     task=copy.copy(config);task.task='repair';task.reasoning_effort='max'
     payload={'c_function':cf,'rust_functions':targets,'counterexample':witness,'fixed_contract':contract}
+    if counterexample_history:
+        payload['accumulated_counterexamples']=list(counterexample_history)[-6:]
+    if prior_attempts:
+        payload['prior_failed_attempts']=list(prior_attempts)[-6:]
     raw=complete([{'role':'system','content':SYSTEM},{'role':'user','content':json.dumps(payload)+
-        '\nReturn {"patches":[{"target_id":"supplied inventory ID","before":"unique body substring","after":"replacement","reason":"..."}]}. At most '+str(budget)+' patches.'}],task)
+        '\nEnsure every proposed patch satisfies ALL accumulated counterexamples above and preserves the exact function signature and contract. Return {"patches":[{"target_id":"supplied inventory ID","before":"unique body substring","after":"replacement","reason":"..."}]}. At most '+str(budget)+' patches.'}],task)
     config._client=task._client
     if set(raw)!={'patches'} or not isinstance(raw['patches'],list) or len(raw['patches'])>budget:raise ValueError('Invalid patch schema')
     known={identity(t):t for t in targets};out=[]

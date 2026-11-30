@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (1.3.0).
+"""C-to-Rust verifier, single-file distribution (1.4.0).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
 Install cvc5 in the Python environment used to run this file:
@@ -78,7 +78,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 # EMBEDDED_FILES_INSERTED_HERE
 
@@ -228,7 +228,7 @@ def project_run(args, runtime, out):
     for name in ("coverage", "provenance", "contract", "compile_commands"):
         if getattr(args, name):
             command.extend(["--" + name.replace("_", "-"), str(getattr(args, name).expanduser().resolve())])
-    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_test_timeout"):
+    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_rounds", "repair_test_timeout"):
         value = getattr(args, name, None)
         if value is not None:
             command.extend(["--" + name.replace("_", "-"), str(value)])
@@ -238,6 +238,9 @@ def project_run(args, runtime, out):
     if not getattr(args,'auto_prepare',True):command.append('--no-auto-prepare')
     if not getattr(args,'compositional',True):command.append('--no-compositional')
     if not getattr(args,'advanced_memory',True):command.append('--no-advanced-memory')
+    if not getattr(args,'pbt_prefilter',True):command.append('--no-pbt-prefilter')
+    if not getattr(args,'unbounded_induction',True):command.append('--no-unbounded-induction')
+    if not getattr(args,'export_verus',True):command.append('--no-export-verus')
     for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:
         if getattr(args,name,False):command.append('--'+name.replace('_','-'))
     if args.no_default_features:
@@ -323,6 +326,12 @@ def main(argv=None):
     parser.add_argument("--no-compositional",dest="compositional",action="store_false")
     parser.add_argument("--advanced-memory",dest="advanced_memory",action="store_true",default=True)
     parser.add_argument("--no-advanced-memory",dest="advanced_memory",action="store_false")
+    parser.add_argument("--pbt-prefilter",dest="pbt_prefilter",action="store_true",default=True)
+    parser.add_argument("--no-pbt-prefilter",dest="pbt_prefilter",action="store_false")
+    parser.add_argument("--unbounded-induction",dest="unbounded_induction",action="store_true",default=True)
+    parser.add_argument("--no-unbounded-induction",dest="unbounded_induction",action="store_false")
+    parser.add_argument("--export-verus",dest="export_verus",action="store_true",default=True)
+    parser.add_argument("--no-export-verus",dest="export_verus",action="store_false")
     parser.add_argument("--memory-max-elements",type=int,choices=range(0,17),default=3)
     parser.add_argument("--loop-bound",type=int,choices=range(1,65),default=16)
     parser.add_argument("--cargo-manifest")
@@ -337,6 +346,7 @@ def main(argv=None):
     parser.add_argument('--repair',action='store_true')
     parser.add_argument('--repair-max-functions',type=int,default=1)
     parser.add_argument('--repair-max-patches',type=int,default=6)
+    parser.add_argument('--repair-rounds',type=int,choices=range(1,6),default=3)
     parser.add_argument('--repair-test-timeout',type=int,default=180)
     parser.add_argument("--candidate-pool", type=int, default=256)
     parser.add_argument("--coverage", type=Path)

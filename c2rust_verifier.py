@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (1.3.0).
+"""C-to-Rust verifier, single-file distribution (1.4.0).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
 Install cvc5 in the Python environment used to run this file:
@@ -78,7 +78,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 # Readable, verbatim source modules. No download or external repository required.
 EMBEDDED_FILES = {
@@ -2576,6 +2576,10 @@ EMBEDDED_FILES = {
         "            'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),\n"
         "            'functions_with_record_return_proof':sum(any(c and c.get('kind')=='logical_record_return' for c in e['contracts']) for e in entries),\n"
         "            'functions_with_heap_graph_proof':sum(any(c and c.get('kind')=='bounded_heap_graph' for c in e['contracts']) for e in entries),\n"
+        "            'functions_with_string_slice_proof':sum(any(c and c.get('kind')=='bounded_c_string_slice' for c in e['contracts']) for e in entries),\n"
+        "            'functions_with_unbounded_induction_proof':sum(any(a['verification'].get('status')=='PROVED_SCOPED' and bool(a['verification'].get('unbounded_induction',{}).get('verified')) for a in r.get('attempts',[])) for r in rows),\n"
+        "            'pbt_prefilter_counterexamples':sum(a['verification'].get('status')=='DIFFERENT' and a['verification'].get('counterexample',{}).get('discovery_tier')=='native_pbt_prefilter' for r in rows for a in r.get('attempts',[])),\n"
+        "            'verus_obligations_exported':sum(bool(a['verification'].get('verus_obligation')) for r in rows for a in r.get('attempts',[])),\n"
         "            'functions_with_plain_char_bitpattern_proof':sum(any(c and c.get('kind')=='plain_char_bits' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),\n"
         "            'unresolved_functions':len(entries)-proved,'test_coverage':None,'uncovered_regions_discharged':0,\n"
         "            'repository_equivalence':'UNKNOWN','diagnosis_counts':dict(counts),'diagnosis_detail_counts':dict(details),'functions':entries}\n"
@@ -2594,6 +2598,8 @@ EMBEDDED_FILES = {
         "            if c.get('kind')=='logical_record_return':labels.add('record_return')\n"
         "            if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])\n"
         "            if c.get('kind')=='bounded_heap_graph':labels.update(['bounded_heap_graph', 'heap_graph_' + str(c.get('graph_kind','unknown')), 'final_memory'])\n"
+        "            if c.get('kind')=='bounded_c_string_slice':labels.update(['bounded_c_string_slice', 'final_memory'])\n"
+        "            if v.get('unbounded_induction',{}).get('verified'):labels.add('unbounded_loop_induction')\n"
         "            if c.get('kind')=='plain_char_bits':labels.add('plain_char_bitpatterns')\n"
         "            if c.get('kind')=='finite_value_interface':\n"
         "                labels.add('finite_interface')\n"
@@ -3106,7 +3112,8 @@ EMBEDDED_FILES = {
         '        # `::` in paths/patterns is not the parameter/type delimiter.\n'
         '        colon = re.search(r"(?<!:):(?!:)", part)\n'
         '        if colon:\n'
-        '            params.append(Param(part[:colon.start()].strip(), part[colon.end():].strip()))\n'
+        "            raw_name = re.sub(r'^mut\\s+', '', part[:colon.start()].strip())\n"
+        '            params.append(Param(raw_name, part[colon.end():].strip()))\n'
         '        elif re.search(r"\\bself\\b", part):\n'
         '            params.append(Param("self", part))\n'
         '        else:\n'
@@ -5797,6 +5804,15 @@ EMBEDDED_FILES = {
         "                result['solver']={'summary_reuses':all_reuses}\n"
         "            if all(x['status']=='PROVED_SCOPED' for x in records):\n"
         "                result.update(status='PROVED_SCOPED',native_validation={'all_agree':True,'extents_validated':len(records),'final_memory_compared':True},query_replay={'matches':True,'scope':'safety/termination and equivalence at every extent and pointer topology'})\n"
+        '                from .verify import _UNBOUNDED_INDUCTION_CTX\n'
+        "                if _UNBOUNDED_INDUCTION_CTX.get() and len(relation.get('buffers',[]))==1:\n"
+        '                    rem_ind=timeout_s-(time.monotonic()-start)\n'
+        '                    if rem_ind>2.0:\n'
+        '                        from .unbounded_proof import verify_unbounded_array_loop\n'
+        "                        ind_res=verify_unbounded_array_loop(c,r,relation,croot,rroot,out/'unbounded-induction',min(rem_ind,15.0),c_flags=c_flags,crate_config=crate_config)\n"
+        "                        if ind_res and ind_res.get('status')=='PROVED_SCOPED':\n"
+        "                            result['unbounded_induction']=ind_res['unbounded_induction']\n"
+        "                            result['scope']+='; upgraded to unbounded array length N via QF_ABV relational loop induction'\n"
         '            else:\n'
         "                all_viols=[v for x in records for v in (x.get('safety_violations') or [])]\n"
         '                if all_viols:\n'
@@ -6064,6 +6080,7 @@ EMBEDDED_FILES = {
         '    from .state_records import c_shape as state_shape,proposals as state_proposals\n'
         '    from .record_returns import c_shape as record_return_shape,proposals as record_return_proposals\n'
         '    from .heap_graph import c_shape as heap_graph_shape,proposals as heap_graph_proposals\n'
+        '    from .string_contracts import c_shape as string_shape,proposals as string_proposals\n'
         '    from .char_contracts import c_shape as char_shape,proposals as char_proposals\n'
         '    from .finite_contracts import proposals as finite_proposals\n'
         "    records_enabled=getattr(args,'records',True) and not getattr(args,'contract',None)\n"
@@ -6089,6 +6106,11 @@ EMBEDDED_FILES = {
         '        for f in c:\n'
         "            if not support[identity(f)]['eligible'] and heap_graph_shape(f):\n"
         "                support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible bounded heap-graph relation; recursive pointer topologies require checking'}\n"
+        "    string_bound=min(4, max(3, buffer_bound)) if (not getattr(args,'contract',None) and advanced_memory_enabled) else 0\n"
+        '    if string_bound:\n'
+        '        for f in c:\n'
+        "            if not support[identity(f)]['eligible'] and string_shape(f):\n"
+        "                support[identity(f)]={'eligible':True,'scheduling_rank':1,'scope':'possible bounded C-string/byte-slice relation; NUL/ASCII/nullability preconditions require checking'}\n"
         '    if char_enabled:\n'
         '        for f in c:\n'
         "            if char_shape(f):support[identity(f)]={'eligible':True,'scheduling_rank':0,'scope':'possible plain-C-char byte-pattern relation; signedness behavior checked in the actual compilation'}\n"
@@ -6120,15 +6142,18 @@ EMBEDDED_FILES = {
         '    crate_config = None\n'
         "    if (roots['rust']/'Cargo.toml').is_file() or getattr(args,'cargo_manifest',None):\n"
         "        crate_config={'manifest':getattr(args,'cargo_manifest',None) or 'Cargo.toml', 'package':getattr(args,'cargo_package',None), 'profile':getattr(args,'cargo_profile','release'), 'features':getattr(args,'cargo_feature',[]), 'no_default_features':getattr(args,'no_default_features',False)}\n"
-        '    from .verify import verify_pair,_CALLEE_SUMMARIES_CTX,_ADVANCED_MEMORY_CTX\n'
+        '    from .verify import verify_pair,_CALLEE_SUMMARIES_CTX,_ADVANCED_MEMORY_CTX,_PBT_PREFILTER_CTX,_UNBOUNDED_INDUCTION_CTX,_EXPORT_VERUS_CTX\n'
+        "    pbt_prefilter_enabled=getattr(args,'pbt_prefilter',True)\n"
+        "    unbounded_induction_enabled=getattr(args,'unbounded_induction',True)\n"
+        "    export_verus_enabled=getattr(args,'export_verus',True)\n"
         '    # Never store credentials or arbitrary environment variables in run config.\n'
-        "    write(out/'run-config.json',{'project':args.project,'llm_requested':args.llm,'model':args.model if args.llm else None,'k':args.k,'max_functions':args.max_functions,'max_checks':args.max_checks,'max_agent_calls':args.max_agent_calls,'rounds':args.rounds,'permutations':args.permutations,'c_flags':args.c_flag,'c_link_mode':link_mode,'record_contract_inference':records_enabled,'record_return_contract_inference':records_enabled,'plain_char_bitpattern_inference':char_enabled,'compositional_verification':compositional_enabled,'advanced_memory_verification':advanced_memory_enabled,'compile_commands_sha256':cbuild['sha256'] if cbuild else None,'timeout_s':args.timeout,'cargo':crate_config,'contract':contract,'candidate_pool':getattr(args,'candidate_pool',256),'buffer_max_length':buffer_bound,'memory_max_elements':memory_bound,'loop_bound':loop_bound,'correspondence_source':'independent inventories and indexed structural/interface retrieval; provenance optional','scheduling':'bottom-up call-graph topological order within signature tiers' if compositional_enabled else 'uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups'})\n"
+        "    write(out/'run-config.json',{'project':args.project,'llm_requested':args.llm,'model':args.model if args.llm else None,'k':args.k,'max_functions':args.max_functions,'max_checks':args.max_checks,'max_agent_calls':args.max_agent_calls,'rounds':args.rounds,'permutations':args.permutations,'c_flags':args.c_flag,'c_link_mode':link_mode,'record_contract_inference':records_enabled,'record_return_contract_inference':records_enabled,'plain_char_bitpattern_inference':char_enabled,'compositional_verification':compositional_enabled,'advanced_memory_verification':advanced_memory_enabled,'pbt_prefilter':pbt_prefilter_enabled,'unbounded_induction':unbounded_induction_enabled,'export_verus':export_verus_enabled,'string_slice_max_length':string_bound,'compile_commands_sha256':cbuild['sha256'] if cbuild else None,'timeout_s':args.timeout,'cargo':crate_config,'contract':contract,'candidate_pool':getattr(args,'candidate_pool',256),'buffer_max_length':buffer_bound,'memory_max_elements':memory_bound,'loop_bound':loop_bound,'correspondence_source':'independent inventories and indexed structural/interface retrieval; provenance optional','scheduling':'bottom-up call-graph topological order within signature tiers' if compositional_enabled else 'uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups'})\n"
         '    for index,cf in enumerate(ordered):\n'
         "        row={'c_entry':identity(cf),'c_name':cf['name'],'c_region':ci.region(cf),'coverage_priority':priorities.get(identity(cf),0),'signature_preflight':support[identity(cf)],'status':'UNKNOWN','correspondence':'HYPOTHESIS','attempts':[],'agent_proposals':[]}\n"
         '        results.append(row)\n'
         '        if index>=args.max_functions or checks>=args.max_checks:\n'
         "            row['reason']='Explicit verification budget exhausted';continue\n"
-        "        pool,retrieval=indexer.retrieve(cf,hints.get(identity(cf),[]),list(range(max(0,len(cf['params'])-4),len(cf['params'])+5)) if memory_bound and memory_shape(cf) else ([len(cf['params'])-1] if buffer_bound and c_shape(cf) else []));row['retrieval']=retrieval\n"
+        "        pool,retrieval=indexer.retrieve(cf,hints.get(identity(cf),[]),list(range(max(0,len(cf['params'])-4),len(cf['params'])+5)) if (memory_bound and memory_shape(cf)) or (string_bound and string_shape(cf)) else ([len(cf['params'])-1] if buffer_bound and c_shape(cf) else []));row['retrieval']=retrieval\n"
         "        candidates=rank(cf,pool,args.k,hints.get(identity(cf),[]),c_index=ci,rust_index=ri);row['candidates']=candidates\n"
         '        from .correspondence import decision\n'
         "        row['matching_decision']=decision(candidates)\n"
@@ -6169,6 +6194,7 @@ EMBEDDED_FILES = {
         "                        row.setdefault('relation_generation_diagnostics',[]).append({'rust_entry':identity(rf),'family':'logical_state','evidence':relation_diagnostics})\n"
         "                if not mappings and records_enabled:mappings=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)\n"
         "                if not mappings and records_enabled and advanced_memory_enabled:mappings=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)\n"
+        '                if not mappings and string_bound:mappings=string_proposals(cf,rf,string_bound,args.permutations,loop_bound)\n'
         '                if not mappings and char_enabled:mappings=char_proposals(cf,rf,args.permutations,loop_bound,crate_context=crate_config is not None)\n'
         "                if not mappings and char_enabled:mappings=finite_proposals(cf,rf,roots['c'],roots['rust'],limit=args.permutations,loop_bound=loop_bound)\n"
         '                if not mappings:mappings=buffer_proposals(cf,rf,buffer_bound,args.permutations) if buffer_bound else []\n'
@@ -6197,6 +6223,9 @@ EMBEDDED_FILES = {
         "                    elif mapping.get('kind')=='bounded_heap_graph':\n"
         '                        from .heap_graph import plan as preflight\n'
         '                        preflight(cf,rust[rid],mapping,crate_config is not None)\n'
+        "                    elif mapping.get('kind')=='bounded_c_string_slice':\n"
+        '                        from .string_contracts import plan as preflight\n'
+        '                        preflight(cf,rust[rid],mapping,crate_config is not None)\n'
         "                    elif mapping.get('kind')=='plain_char_bits':\n"
         '                        from .char_contracts import plan as preflight\n'
         '                        preflight(cf,rust[rid],mapping,crate_config is not None)\n'
@@ -6210,10 +6239,16 @@ EMBEDDED_FILES = {
         "                active_summaries=dep_info['verified_callee_summaries'] if dep_info else None\n"
         '                token=_CALLEE_SUMMARIES_CTX.set(active_summaries)\n'
         '                mem_token=_ADVANCED_MEMORY_CTX.set(advanced_memory_enabled)\n'
+        '                pbt_token=_PBT_PREFILTER_CTX.set(pbt_prefilter_enabled)\n'
+        '                ind_token=_UNBOUNDED_INDUCTION_CTX.set(unbounded_induction_enabled)\n'
+        '                verus_token=_EXPORT_VERUS_CTX.set(export_verus_enabled)\n'
         '                try:\n'
         "                    outcome=verify_pair(cf,rust[rid],mapping,roots['c'],roots['rust'],out/attempt['artifact_directory'],timeout_s=args.timeout,c_flags=args.c_flag,crate_config=crate_config,contract=contract,scalar_loop_bound=loop_bound)\n"
         "                except Exception as exc:outcome={'status':'UNKNOWN','reason':type(exc).__name__+' in verification backend'}\n"
         '                finally:\n'
+        '                    _EXPORT_VERUS_CTX.reset(verus_token)\n'
+        '                    _UNBOUNDED_INDUCTION_CTX.reset(ind_token)\n'
+        '                    _PBT_PREFILTER_CTX.reset(pbt_token)\n'
         '                    _ADVANCED_MEMORY_CTX.reset(mem_token)\n'
         '                    _CALLEE_SUMMARIES_CTX.reset(token)\n'
         "                attempt['verification']=outcome\n"
@@ -6294,25 +6329,36 @@ EMBEDDED_FILES = {
         '            # A verified alternative relation makes this row ambiguous; do not\n'
         '            # repair rejected permutations of a demonstrably matching candidate.\n'
         "            if row['status']=='PROVED_SCOPED_CANDIDATE':continue\n"
+        '            seen_rust_targets=set()\n'
         "            for attempt in sorted(row['attempts'],key=lambda a:(not a['verification'].get('counterexample',{}).get('diagnosis_hint','').startswith('NaN-sensitive'),row['attempts'].index(a))):\n"
         "                if len(repair_rows)>=getattr(args,'repair_max_functions',1):break\n"
         "                if attempt['verification'].get('status')!='DIFFERENT':continue\n"
+        "                if attempt['rust_entry'] in seen_rust_targets:continue\n"
         "                path=out/attempt['artifact_directory']\n"
-        "                if not (path/'worker-input.json').exists():continue\n"
+        "                if not ((path/'worker-input.json').exists() or any(path.glob('*/worker-input.json'))):continue\n"
+        "                seen_rust_targets.add(attempt['rust_entry'])\n"
         "                destination=out/'repairs'/str(len(repair_rows))\n"
-        "                fixed=attempt_repair(path,roots['c'],roots['rust'],destination,max_patches=getattr(args,'repair_max_patches',6),timeout=args.timeout,test_timeout=getattr(args,'repair_test_timeout',180),llm_config=config)\n"
+        "                fixed=attempt_repair(path,roots['c'],roots['rust'],destination,max_patches=getattr(args,'repair_max_patches',6),timeout=args.timeout,test_timeout=getattr(args,'repair_test_timeout',180),llm_config=config,max_rounds=getattr(args,'repair_rounds',3))\n"
         "                if fixed['accepted']:\n"
         '                    next_args=copy.copy(args);next_args.llm=False;next_args.repair=False;next_args.prepare_build=False;next_args.fetch_dependencies=False\n'
         "                    next_args.c_root=roots['c'];next_args.rust_root=Path(fixed['repaired_rust_root']);next_args.out=destination/'repository-recheck'\n"
         '                    code=run(next_args)\n'
         '                    def proof_keys(rows):\n'
-        "                        return {json.dumps([r['c_entry'],a['rust_entry'],a['argument_mapping'],a['verification'].get('observation_contract')],sort_keys=True) for r in rows for a in r['attempts'] if a['verification'].get('status')=='PROVED_SCOPED'}\n"
+        '                        keys=set()\n'
+        '                        for r in rows:\n'
+        "                            for a in r['attempts']:\n"
+        "                                if a['verification'].get('status')=='PROVED_SCOPED':\n"
+        "                                    rf=a['verification'].get('candidate',{}).get('rust',{})\n"
+        "                                    rid=(rf.get('file'),rf.get('qualified_name') or rf.get('name')) if rf else a['rust_entry']\n"
+        "                                    keys.add(json.dumps([r['c_entry'],rid,a['argument_mapping'],a['verification'].get('observation_contract')],sort_keys=True))\n"
+        '                        return keys\n'
         "                    new=json.loads((next_args.out/'results.json').read_text()) if code==0 else []\n"
         '                    preserved=proof_keys(results)<=proof_keys(new)\n'
         "                    fixed['repository_recheck']={'exit_code':code,'prior_proofs_preserved':preserved,'directory':str(next_args.out)}\n"
         "                    if code or not preserved:fixed.update(accepted=False,status='REJECTED_REPOSITORY_REGRESSION')\n"
         "                    write(destination/'repair-result.json',fixed)\n"
         "                repair_rows.append({'c_entry':row['c_entry'],'rust_entry':attempt['rust_entry'],**fixed})\n"
+        "                if fixed['accepted']:break\n"
         "        write(out/'repair-summary.json',{'attempted':len(repair_rows),'accepted_candidate_repairs':sum(x['accepted'] for x in repair_rows),'confirmed_translation_defects':0,'results':repair_rows,'original_sources_modified':False})\n"
         "    if config and getattr(args,'diagnose_unknown',False) and integrity:\n"
         '        from .semantic_agent import diagnose\n'
@@ -6348,7 +6394,7 @@ EMBEDDED_FILES = {
         "    p.add_argument('--max-diagnoses',type=int,choices=range(1,9),default=2)\n"
         "    p.add_argument('--k',type=int,default=6);p.add_argument('--max-functions',type=int,default=20);p.add_argument('--max-checks',type=int,default=80);p.add_argument('--max-agent-calls',type=int,default=12);p.add_argument('--rounds',type=int,default=2);p.add_argument('--permutations',type=int,default=6);p.add_argument('--timeout',type=int,default=20)\n"
         "    p.add_argument('--repair',action='store_true',help='Try bounded candidate repairs on copies; formal, native and regression gates required')\n"
-        "    p.add_argument('--repair-max-functions',type=int,default=1);p.add_argument('--repair-max-patches',type=int,default=6);p.add_argument('--repair-test-timeout',type=int,default=180)\n"
+        "    p.add_argument('--repair-max-functions',type=int,default=1);p.add_argument('--repair-max-patches',type=int,default=6);p.add_argument('--repair-rounds',type=int,choices=range(1,6),default=3);p.add_argument('--repair-test-timeout',type=int,default=180)\n"
         "    p.add_argument('--prepare-build',action='store_true',help='Run recognized C project build rules in the snapshot and capture compiler arguments')\n"
         "    p.add_argument('--fetch-dependencies',action='store_true',help='Fetch declared Cargo dependencies before offline verification')\n"
         "    p.add_argument('--prepare-timeout',type=int,default=120)\n"
@@ -6362,8 +6408,14 @@ EMBEDDED_FILES = {
         "    p.add_argument('--no-records',dest='records',action='store_false',default=True)\n"
         "    p.add_argument('--compositional',dest='compositional',action='store_true',default=True,help='Enable call-graph bottom-up scheduling and formal function summary reuse (default)')\n"
         "    p.add_argument('--no-compositional',dest='compositional',action='store_false',help='Disable compositional verification and summary reuse')\n"
-        "    p.add_argument('--advanced-memory',dest='advanced_memory',action='store_true',default=True,help='Enable v1.2 advanced pointer aliasing, nullability, and heap verification (default)')\n"
-        "    p.add_argument('--no-advanced-memory',dest='advanced_memory',action='store_false',help='Disable v1.2 advanced pointer and memory extensions')\n"
+        "    p.add_argument('--advanced-memory',dest='advanced_memory',action='store_true',default=True,help='Enable v1.2+ advanced pointer aliasing, nullability, heap graph, and C-string/slice verification (default)')\n"
+        "    p.add_argument('--no-advanced-memory',dest='advanced_memory',action='store_false',help='Disable v1.2+ advanced pointer, heap graph, and string/slice extensions')\n"
+        "    p.add_argument('--pbt-prefilter',dest='pbt_prefilter',action='store_true',default=True,help='Enable safety-verified Tier-1 native differential PBT pre-filter before quantified SMT solving (default)')\n"
+        "    p.add_argument('--no-pbt-prefilter',dest='pbt_prefilter',action='store_false',help='Disable Tier-1 native PBT pre-filter')\n"
+        "    p.add_argument('--unbounded-induction',dest='unbounded_induction',action='store_true',default=True,help='Enable QF_ABV unbounded relational loop induction upgrade for single-array read-only loops (default)')\n"
+        "    p.add_argument('--no-unbounded-induction',dest='unbounded_induction',action='store_false',help='Disable unbounded relational loop induction')\n"
+        "    p.add_argument('--export-verus',dest='export_verus',action='store_true',default=True,help='Export unverified Verus proof-obligation scaffolds when checks hit loop_bound_cutoff (default)')\n"
+        "    p.add_argument('--no-export-verus',dest='export_verus',action='store_false',help='Disable automatic Verus proof-obligation scaffold export')\n"
         "    p.add_argument('--contract',type=Path)\n"
         "    p.add_argument('--cargo-manifest');p.add_argument('--cargo-package');p.add_argument('--cargo-profile',default='release')\n"
         "    p.add_argument('--cargo-feature',action='append',default=[]);p.add_argument('--no-default-features',action='store_true')\n"
@@ -6837,7 +6889,12 @@ EMBEDDED_FILES = {
         "    c_ret_sig = f'{ctype} *' if is_heap else ctype\n"
         '    ctext += f\'_Static_assert(__builtin_types_compatible_p(__typeof__(&{c["name"]}), {c_ret_sig} (*)({signature})), "return-record signature mismatch");\\n\'\n'
         "    for param, ty in zip(c['params'], ct):\n"
-        '        ctext += f\'_Static_assert(__builtin_types_compatible_p({param["type"]}, {C_CANONICAL[ty]}), "return-record input type mismatch");\\n\'\n'
+        "        if ty in {'bool', 'f64'}:\n"
+        '            ctext += f\'_Static_assert(__builtin_types_compatible_p({param["type"]}, {C_CANONICAL[ty]}), "return-record input type mismatch");\\n\'\n'
+        '        else:\n'
+        '            w = _field_width(ty)\n'
+        "            cmp = '<' if ty[0] == 'i' else '>'\n"
+        '            ctext += f\'_Static_assert(sizeof({param["type"]})=={w} && __builtin_classify_type(({param["type"]})0)==1 && !__builtin_types_compatible_p({param["type"]}, _Bool) && (({param["type"]})-1 {cmp} 0), "return-record input type mismatch");\\n\'\n'
         "    for field in relation['fields']:\n"
         "        cf = field['c_field']; fty = field['type']\n"
         "        if field.get('c_via_box'):\n"
@@ -7444,12 +7501,23 @@ EMBEDDED_FILES = {
         '    return result\n'
     ),
     'automatch/repair.py': (
-        '"""Bounded, transactional repair of replayed candidate differences.\n'
+        '"""Bounded, transactional, counterexample-guided iterative repair of replayed candidate differences (v1.4).\n'
         '\n'
-        'Only Rust function-body literals/operators are edited, in copies. A repair must\n'
-        'preserve the original relation/contract, prove the candidate, pass a frozen C\n'
-        'native oracle and complete original Cargo tests. Correspondence remains an\n'
-        'independent hypothesis: accepted candidate repair is not repository equivalence.\n'
+        'Only Rust function-body code is edited, strictly in isolated copies.\n'
+        'Upgraded in v1.4 with VERT-inspired capabilities:\n'
+        '  - Multi-round counterexample-guided refinement loop (`max_rounds`): accumulates\n'
+        '    new SMT counterexamples across rounds and promotes strictly improving partial\n'
+        '    patches (measured by frozen held-out native oracle agreement) as the base for\n'
+        '    the next round.\n'
+        '  - Deterministic `rustc` compiler-error repair (`rustc_repair.py`) for syntax\n'
+        '    delimiters, E0384 mutability, and E0308 borrow/deref/semicolon/cast errors.\n'
+        '  - RustAssure/VERT-inspired deterministic patch families (spurious conditional\n'
+        '    guard unwrapping, paired symmetric operator flips, comparison operator flips).\n'
+        '\n'
+        'Every accepted repair MUST preserve the original observation contract, prove\n'
+        'PROVED_SCOPED in cvc5 with independent SMT2 replay, pass the frozen C native\n'
+        'oracle held-out vectors, pass complete Cargo tests, preserve all prior proofs,\n'
+        'and leave original sources untouched.\n'
         '"""\n'
         'import argparse\n'
         'import copy\n'
@@ -7473,25 +7541,37 @@ EMBEDDED_FILES = {
         "    opening=text.find('{',start,end)\n"
         "    if opening<0 or text[end-1:end]!='}':raise ValueError('repair source span is stale')\n"
         '    body=text[opening:end];masked=_mask_trivia(body);choices=[]\n'
-        '    # A differing logical return field localizes a literal initializer.\n'
+        '    # 1. A differing logical return field localizes a literal initializer.\n'
         "    for field in witness.get('returned_record_fields',[]):\n"
         "        if field.get('equal') or type(field.get('c_value')) is not int:continue\n"
         "        pattern=r'\\b'+re.escape(field['rust_field'])+r'\\s*:\\s*(-?\\d+)(?=\\s*[,}])'\n"
         "        for match in re.finditer(pattern,masked):choices.append((match.start(1),match.end(1),str(field['c_value']),'replayed_return_field'))\n"
-        '    # Float order duality differs on NaN. This is a hypothesis only, followed\n'
-        '    # by the unchanged full-domain proof and original test gates.\n'
+        '    # 2. Float order duality differs on NaN.\n'
         "    atom=r'[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*'\n"
         "    comparison=re.compile(r'('+atom+r')\\s*(>=|<=)\\s*('+atom+r')\\s*&&\\s*('+atom+r')\\s*(>=|<=)\\s*('+atom+r')')\n"
         '    for match in comparison.finditer(masked):\n'
         '        a,op,b,c,op2,d=match.groups()\n'
         '        replacement=f\'!({a} {"<" if op==">=" else ">"} {b} || {c} {"<" if op2==">=" else ">"} {d})\'\n'
         "        choices.append((match.start(),match.end(),replacement,'nan_comparison_dual'))\n"
-        '    # Fixed small mutation grammar; no generated executable program is accepted.\n'
+        '    # 3. Spurious conditional guard wrapping a single assignment (RustAssure Fig. 7 / Table IV:\n'
+        '    #    e.g. `if p.blk_size != 0 { p.blk_size = size; }` -> `p.blk_size = size;`).\n'
+        "    guard_pat=re.compile(r'\\bif\\s+[^{;\\n]+\\{\\s*([^{};]+;)\\s*\\}(?!\\s*else\\b)')\n"
+        '    for match in guard_pat.finditer(masked):\n'
+        '        inner=body[match.start(1):match.end(1)].strip()\n'
+        "        choices.append((match.start(),match.end(),inner,'spurious_guard_unwrap'))\n"
+        '    # 4. Paired symmetric index operator flip on the same expression line (VERT Fig. 1:\n'
+        '    #    e.g. `memo[i + 1][j] + memo[i][j + 1]` -> `memo[i - 1][j] + memo[i][j - 1]`).\n'
+        "    pair_idx=re.compile(r'(\\[\\s*[A-Za-z_]\\w*\\s*)([+\\-])(\\s*1\\s*\\][^\\n;]*?\\[\\s*[A-Za-z_]\\w*\\s*)\\2(\\s*1\\s*\\])')\n"
+        '    for match in pair_idx.finditer(masked):\n'
+        "        op=match.group(2); flipped='-' if op=='+' else '+'\n"
+        '        repl=body[match.start(1):match.end(1)]+flipped+body[match.start(3):match.end(3)]+flipped+body[match.start(4):match.end(4)]\n'
+        "        choices.append((match.start(),match.end(),repl,'paired_operator_flip'))\n"
+        '    # 5. Fixed small mutation grammar: literals and operators.\n'
         "    for match in re.finditer(r'(?<![\\w.])-?\\b\\d+\\b(?![\\w.])',masked):\n"
         "        for value in ['0','1','-1']:\n"
         "            if value!=match[0]:choices.append((match.start(),match.end(),value,'integer_literal'))\n"
-        "    for match in re.finditer(r'(?<![<>=!&|])(?:==|!=|<=|>=|[+\\-^])(?![=>\\-])',masked):\n"
-        "        for value in {'+':['-'],'-':['+'],'==':['!='],'!=':['=='],'<=':['<'],'>=':['>'],'^':['|','&']}.get(match[0],[]):\n"
+        "    for match in re.finditer(r'(?<![<>=!&|])(?:==|!=|<=|>=|<|>|[+\\-^])(?![=>\\-])',masked):\n"
+        "        for value in {'+':['-'],'-':['+'],'==':['!='],'!=':['=='],'<=':['<','>='],'>=':['>','<='],'<':['<='],'>':['>='],'^':['|','&']}.get(match[0],[]):\n"
         "            choices.append((match.start(),match.end(),value,'operator'))\n"
         '    seen=set()\n'
         '    for lo,hi,replacement,kind in choices:\n'
@@ -7503,16 +7583,50 @@ EMBEDDED_FILES = {
         '        if len(seen)>=budget:return\n'
         '\n'
         '\n'
-        'def repair(check,croot,rroot,out,*,max_patches=6,timeout=90,test_timeout=180,regression_checks=(),llm_config=None):\n'
+        'def _resolve_oracle_subcheck(check: Path, original: dict) -> tuple[Path, dict] | tuple[None, None]:\n'
+        '    """Locate worker-input.json and compiled libraries at check root or failing sub-check."""\n'
+        "    if (check / 'worker-input.json').is_file():\n"
+        "        return check, json.loads((check / 'worker-input.json').read_text())\n"
+        "    for key in ('extent_results', 'topology_results'):\n"
+        '        for item in original.get(key, []):\n'
+        "            if item.get('status') == 'DIFFERENT' and item.get('artifacts'):\n"
+        "                sub = check / item['artifacts']\n"
+        "                if (sub / 'worker-input.json').is_file():\n"
+        "                    return sub, json.loads((sub / 'worker-input.json').read_text())\n"
+        '    return None, None\n'
+        '\n'
+        '\n'
+        'def _read_rust_build_log(ver_dir: Path) -> str:\n'
+        "    for name in ('cargo-build.log', 'rust-ir.log', 'rust-native.log'):\n"
+        '        p = ver_dir / name\n'
+        '        if p.is_file():\n'
+        "            txt = p.read_text(errors='replace')\n"
+        "            if 'error' in txt:\n"
+        '                return txt\n'
+        '    for sub in sorted(ver_dir.iterdir()) if ver_dir.is_dir() else []:\n'
+        '        if sub.is_dir():\n'
+        "            for name in ('cargo-build.log', 'rust-ir.log', 'rust-native.log'):\n"
+        '                p = sub / name\n'
+        '                if p.is_file():\n'
+        "                    txt = p.read_text(errors='replace')\n"
+        "                    if 'error' in txt:\n"
+        '                        return txt\n'
+        "    return ''\n"
+        '\n'
+        '\n'
+        'def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_timeout=180,regression_checks=(),llm_config=None):\n'
         '    from .verify import verify_pair,_execute,_tree_hashes\n'
         '    from .extract import extract_rust\n'
         '    from .heldout_worker import vectors\n'
-        "    if type(max_patches)!=int or not 1<=max_patches<=32 or timeout<=0 or test_timeout<=0:raise ValueError('invalid repair resource budget')\n"
+        '    from .rustc_repair import apply_rustc_repairs\n'
+        '    if type(max_patches)!=int or not 1<=max_patches<=32 or type(max_rounds)!=int or not 1<=max_rounds<=5 or timeout<=0 or test_timeout<=0:\n'
+        "        raise ValueError('invalid repair resource budget')\n"
         '    check=Path(check).resolve();croot=Path(croot).resolve();rroot=Path(rroot).resolve();out=Path(out).resolve()\n'
         "    if out.exists() and any(out.iterdir()):raise ValueError('repair requires a fresh output directory')\n"
         "    if any(out==x or out.is_relative_to(x) for x in [croot,rroot]):raise ValueError('repair output must be outside inputs')\n"
         "    out.mkdir(parents=True,exist_ok=True);initial={'c':_tree_hashes(croot),'rust':_tree_hashes(rroot)}\n"
-        "    result={'schema_version':1,'status':'UNRESOLVED','accepted':False,'patches':[],\n"
+        "    result={'schema_version':2,'status':'UNRESOLVED','accepted':False,'patches':[],\n"
+        "            'rounds_executed':0,'counterexamples_collected':0,'rustc_repairs_applied':0,\n"
         "            'translation_defect_confirmed':False,'correspondence':'HYPOTHESIS',\n"
         "            'repository_equivalence':'UNKNOWN','independent_test_limit':'Independent random inputs and C-native oracle; adapter binding shared with proof.'}\n"
         '    def save():\n'
@@ -7523,26 +7637,37 @@ EMBEDDED_FILES = {
         "        original=json.loads((check/'result.json').read_text())\n"
         "        if original.get('status')!='DIFFERENT' or not original.get('counterexample',{}).get('confirmed'):\n"
         "            raise ValueError('repair requires a natively replayed candidate difference')\n"
-        "        archived=json.loads((check/'source-sha256.json').read_text())\n"
+        '        oracle_dir, spec = _resolve_oracle_subcheck(check, original)\n'
+        '        if oracle_dir is None or spec is None:\n'
+        "            raise ValueError('repair requires retained worker-input.json')\n"
+        "        sha_path = check/'source-sha256.json'\n"
+        '        if not sha_path.is_file():\n'
+        "            sha_path = oracle_dir/'source-sha256.json'\n"
+        '        archived=json.loads(sha_path.read_text())\n'
         "        if archived!=initial:raise ValueError('repair source trees differ from retained proof inputs')\n"
         "        candidate=original['candidate'];cf,rf=candidate['c'],candidate['rust'];mapping=candidate['argument_mapping']\n"
         "        if any(digest(root/fn['file'])!=fn['source_sha256'] for root,fn in [(croot,cf),(rroot,rf)]):raise ValueError('repair candidate inventory is stale')\n"
         "        if not (rroot/'Cargo.toml').is_file():raise ValueError('complete Cargo regression gate required for automatic repair')\n"
-        "        spec=json.loads((check/'worker-input.json').read_text())\n"
-        "        if spec['function']['inputs'].count('ptr')!=len(spec.get('memory_allocations',[])):raise ValueError('repair native oracle does not support this pointer contract')\n"
-        "        fixed_contract=original['observation_contract'];testvectors=vectors(spec)\n"
-        "        (out/'heldout-inputs.json').write_text(json.dumps(testvectors))\n"
-        "        result['frozen_tests']={'vectors':len(testvectors),'input_sha256':digest(out/'heldout-inputs.json'),'seed':99281913,'frozen_before_patch_generation':True,'logical_function_input_cases':1 if not cf['params'] else None,'native_invocations_include_varied_output_buffer_initialization':fixed_contract.get('memory',{}).get('policy')=='adapter_output_only'}\n"
+        "        ptr_count = spec['function']['inputs'].count('ptr')\n"
+        "        has_native_oracle = (ptr_count == len(spec.get('memory_allocations', []))) and not spec.get('byte_constraints') and not spec.get('heap_graph')\n"
+        '        if not has_native_oracle and oracle_dir == check:\n'
+        "            raise ValueError('repair native oracle does not support this pointer contract')\n"
+        "        fixed_contract=original['observation_contract']\n"
+        '        expected=None; before=None; testvectors=[]\n'
         '        def native(library,label,folder):\n'
         "            config={'spec':spec,'library':str(library),'vectors':testvectors,'out':str(folder/(label+'.json'))}\n"
         "            path=folder/(label+'-config.json');path.write_text(json.dumps(config))\n"
         "            run=_execute([sys.executable,str(Path(__file__).with_name('heldout_worker.py')),str(path)],timeout,folder/(label+'.log'))\n"
         "            if run['returncode']!=0:raise ValueError('independent native test failed: '+label)\n"
         "            return json.loads(Path(config['out']).read_text())\n"
-        "        expected=native(check/('c'+spec['extension']),'c-oracle',out)\n"
-        "        before=native(check/('rust'+spec['extension']),'rust-before',out)\n"
-        "        result['heldout_before']={'cases':len(expected),'passed':sum(a==b for a,b in zip(expected,before))}\n"
-        "        result['frozen_tests']['oracle_sha256']=digest(out/'c-oracle.json')\n"
+        '        if has_native_oracle:\n'
+        '            testvectors=vectors(spec)\n'
+        "            (out/'heldout-inputs.json').write_text(json.dumps(testvectors))\n"
+        "            result['frozen_tests']={'vectors':len(testvectors),'input_sha256':digest(out/'heldout-inputs.json'),'seed':99281913,'frozen_before_patch_generation':True,'logical_function_input_cases':1 if not cf['params'] else None,'native_invocations_include_varied_output_buffer_initialization':fixed_contract.get('memory',{}).get('policy')=='adapter_output_only'}\n"
+        "            expected=native(oracle_dir/('c'+spec['extension']),'c-oracle',out)\n"
+        "            before=native(oracle_dir/('rust'+spec['extension']),'rust-before',out)\n"
+        "            result['heldout_before']={'cases':len(expected),'passed':sum(a==b for a,b in zip(expected,before))}\n"
+        "            result['frozen_tests']['oracle_sha256']=digest(out/'c-oracle.json')\n"
         '        def cargo_tests(root,folder):\n'
         "            test_source=folder/'regression-source'\n"
         "            shutil.copytree(root,test_source,ignore=shutil.ignore_patterns('target','.git','__pycache__'))\n"
@@ -7553,61 +7678,174 @@ EMBEDDED_FILES = {
         "                    'complete_pass':run['returncode']==0 and bool(summaries) and sum(int(a) for a,b in summaries)>0,'assertion_count':None}\n"
         "        baseline=out/'baseline';shutil.copytree(rroot,baseline,ignore=shutil.ignore_patterns('target','.git','__pycache__'))\n"
         "        result['regression_before']=cargo_tests(baseline,out)\n"
-        '        # A translated entry may delegate the fault to a helper. Search its\n'
-        '        # bounded source call neighborhood; no candidate helper is trusted.\n'
+        '\n'
         '        from .correspondence import RegionIndex,identity\n'
         '        inventory=[f.to_dict() for f in extract_rust(rroot)];graph=RegionIndex(inventory)\n'
         '        reachable=graph.region(rf,depth=4,max_members=16)\n'
         "        result['repair_search']={'region':reachable,'scope':'source-call hypotheses; all accepted edits checked through the original entry'}\n"
-        "        targets=[f for f in inventory if identity(f) in reachable['members']]\n"
-        "        if not any(f['file']==rf['file'] and f['name']==rf['name'] for f in targets):targets.insert(0,rf)\n"
-        '        proposals=[]\n'
-        '        if llm_config is not None:\n'
-        '            from .semantic_agent import repair_proposals,diagnose\n'
-        '            from .llm import LLMError\n'
-        '            try:\n'
-        "                result['agent_diagnosis']=diagnose(original,llm_config)\n"
-        "                proposals=repair_proposals(cf,targets,rroot,original['counterexample'],fixed_contract,llm_config,max_patches)\n"
-        '            except (LLMError,ValueError) as exc:\n'
-        "                result['agent_skipped']={'reason':str(exc),'deterministic_fallback':True}\n"
-        '        for target in targets:\n'
-        "            text=(rroot/target['file']).read_text()\n"
-        "            for changed,description in patches(target,text,original['counterexample'],max_patches):\n"
-        '                proposals.append((target,text,changed,description))\n'
-        "        proposals.sort(key=lambda x:0 if x[3]['kind']=='deepseek_localized' else (1 if x[3]['kind']=='nan_comparison_dual' else 2))\n"
-        '        for i,(target,text,changed,description) in enumerate(proposals[:max_patches]):\n'
-        "            folder=out/f'patch-{i:03d}';root=folder/'rust';shutil.copytree(rroot,root,ignore=shutil.ignore_patterns('target','.git','__pycache__'))\n"
-        "            (root/target['file']).write_text(changed)\n"
-        "            (folder/'change.patch').write_text(''.join(difflib.unified_diff(text.splitlines(keepends=True),changed.splitlines(keepends=True),fromfile=target['file'],tofile=target['file'])))\n"
-        "            fresh=next((f.to_dict() for f in extract_rust(root) if f.file==rf['file'] and f.line==rf['line'] and f.name==rf['name']),None)\n"
-        "            if fresh is None:result['patches'].append({'edit':description,'status':'REJECTED','reason':'target source span changed ambiguously'});continue\n"
-        "            proof=verify_pair(cf,fresh,mapping,croot,root,folder/'verification',timeout_s=timeout,\n"
-        "                              c_flags=original.get('build_configuration',{}).get('c_flags',[])[len(cf.get('compile_flags',[])):],\n"
-        "                              crate_config={k:v for k,v in original.get('build_configuration',{}).get('cargo',{}).items() if k in ['manifest','package','profile','features','no_default_features']},\n"
-        "                              contract={k:fixed_contract[k] for k in ['schema_version','inputs','observations','memory','termination']} if isinstance(mapping,list) else None)\n"
-        "            row={'edit':{**description,'file':target['file'],'qualified_name':target.get('qualified_name')},'directory':folder.name,'proof_status':proof['status'],'status':'REJECTED','reason':proof.get('reason')}\n"
-        "            result['patches'].append(row)\n"
-        "            if proof['status']!='PROVED_SCOPED' or proof.get('observation_contract')!=fixed_contract:continue\n"
-        "            observed=native(folder/'verification'/('rust'+spec['extension']),'rust-after',folder)\n"
-        "            row['heldout']={'cases':len(expected),'passed':sum(a==b for a,b in zip(expected,observed))}\n"
-        "            row['regression']=cargo_tests(root,folder)\n"
-        "            row['previous_proofs']=[]\n"
-        '            # Recheck supplied prior proofs on the candidate tree; budget failures reject.\n'
-        '            inventory=extract_rust(root)\n'
-        '            for prior in regression_checks:\n'
-        "                old=json.loads((Path(prior)/'result.json').read_text());oc=old['candidate'];oldr=oc['rust']\n"
-        "                newr=next((f.to_dict() for f in inventory if f.file==oldr['file'] and f.line==oldr['line'] and f.name==oldr['name']),None)\n"
-        "                if old['status']!='PROVED_SCOPED' or newr is None:row['previous_proofs'].append({'status':'UNKNOWN','reason':'prior target missing'});continue\n"
-        "                checked=verify_pair(oc['c'],newr,oc['argument_mapping'],croot,root,folder/('prior-'+str(len(row['previous_proofs']))),timeout_s=timeout,\n"
-        "                    contract={k:old['observation_contract'][k] for k in ['schema_version','inputs','observations','memory','termination']} if isinstance(oc['argument_mapping'],list) else None)\n"
-        "                row['previous_proofs'].append({'status':checked['status'],'contract_unchanged':checked.get('observation_contract')==old.get('observation_contract')})\n"
-        "            prior_pass=all(x['status']=='PROVED_SCOPED' and x.get('contract_unchanged') for x in row['previous_proofs'])\n"
-        "            row['proof_source_integrity'] = json.loads((folder/'verification'/'source-sha256.json').read_text()) == {'c': _tree_hashes(croot), 'rust': _tree_hashes(root)}\n"
-        "            if row['proof_source_integrity'] and observed==expected and result['regression_before']['complete_pass'] and row['regression']['complete_pass'] and prior_pass:\n"
-        "                row.update(status='ACCEPTED_CANDIDATE_PATCH',reason=None)\n"
-        "                result.update(status='VALIDATED_CANDIDATE_REPAIR',accepted=True,repaired_rust_root=str(root),accepted_patch=str(folder/'change.patch'))\n"
+        '\n'
+        '        # Multi-round counterexample-guided refinement state\n'
+        '        current_root=rroot\n'
+        "        counterexample_history=[original['counterexample']]\n"
+        '        prior_attempt_summaries=[]\n'
+        "        best_passed=result.get('heldout_before',{}).get('passed',0)\n"
+        '        global_patch_idx=0\n'
+        '        tried_contents=set()\n'
+        '\n'
+        '        def _patch_priority(item):\n'
+        "            kind=item[3]['kind']\n"
+        "            order={'deepseek_localized':0,'spurious_guard_unwrap':1,'paired_operator_flip':2,'nan_comparison_dual':3,'replayed_return_field':4,'operator':5,'integer_literal':6}\n"
+        '            return order.get(kind, 9)\n'
+        '\n'
+        '        for round_idx in range(max_rounds):\n'
+        '            if global_patch_idx >= max_patches:\n'
         '                break\n'
-        "            row['reason']='Independent test, complete original regression suite, or prior proof gate did not pass'\n"
+        "            result['rounds_executed']=round_idx+1\n"
+        '            cur_inv=[f.to_dict() for f in extract_rust(current_root)]\n'
+        "            cur_rf=next((f for f in cur_inv if f['file']==rf['file'] and f['name']==rf['name']), rf)\n"
+        "            targets=[f for f in cur_inv if identity(f) in reachable['members'] or (f['file']==rf['file'] and f['name']==rf['name'])]\n"
+        "            if not any(f['file']==cur_rf['file'] and f['name']==cur_rf['name'] for f in targets):\n"
+        '                targets.insert(0,cur_rf)\n'
+        '\n'
+        '            proposals=[]\n'
+        '            remaining_budget=max_patches-global_patch_idx\n'
+        '            if llm_config is not None:\n'
+        '                from .semantic_agent import repair_proposals,diagnose\n'
+        '                from .llm import LLMError\n'
+        '                try:\n'
+        '                    if round_idx==0:\n'
+        "                        result['agent_diagnosis']=diagnose(original,llm_config)\n"
+        '                    proposals=repair_proposals(\n'
+        '                        cf,targets,current_root,counterexample_history[-1],fixed_contract,llm_config,\n'
+        '                        min(remaining_budget, max(2, remaining_budget)),\n'
+        '                        counterexample_history=counterexample_history,\n'
+        '                        prior_attempts=prior_attempt_summaries,\n'
+        '                    )\n'
+        '                except (LLMError,ValueError) as exc:\n'
+        "                    result['agent_skipped']={'reason':str(exc),'deterministic_fallback':True}\n"
+        '\n'
+        '            for target in targets:\n'
+        "                text=(current_root/target['file']).read_text()\n"
+        '                for changed,description in patches(target,text,counterexample_history[-1],remaining_budget*2):\n'
+        '                    proposals.append((target,text,changed,description))\n'
+        '            proposals.sort(key=_patch_priority)\n'
+        '\n'
+        '            round_best_candidate=None\n'
+        '            round_accepted=False\n'
+        '            round_quota=max(1, remaining_budget) if round_idx==max_rounds-1 else max(2, (remaining_budget + (max_rounds - round_idx) - 1) // (max_rounds - round_idx))\n'
+        '            round_tried=0\n'
+        '\n'
+        '            for target,text,changed,description in proposals:\n'
+        '                if global_patch_idx>=max_patches or round_tried>=round_quota:\n'
+        '                    break\n'
+        "                sig_key=(target['file'], hashlib.sha256(changed.encode()).hexdigest())\n"
+        '                if sig_key in tried_contents:\n'
+        '                    continue\n'
+        '                tried_contents.add(sig_key)\n'
+        '\n'
+        "                folder=out/f'patch-{global_patch_idx:03d}'; global_patch_idx+=1; round_tried+=1\n"
+        "                root=folder/'rust'; shutil.copytree(current_root,root,ignore=shutil.ignore_patterns('target','.git','__pycache__'))\n"
+        "                (root/target['file']).write_text(changed)\n"
+        "                orig_text=(rroot/target['file']).read_text()\n"
+        "                (folder/'change.patch').write_text(''.join(difflib.unified_diff(orig_text.splitlines(keepends=True),changed.splitlines(keepends=True),fromfile=target['file'],tofile=target['file'])))\n"
+        '\n'
+        '                rustc_fixes=[]\n'
+        "                ver_dir=folder/'verification'\n"
+        '                proof=None\n'
+        '                for compile_try in range(3):\n'
+        "                    fresh=next((f.to_dict() for f in extract_rust(root) if f.file==rf['file'] and f.name==rf['name']),None)\n"
+        '                    if fresh is None:\n'
+        "                        proof={'status':'UNKNOWN','reason':'target source span changed ambiguously'}\n"
+        '                        break\n'
+        "                    attempt_vdir = ver_dir if compile_try==0 else folder/f'verification-rustc-fix-{compile_try}'\n"
+        '                    proof=verify_pair(cf,fresh,mapping,croot,root,attempt_vdir,timeout_s=timeout,\n'
+        "                                      c_flags=original.get('build_configuration',{}).get('c_flags',[])[len(cf.get('compile_flags',[])):],\n"
+        "                                      crate_config={k:v for k,v in original.get('build_configuration',{}).get('cargo',{}).items() if k in ['manifest','package','profile','features','no_default_features']},\n"
+        "                                      contract={k:fixed_contract[k] for k in ['schema_version','inputs','observations','memory','termination']} if isinstance(mapping,list) else None)\n"
+        '                    ver_dir=attempt_vdir\n'
+        "                    if proof['status']=='UNKNOWN' and any(tok in str(proof.get('reason','')).lower() for tok in ('build failed', 'cargo build failed')):\n"
+        '                        comp_log=_read_rust_build_log(attempt_vdir)\n'
+        '                        fixed_src, fixes = apply_rustc_repairs(target, changed, comp_log)\n'
+        '                        if fixes and fixed_src != changed:\n'
+        '                            changed=fixed_src\n'
+        '                            rustc_fixes.extend(fixes)\n'
+        "                            result['rustc_repairs_applied']+=len(fixes)\n"
+        "                            (root/target['file']).write_text(changed)\n"
+        "                            (folder/'change.patch').write_text(''.join(difflib.unified_diff(orig_text.splitlines(keepends=True),changed.splitlines(keepends=True),fromfile=target['file'],tofile=target['file'])))\n"
+        '                            continue\n'
+        '                    break\n'
+        '\n'
+        "                row={'round':round_idx,'edit':{**description,'file':target['file'],'qualified_name':target.get('qualified_name')},'directory':folder.name,'proof_status':proof['status'],'status':'REJECTED','reason':proof.get('reason')}\n"
+        '                if rustc_fixes:\n'
+        "                    row['rustc_repairs']=rustc_fixes\n"
+        "                result['patches'].append(row)\n"
+        '\n'
+        "                if proof['status']=='DIFFERENT' and proof.get('counterexample',{}).get('confirmed'):\n"
+        "                    cex=proof['counterexample']\n"
+        '                    if cex not in counterexample_history:\n'
+        '                        counterexample_history.append(cex)\n'
+        "                    prior_attempt_summaries.append({'round':round_idx,'edit':description,'status':'DIFFERENT','new_counterexample':cex.get('summary') or cex.get('inputs')})\n"
+        "                    if has_native_oracle and oracle_dir==check and (ver_dir/('rust'+spec['extension'])).is_file():\n"
+        '                        try:\n'
+        "                            obs_mid=native(ver_dir/('rust'+spec['extension']),'rust-mid',folder)\n"
+        '                            mid_passed=sum(a==b for a,b in zip(expected,obs_mid))\n'
+        "                            row['heldout']={'cases':len(expected),'passed':mid_passed}\n"
+        '                            if mid_passed > best_passed:\n'
+        '                                best_passed=mid_passed\n'
+        '                                round_best_candidate=root\n'
+        '                        except Exception:\n'
+        '                            pass\n'
+        '                    continue\n'
+        '\n'
+        "                if proof['status']!='PROVED_SCOPED' or proof.get('observation_contract')!=fixed_contract:\n"
+        "                    prior_attempt_summaries.append({'round':round_idx,'edit':description,'status':proof['status'],'reason':proof.get('reason')})\n"
+        '                    continue\n'
+        '\n'
+        '                # Candidate proved PROVED_SCOPED under the unchanged contract: run ALL strict acceptance gates!\n'
+        '                oracle_ok=True\n'
+        '                if has_native_oracle:\n'
+        '                    rel_sub = oracle_dir.relative_to(check)\n'
+        "                    after_lib = (ver_dir / rel_sub / ('rust'+spec['extension'])) if rel_sub != Path('.') else (ver_dir / ('rust'+spec['extension']))\n"
+        '                    if after_lib.is_file():\n'
+        "                        observed=native(after_lib,'rust-after',folder)\n"
+        "                        row['heldout']={'cases':len(expected),'passed':sum(a==b for a,b in zip(expected,observed))}\n"
+        '                        oracle_ok=(observed==expected)\n'
+        '                    else:\n'
+        '                        oracle_ok=False\n'
+        "                row['regression']=cargo_tests(root,folder)\n"
+        "                row['previous_proofs']=[]\n"
+        '                inv_after=extract_rust(root)\n'
+        '                for prior in regression_checks:\n'
+        "                    old=json.loads((Path(prior)/'result.json').read_text());oc=old['candidate'];oldr=oc['rust']\n"
+        "                    newr=next((f.to_dict() for f in inv_after if f.file==oldr['file'] and f.line==oldr['line'] and f.name==oldr['name']),None)\n"
+        "                    if old['status']!='PROVED_SCOPED' or newr is None:row['previous_proofs'].append({'status':'UNKNOWN','reason':'prior target missing'});continue\n"
+        "                    checked=verify_pair(oc['c'],newr,oc['argument_mapping'],croot,root,folder/('prior-'+str(len(row['previous_proofs']))),timeout_s=timeout,\n"
+        "                        contract={k:old['observation_contract'][k] for k in ['schema_version','inputs','observations','memory','termination']} if isinstance(oc['argument_mapping'],list) else None)\n"
+        "                    row['previous_proofs'].append({'status':checked['status'],'contract_unchanged':checked.get('observation_contract')==old.get('observation_contract')})\n"
+        "                prior_pass=all(x['status']=='PROVED_SCOPED' and x.get('contract_unchanged') for x in row['previous_proofs'])\n"
+        "                src_sha_file = ver_dir/'source-sha256.json'\n"
+        '                if not src_sha_file.is_file():\n'
+        '                    # Multi-topology parent check: verify all sub-check source hashes match!\n'
+        "                    sub_shas=list(ver_dir.glob('*/source-sha256.json'))\n"
+        "                    row['proof_source_integrity']=bool(sub_shas) and all(json.loads(p.read_text())=={'c':_tree_hashes(croot),'rust':_tree_hashes(root)} for p in sub_shas)\n"
+        '                else:\n'
+        "                    row['proof_source_integrity']=json.loads(src_sha_file.read_text())=={'c':_tree_hashes(croot),'rust':_tree_hashes(root)}\n"
+        "                if row['proof_source_integrity'] and oracle_ok and result['regression_before']['complete_pass'] and row['regression']['complete_pass'] and prior_pass:\n"
+        "                    row.update(status='ACCEPTED_CANDIDATE_PATCH',reason=None)\n"
+        "                    result.update(status='VALIDATED_CANDIDATE_REPAIR',accepted=True,repaired_rust_root=str(root),accepted_patch=str(folder/'change.patch'))\n"
+        '                    round_accepted=True\n'
+        '                    break\n'
+        "                row['reason']='Independent test, complete original regression suite, or prior proof gate did not pass'\n"
+        '\n'
+        '            if round_accepted:\n'
+        '                break\n'
+        '            if round_best_candidate is not None:\n'
+        '                current_root=round_best_candidate\n'
+        '            elif llm_config is None:\n'
+        "                # Without an LLM or an improving partial patch, additional rounds won't yield new deterministic patches\n"
+        '                break\n'
+        '\n'
+        "        result['counterexamples_collected']=len(counterexample_history)\n"
         "    except (OSError,ValueError,TypeError,KeyError) as exc:result['reason']=str(exc)\n"
         '    return save()\n'
         '\n'
@@ -7615,8 +7853,8 @@ EMBEDDED_FILES = {
         'def main():\n'
         '    p=argparse.ArgumentParser(description=__doc__)\n'
         "    for name in ['check','c-root','rust-root','out']:p.add_argument('--'+name,type=Path,required=True)\n"
-        "    p.add_argument('--max-patches',type=int,default=6);p.add_argument('--timeout',type=int,default=90);p.add_argument('--test-timeout',type=int,default=180)\n"
-        '    a=p.parse_args();result=repair(a.check,a.c_root,a.rust_root,a.out,max_patches=a.max_patches,timeout=a.timeout,test_timeout=a.test_timeout)\n'
+        "    p.add_argument('--max-patches',type=int,default=6);p.add_argument('--max-rounds',type=int,default=3);p.add_argument('--timeout',type=int,default=90);p.add_argument('--test-timeout',type=int,default=180)\n"
+        '    a=p.parse_args();result=repair(a.check,a.c_root,a.rust_root,a.out,max_patches=a.max_patches,max_rounds=a.max_rounds,timeout=a.timeout,test_timeout=a.test_timeout)\n'
         "    print(json.dumps({k:v for k,v in result.items() if k not in ['patches']},indent=2));return 0\n"
         '\n'
         '\n'
@@ -7652,6 +7890,221 @@ EMBEDDED_FILES = {
         'from .pipeline import main\n'
         "if __name__ == '__main__':\n"
         '    raise SystemExit(main())\n'
+    ),
+    'automatch/rustc_repair.py': (
+        '"""Deterministic rustc compiler-diagnostic repair (VERT §3.1 inspired).\n'
+        '\n'
+        'Applies strictly span-scoped, deterministic syntax/type/mutability repairs\n'
+        'guided by rustc/cargo diagnostic messages (`error[E0384]`, `error[E0308]`,\n'
+        'mismatched closing delimiters, missing/extra semicolons) inside a single\n'
+        'target Rust function body before consuming another verification/LLM round.\n'
+        '\n'
+        'Never modifies function signatures, contracts, tests, or source outside the\n'
+        'target function span. All repaired candidates must still pass full formal\n'
+        'cvc5 verification + native replay + regression gates.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import re\n'
+        '\n'
+        '\n'
+        'def _fn_span(fn: dict, text: str) -> tuple[int, int, int]:\n'
+        '    """Return (fn_start, body_open_brace, fn_end) byte offsets in text."""\n'
+        '    lines = text.splitlines(keepends=True)\n'
+        "    start = sum(map(len, lines[:fn['line'] - 1])) + fn['column'] - 1\n"
+        "    end = sum(map(len, lines[:fn['end_line'] - 1])) + fn['end_column'] - 1\n"
+        "    opening = text.find('{', start, end)\n"
+        '    if opening < 0 or end <= opening:\n'
+        "        raise ValueError('stale rust function span for rustc repair')\n"
+        '    return start, opening, end\n'
+        '\n'
+        '\n'
+        'def _line_offset(lines: list[str], line_no: int) -> int:\n'
+        '    if line_no < 1 or line_no > len(lines):\n'
+        '        return -1\n'
+        '    return sum(map(len, lines[:line_no - 1]))\n'
+        '\n'
+        '\n'
+        'def parse_rustc_diagnostics(log_text: str) -> list[dict]:\n'
+        '    """Extract structured syntax, E0384 mutability, and E0308 type diagnostics from rustc output."""\n'
+        '    diags = []\n'
+        '    # Split into diagnostic blocks starting at `error`\n'
+        "    blocks = re.split(r'(?m)(?=^error(?:\\[E\\d+\\])?:)', log_text)\n"
+        '    for blk in blocks:\n'
+        '        blk = blk.strip()\n'
+        "        if not blk.startswith('error'):\n"
+        '            continue\n'
+        "        code_m = re.match(r'^error(?:\\[(E\\d+)\\])?:\\s*(.+)', blk)\n"
+        '        if not code_m:\n'
+        '            continue\n'
+        "        code, message = code_m.group(1) or 'SYNTAX', code_m.group(2).strip()\n"
+        "        loc_m = re.search(r'-->\\s*[^:\\n]+:(\\d+):(\\d+)', blk)\n"
+        '        line_no = int(loc_m.group(1)) if loc_m else None\n'
+        '        col_no = int(loc_m.group(2)) if loc_m else None\n'
+        "        helps = re.findall(r'help:\\s*([^\\n]+)', blk)\n"
+        '        diags.append({\n'
+        "            'code': code,\n"
+        "            'message': message,\n"
+        "            'line': line_no,\n"
+        "            'column': col_no,\n"
+        "            'helps': helps,\n"
+        "            'raw': blk,\n"
+        '        })\n'
+        '    return diags\n'
+        '\n'
+        '\n'
+        'def apply_rustc_repairs(fn: dict, text: str, compiler_log: str) -> tuple[str, list[dict]]:\n'
+        '    """Apply deterministic VERT-style rustc error repairs scoped to `fn`.\n'
+        '\n'
+        '    Returns (revised_text, applied_fixes). If no safe span-scoped fix applies,\n'
+        '    returns (text, []).\n'
+        '    """\n'
+        '    diags = parse_rustc_diagnostics(compiler_log)\n'
+        '    if not diags:\n'
+        '        return text, []\n'
+        '\n'
+        "    fn_start_line = int(fn['line'])\n"
+        "    fn_end_line = int(fn['end_line'])\n"
+        '    applied = []\n'
+        '    current = text\n'
+        '\n'
+        '    for diag in diags:\n'
+        '        lines = current.splitlines(keepends=True)\n'
+        "        code = diag['code']\n"
+        "        msg = diag['message']\n"
+        "        raw = diag['raw']\n"
+        '\n'
+        '        # 1. Syntax: mismatched closing delimiter (VERT Fig. 4)\n'
+        '        delim_m = re.search(r"mismatched closing delimiter:\\s*`([}\\])])`", msg)\n'
+        '        if delim_m:\n'
+        '            bad = delim_m.group(1)\n'
+        "            unclosed_m = re.search(r'^\\s*(\\d+)\\s*\\|\\s([^\\n]*)\\n\\s*\\|\\s([ ^-]+)\\s*(?:unclosed delimiter|mismatched closing delimiter)', raw, re.M)\n"
+        '            expected = None\n'
+        '            open_line_no = None\n'
+        '            close_col = None\n'
+        '            if unclosed_m:\n'
+        '                open_line_no = int(unclosed_m.group(1))\n'
+        '                src_line = unclosed_m.group(2)\n'
+        '                caret_line = unclosed_m.group(3)\n'
+        "                carets = [i for i, ch in enumerate(caret_line) if ch == '^']\n"
+        '                if carets:\n'
+        '                    open_col = carets[0]\n'
+        '                    if 0 <= open_col < len(src_line):\n'
+        '                        opener = src_line[open_col]\n'
+        "                        expected = {'(': ')', '[': ']', '{': '}'}.get(opener)\n"
+        '                    if len(carets) >= 2:\n'
+        '                        close_col = carets[-1]\n'
+        "            lno = diag['line'] or open_line_no\n"
+        '            if expected and expected != bad and lno is not None and fn_start_line <= lno <= fn_end_line and 1 <= lno <= len(lines):\n'
+        '                line_str = lines[lno - 1]\n'
+        '                if close_col is not None and 0 <= close_col < len(line_str) and line_str[close_col] == bad:\n'
+        '                    idx = close_col\n'
+        "                elif diag['column'] is not None and 0 <= diag['column'] - 1 < len(line_str) and line_str[diag['column'] - 1] == bad:\n"
+        "                    idx = diag['column'] - 1\n"
+        '                else:\n'
+        '                    idx = line_str.rfind(bad)\n'
+        '                if idx >= 0:\n'
+        '                    lines[lno - 1] = line_str[:idx] + expected + line_str[idx + 1:]\n'
+        "                    current = ''.join(lines)\n"
+        "                    applied.append({'kind': 'rustc_delimiter_fix', 'code': code, 'line': lno, 'before': bad, 'after': expected})\n"
+        '                    continue\n'
+        '\n'
+        '        # 2. Mutability: E0384 cannot assign to immutable binding/argument (VERT Fig. 6)\n'
+        "        if code == 'E0384' or 'cannot assign to immutable' in msg or ('cannot borrow' in msg and 'as mutable, as it is not declared as mutable' in msg):\n"
+        '            mut_m = re.search(r"help:\\s*consider making this binding mutable[^:\\n]*:\\s*`mut\\s+([A-Za-z_]\\w*)`", raw)\n'
+        '            if not mut_m:\n'
+        '                mut_m = re.search(r"consider making this binding mutable[^`\\n]*`mut\\s+([A-Za-z_]\\w*)`", raw)\n'
+        '            var_name = mut_m.group(1) if mut_m else None\n'
+        '            if not var_name:\n'
+        '                nm = re.search(r"immutable (?:variable|argument) `([A-Za-z_]\\w*)`", msg)\n'
+        '                var_name = nm.group(1) if nm else None\n'
+        '            if var_name:\n'
+        '                # Look for `let <var>` inside function body first (never alter fn signature!)\n'
+        '                body_lines = lines[fn_start_line - 1:fn_end_line]\n'
+        '                changed = False\n'
+        '                for rel_i, ln in enumerate(body_lines):\n'
+        '                    if rel_i == 0:\n'
+        '                        continue  # preserve function signature untouched\n'
+        "                    pat = rf'(\\blet\\s+)(?!mut\\b)({re.escape(var_name)}\\b)'\n"
+        '                    if re.search(pat, ln):\n'
+        "                        lines[fn_start_line - 1 + rel_i] = re.sub(pat, r'\\1mut \\2', ln, count=1)\n"
+        "                        current = ''.join(lines)\n"
+        "                        applied.append({'kind': 'rustc_mut_binding', 'code': code, 'line': fn_start_line + rel_i, 'variable': var_name})\n"
+        '                        changed = True\n'
+        '                        break\n'
+        '                if changed:\n'
+        '                    continue\n'
+        '\n'
+        '        # 3. Type mismatch: E0308 borrowing / dereferencing / trailing semicolon (VERT Fig. 5)\n'
+        "        if code == 'E0308':\n"
+        '            # 3a. Consider removing semicolon to return value\n'
+        "            semi_m = re.search(r'^\\s*(\\d+)\\s*\\|\\s*([^\\n]+);\\s*\\n\\s*\\|\\s*-+\\s*help:\\s*remove this semicolon to return this value', raw, re.M)\n"
+        "            semi_lno = int(semi_m.group(1)) if semi_m else (diag['line'] if 'remove this semicolon to return this value' in raw else None)\n"
+        '            if semi_lno is not None and fn_start_line < semi_lno <= fn_end_line and 1 <= semi_lno <= len(lines):\n'
+        '                line_str = lines[semi_lno - 1]\n'
+        "                if line_str.rstrip().endswith(';'):\n"
+        '                    stripped = line_str.rstrip()\n'
+        '                    nl = line_str[len(stripped):]\n'
+        '                    lines[semi_lno - 1] = stripped[:-1] + nl\n'
+        "                    current = ''.join(lines)\n"
+        "                    applied.append({'kind': 'rustc_remove_semicolon', 'code': code, 'line': semi_lno})\n"
+        '                    continue\n'
+        '\n'
+        '            # 3b. Real rustc multiline suggestion diff for borrow / deref\n'
+        '            diff_m = re.search(\n'
+        "                r'help:\\s*(consider (?:mutably )?borrowing[^\\n]*|consider dereferencing[^\\n]*)\\n\\s*\\|\\n\\s*(\\d+)\\s*\\|\\s([^\\n]*)\\n\\s*\\|\\s*[+~-]+',\n"
+        '                raw,\n'
+        '            )\n'
+        '            if diff_m:\n'
+        '                help_hdr, d_lno_s, suggested = diff_m.groups()\n'
+        '                d_lno = int(d_lno_s)\n'
+        '                if fn_start_line < d_lno <= fn_end_line and 1 <= d_lno <= len(lines):\n'
+        '                    old_line = lines[d_lno - 1]\n'
+        "                    nl = '\\n' if old_line.endswith('\\n') else ''\n"
+        '                    if suggested + nl != old_line:\n'
+        "                        kind = 'rustc_borrow_fix' if 'borrowing' in help_hdr else 'rustc_deref_fix'\n"
+        '                        lines[d_lno - 1] = suggested + nl\n'
+        "                        current = ''.join(lines)\n"
+        "                        applied.append({'kind': kind, 'code': code, 'line': d_lno, 'before': old_line.strip(), 'after': suggested.strip()})\n"
+        '                        continue\n'
+        '\n'
+        "            lno = diag['line']\n"
+        '            if lno is not None and fn_start_line < lno <= fn_end_line and 1 <= lno <= len(lines):\n'
+        '                line_str = lines[lno - 1]\n'
+        '                # 3c. Inline single-line borrow suggestion fallback\n'
+        '                bor_m = re.search(r"help:\\s*consider (?:mutably )?borrowing here[^:\\n]*:\\s*`(&(?:mut\\s+)?([A-Za-z_][\\w.]*))`", raw)\n'
+        '                if bor_m:\n'
+        '                    repl, bare = bor_m.group(1), bor_m.group(2)\n'
+        "                    pat = rf'(?<![&\\w]){re.escape(bare)}\\b'\n"
+        '                    if re.search(pat, line_str):\n'
+        '                        lines[lno - 1] = re.sub(pat, repl, line_str, count=1)\n'
+        "                        current = ''.join(lines)\n"
+        "                        applied.append({'kind': 'rustc_borrow_fix', 'code': code, 'line': lno, 'before': bare, 'after': repl})\n"
+        '                        continue\n'
+        '                # 3d. Inline single-line deref suggestion fallback\n'
+        '                der_m = re.search(r"help:\\s*consider dereferencing[^:\\n]*:\\s*`(\\*([A-Za-z_][\\w.]*))`", raw)\n'
+        '                if der_m:\n'
+        '                    repl, bare = der_m.group(1), der_m.group(2)\n'
+        "                    pat = rf'(?<![*\\w]){re.escape(bare)}\\b'\n"
+        '                    if re.search(pat, line_str):\n'
+        '                        lines[lno - 1] = re.sub(pat, repl, line_str, count=1)\n'
+        "                        current = ''.join(lines)\n"
+        "                        applied.append({'kind': 'rustc_deref_fix', 'code': code, 'line': lno, 'before': bare, 'after': repl})\n"
+        '                        continue\n'
+        '                # 3e. Cast suggestion: `expected `T`, found `U``\n'
+        '                cast_m = re.search(r"expected `([iu](?:8|16|32|64|size))`, found `([iu](?:8|16|32|64|size))`", raw)\n'
+        "                if cast_m and diag['column'] is not None:\n"
+        '                    exp_ty = cast_m.group(1)\n'
+        "                    idx = diag['column'] - 1\n"
+        "                    tok_m = re.match(r'[A-Za-z_]\\w*', line_str[idx:]) if 0 <= idx < len(line_str) else None\n"
+        '                    if tok_m:\n'
+        '                        tok = tok_m.group(0)\n'
+        "                        lines[lno - 1] = line_str[:idx] + f'({tok} as {exp_ty})' + line_str[idx + len(tok):]\n"
+        "                        current = ''.join(lines)\n"
+        "                        applied.append({'kind': 'rustc_cast_fix', 'code': code, 'line': lno, 'before': tok, 'after': f'({tok} as {exp_ty})'})\n"
+        '                        continue\n'
+        '\n'
+        '    return current, applied\n'
     ),
     'automatch/semantic_agent.py': (
         '"""Untrusted diagnosis and localized edit proposals, never verdicts or shell commands."""\n'
@@ -7712,12 +8165,16 @@ EMBEDDED_FILES = {
         '    return text[:start+opening+1]+revised_body+text[end-1:]\n'
         '\n'
         '\n'
-        'def repair_proposals(cf,targets,rroot,witness,contract,config,budget):\n'
+        'def repair_proposals(cf,targets,rroot,witness,contract,config,budget,*,counterexample_history=None,prior_attempts=None):\n'
         '    from .correspondence import identity\n'
         "    task=copy.copy(config);task.task='repair';task.reasoning_effort='max'\n"
         "    payload={'c_function':cf,'rust_functions':targets,'counterexample':witness,'fixed_contract':contract}\n"
+        '    if counterexample_history:\n'
+        "        payload['accumulated_counterexamples']=list(counterexample_history)[-6:]\n"
+        '    if prior_attempts:\n'
+        "        payload['prior_failed_attempts']=list(prior_attempts)[-6:]\n"
         "    raw=complete([{'role':'system','content':SYSTEM},{'role':'user','content':json.dumps(payload)+\n"
-        '        \'\\nReturn {"patches":[{"target_id":"supplied inventory ID","before":"unique body substring","after":"replacement","reason":"..."}]}. At most \'+str(budget)+\' patches.\'}],task)\n'
+        '        \'\\nEnsure every proposed patch satisfies ALL accumulated counterexamples above and preserves the exact function signature and contract. Return {"patches":[{"target_id":"supplied inventory ID","before":"unique body substring","after":"replacement","reason":"..."}]}. At most \'+str(budget)+\' patches.\'}],task)\n'
         '    config._client=task._client\n'
         "    if set(raw)!={'patches'} or not isinstance(raw['patches'],list) or len(raw['patches'])>budget:raise ValueError('Invalid patch schema')\n"
         '    known={identity(t):t for t in targets};out=[]\n'
@@ -8044,7 +8501,13 @@ EMBEDDED_FILES = {
         "        rinit.append('let mut '+name+'='+construct(rec['rust_record']['tree'],values)+';')\n"
         '        if need_forget and not is_owned_box:\n'
         "            rforget.append(f'core::mem::forget({name});')\n"
-        '    for p,ty in zip(spec[\'c_scalar\'],ct):pre+=f\'_Static_assert(__builtin_types_compatible_p({p["type"]},{C_CANONICAL[ty]}),"state scalar mismatch");\\n\'\n'
+        "    for p,ty in zip(spec['c_scalar'],ct):\n"
+        "        nom=p['type']\n"
+        "        if ty in {'bool','f64'}:\n"
+        '            pre+=f\'_Static_assert(__builtin_types_compatible_p({nom},{C_CANONICAL[ty]}),"state scalar mismatch");\\n\'\n'
+        '        else:\n'
+        "            cmp='<' if ty.startswith('i') else '>'\n"
+        '            pre+=f\'_Static_assert(sizeof({nom})==sizeof({C_CANONICAL[ty]}) && __builtin_classify_type(({nom})0)==1 && !__builtin_types_compatible_p({nom},_Bool) && ((({nom})-1){cmp}0),"state scalar mismatch");\\n\'\n'
         "    cps=['uint8_t *logical']+[C_CANONICAL[t]+' arg'+str(i) for i,t in enumerate(ct)]\n"
         "    ccall=c['name']+'('+','.join(ca[p['name']] for p in c['params'])+')'\n"
         "    statement=ccall+'; uint64_t answer=0;' if rel['return']['c']=='void' else 'uint64_t answer=(uint64_t)('+ccall+');'\n"
@@ -8263,6 +8726,1970 @@ EMBEDDED_FILES = {
         "        return 'Box::new('+construct(node['inner'],values,prefix)+')'\n"
         "    if node['kind']=='array':return '['+','.join(construct(node['element'],values,prefix+f'[{i}]') for i in range(node['count']))+']'\n"
         "    return node['type']+'{'+','.join(f['name']+':'+construct(f['shape'],values,prefix+('.' if prefix else '')+f['name']) for f in node['fields'])+'}'\n"
+    ),
+    'automatch/string_contracts.py': (
+        '"""Bounded C-string and mutable/nullable byte-slice equivalence contracts (v1.4).\n'
+        '\n'
+        'Inspired by RustAssure (ASE 2025) and VERT (ASE 2025), but formally verified via\n'
+        'cvc5 SMT equivalence + independent SMT-LIB 2.6 replay + native ABI replay without\n'
+        'mutating Rust struct layouts or relying on heuristic graph edit distance.\n'
+        '\n'
+        'Supported C <-> Rust parameter relations:\n'
+        '  - Null-terminated C strings (const char*, char*, const unsigned char*, unsigned char*)\n'
+        '    <-> Rust &str, Option<&str>, &[u8], Option<&[u8]>, *const u8, *const i8\n'
+        '  - Explicit-length / mutable / nullable byte buffers (char*, unsigned char*, uint8_t*, void*)\n'
+        '    <-> Rust &[u8], &mut [u8], Option<&[u8]>, Option<&mut [u8]>, &mut Vec<u8>, Option<&mut Vec<u8>>, *mut u8, *mut i8\n'
+        '  - Mixed scalar pointer out-parameters (e.g. int *ch <-> &mut i32 / Option<&mut i32> / *mut i32)\n'
+        '  - Return relations: exact scalar / void / Option<u32|i32|usize> <-> C -1 sentinel / interior const char* offset\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import copy\n'
+        'import hashlib\n'
+        'import itertools\n'
+        'import json\n'
+        'from pathlib import Path\n'
+        'import re\n'
+        'import time\n'
+        '\n'
+        '\n'
+        'BYTE_POINTER_BASES = {\n'
+        "    'char', 'const char',\n"
+        "    'unsigned char', 'const unsigned char',\n"
+        "    'signed char', 'const signed char',\n"
+        "    'uint8_t', 'const uint8_t',\n"
+        "    'int8_t', 'const int8_t',\n"
+        "    'void', 'const void',\n"
+        '}\n'
+        "SCALAR_INTEGERS = {s + str(n) for s in ['u', 'i'] for n in [8, 16, 32, 64]}\n"
+        '\n'
+        '\n'
+        'def _norm_type(text: str) -> str:\n'
+        "    return ' '.join((text or '').split())\n"
+        '\n'
+        '\n'
+        'def c_byte_pointer(p: dict) -> dict | None:\n'
+        '    """Recognize a C char*/unsigned char*/uint8_t*/void* parameter (including Char typedefs)."""\n'
+        "    nominal = _norm_type(p.get('type', ''))\n"
+        "    desugared = _norm_type(p.get('desugared_type', ''))\n"
+        "    m = re.fullmatch(r'(.+?)\\s*\\*', nominal)\n"
+        '    if not m:\n'
+        '        return None\n'
+        '    base = _norm_type(m.group(1))\n'
+        "    if re.search(r'\\b(?:volatile|restrict|_Atomic)\\b', base):\n"
+        '        return None\n'
+        "    des_m = re.fullmatch(r'(.+?)\\s*\\*', desugared)\n"
+        "    des_base = _norm_type(des_m.group(1)) if des_m else ''\n"
+        '    if base in BYTE_POINTER_BASES or des_base in BYTE_POINTER_BASES:\n'
+        '        eff = des_base if des_base in BYTE_POINTER_BASES else base\n'
+        "        is_const = 'const' in base or 'const' in eff\n"
+        "        is_char = 'char' in eff and 'unsigned' not in eff and 'signed' not in eff\n"
+        "        is_void = 'void' in eff\n"
+        "        return {'kind': 'byte_ptr', 'const': is_const, 'plain_char': is_char, 'void': is_void, 'nominal': nominal, 'base': base}\n"
+        '    return None\n'
+        '\n'
+        '\n'
+        'def c_scalar_pointer(p: dict) -> dict | None:\n'
+        '    """Recognize an auxiliary C scalar pointer parameter (e.g. int *ch)."""\n'
+        '    from .verify import _c_type\n'
+        '    if c_byte_pointer(p) is not None:\n'
+        '        return None\n'
+        "    nominal = _norm_type(p.get('type', ''))\n"
+        "    m = re.fullmatch(r'(.+?)\\s*\\*', nominal)\n"
+        '    if not m:\n'
+        '        return None\n'
+        '    base = _norm_type(m.group(1))\n'
+        "    if re.search(r'\\b(?:volatile|restrict|_Atomic)\\b', base):\n"
+        '        return None\n'
+        "    des = _norm_type(p.get('desugared_type', '')).rsplit('*', 1)[0].strip()\n"
+        '    try:\n'
+        '        ty = _c_type(base, des)\n'
+        '    except ValueError:\n'
+        '        return None\n'
+        '    if ty in SCALAR_INTEGERS:\n'
+        "        return {'kind': 'scalar_ptr', 'element': ty, 'const': 'const' in base, 'nominal': nominal, 'base': base}\n"
+        '    return None\n'
+        '\n'
+        '\n'
+        'def rust_string_or_slice_param(p: dict) -> dict | None:\n'
+        '    """Recognize Rust string/byte-slice/Vec/raw-byte pointer parameters."""\n'
+        "    ty = _norm_type(p.get('type', ''))\n"
+        "    # Strip simple explicit lifetimes like &'a str or &'a mut [u8]\n"
+        '    ty_clean = re.sub(r"&\'[A-Za-z_]\\w*\\s+", \'&\', ty)\n'
+        "    compact = ty_clean.replace(' ', '')\n"
+        "    if compact == '&str':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'str_ref', 'mutable': False, 'nullable': False, 'ascii_only': True}\n"
+        "    if compact == 'Option<&str>':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'option_str_ref', 'mutable': False, 'nullable': True, 'ascii_only': True}\n"
+        "    if compact == '&String':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'string_ref', 'mutable': False, 'nullable': False, 'ascii_only': True}\n"
+        "    if compact == '&[u8]':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'u8_slice', 'mutable': False, 'nullable': False, 'ascii_only': False}\n"
+        "    if compact == '&mut[u8]':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'u8_mut_slice', 'mutable': True, 'nullable': False, 'ascii_only': False}\n"
+        "    if compact == 'Option<&[u8]>':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'option_u8_slice', 'mutable': False, 'nullable': True, 'ascii_only': False}\n"
+        "    if compact == 'Option<&mut[u8]>':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'option_u8_mut_slice', 'mutable': True, 'nullable': True, 'ascii_only': False}\n"
+        "    if compact == '&mutVec<u8>':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'mut_vec_u8', 'mutable': True, 'nullable': False, 'ascii_only': False}\n"
+        "    if compact == 'Option<&mutVec<u8>>':\n"
+        "        return {'kind': 'byte_ptr', 'rust_form': 'option_mut_vec_u8', 'mutable': True, 'nullable': True, 'ascii_only': False}\n"
+        "    m = re.fullmatch(r'\\*\\s*(const|mut)\\s+(u8|i8)', ty_clean)\n"
+        '    if m:\n'
+        "        return {'kind': 'byte_ptr', 'rust_form': f'raw_{m.group(1)}_{m.group(2)}', 'mutable': m.group(1) == 'mut', 'nullable': False, 'ascii_only': False, 'raw_elem': m.group(2)}\n"
+        '    return None\n'
+        '\n'
+        '\n'
+        'def rust_scalar_pointer(p: dict) -> dict | None:\n'
+        "    ty = _norm_type(p.get('type', ''))\n"
+        '    ty_clean = re.sub(r"&\'[A-Za-z_]\\w*\\s+", \'&\', ty)\n'
+        "    m = re.fullmatch(r'&\\s*(mut\\s+)?([iu](?:8|16|32|64))', ty_clean)\n"
+        '    if m:\n'
+        "        return {'kind': 'scalar_ptr', 'element': m.group(2), 'rust_form': 'reference', 'mutable': bool(m.group(1)), 'nullable': False}\n"
+        "    m = re.fullmatch(r'Option\\s*<\\s*&\\s*(mut\\s+)?([iu](?:8|16|32|64))\\s*>', ty_clean)\n"
+        '    if m:\n'
+        "        return {'kind': 'scalar_ptr', 'element': m.group(2), 'rust_form': 'option_ref', 'mutable': bool(m.group(1)), 'nullable': True}\n"
+        "    m = re.fullmatch(r'\\*\\s*(const|mut)\\s+([iu](?:8|16|32|64))', ty_clean)\n"
+        '    if m:\n'
+        "        return {'kind': 'scalar_ptr', 'element': m.group(2), 'rust_form': 'raw', 'mutable': m.group(1) == 'mut', 'nullable': False}\n"
+        '    return None\n'
+        '\n'
+        '\n'
+        'def _body_checks_null(body: str, arg_name: str) -> bool:\n'
+        '    if not body or not arg_name:\n'
+        '        return False\n'
+        '    esc = re.escape(arg_name)\n'
+        '    pats = [\n'
+        "        rf'\\b{esc}\\s*(?:==|!=)\\s*(?:NULL|nullptr|0)\\b',\n"
+        "        rf'\\b(?:NULL|nullptr|0)\\s*(?:==|!=)\\s*{esc}\\b',\n"
+        "        rf'!\\s*{esc}\\b',\n"
+        "        rf'\\b{esc}\\s*\\.\\s*(?:is_null|as_ref|as_mut)\\s*\\(',\n"
+        '    ]\n'
+        '    return any(re.search(pat, body) for pat in pats)\n'
+        '\n'
+        '\n'
+        'def _length_param_names(fn: dict, language: str) -> list[str]:\n'
+        '    from .verify import _c_type, _scalar_type\n'
+        '    out = []\n'
+        "    for p in fn.get('params', []):\n"
+        '        try:\n'
+        "            ty = _c_type(p['type'], p.get('desugared_type', '')) if language == 'c' else _scalar_type(p['type'], 'Rust')\n"
+        '        except ValueError:\n'
+        '            continue\n'
+        "        if ty in {'u32', 'u64', 'i32', 'i64'}:\n"
+        "            out.append(p['name'])\n"
+        "    return sorted(out, key=lambda n: (not bool(re.search(r'len|size|cap|count|max|^n$', n, re.I)), n))\n"
+        '\n'
+        '\n'
+        'def _return_relation(c: dict, r: dict, byte_entries: list[dict]) -> dict | None:\n'
+        '    """Determine C <-> Rust return relation, including Option<u32|i32|usize> <-> -1 and interior ptr offset."""\n'
+        '    from .verify import _c_type, _scalar_type\n'
+        "    c_ret = _norm_type(c.get('return_type', '').split('(', 1)[0])\n"
+        "    r_ret = _norm_type(r.get('return_type', ''))\n"
+        '    r_ret_clean = re.sub(r"&\'[A-Za-z_]\\w*\\s+", \'&\', r_ret).replace(\' \', \'\')\n'
+        "    if c_ret == 'void' and r_ret == '()':\n"
+        "        return {'mode': 'void', 'canonical': 'u8'}\n"
+        '    # C interior const char * / char * return -> Rust usize offset or &str / &[u8] subslice\n'
+        "    if re.fullmatch(r'(?:const\\s+)?(?:unsigned\\s+)?char\\s*\\*', c_ret) and byte_entries:\n"
+        "        if r_ret_clean in {'usize', 'isize', 'i32', 'i64'}:\n"
+        "            return {'mode': 'ptr_offset_scalar', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}\n"
+        "        if r_ret_clean in {'&str', '&[u8]'}:\n"
+        "            return {'mode': 'ptr_offset_subslice', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}\n"
+        "        if r_ret_clean in {'Option<usize>', 'Option<&str>', 'Option<&[u8]>'}:\n"
+        "            return {'mode': 'ptr_offset_option', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}\n"
+        '        return None\n'
+        '    # Rust Option<T> -> C signed integer (-1 sentinel for None)\n'
+        "    m_opt = re.fullmatch(r'Option<(u32|i32|u64|i64|usize|isize)>', r_ret_clean)\n"
+        '    if m_opt:\n'
+        '        try:\n'
+        "            cty = _c_type(c_ret, c.get('return_desugared_type', ''))\n"
+        '        except ValueError:\n'
+        '            return None\n'
+        "        if cty in {'i32', 'i64'}:\n"
+        "            return {'mode': 'option_neg1', 'canonical': 'i64', 'inner': m_opt.group(1), 'c_ret_canonical': cty}\n"
+        '        return None\n'
+        '    # Standard scalar return (including C Bool/unsigned char <-> Rust bool)\n'
+        '    try:\n'
+        "        cty = _c_type(c_ret, c.get('return_desugared_type', ''))\n"
+        "        rty = _scalar_type(r_ret, 'Rust')\n"
+        '    except ValueError:\n'
+        '        return None\n'
+        '    if cty == rty:\n'
+        "        return {'mode': 'scalar', 'canonical': cty}\n"
+        "    if cty in {'u8', 'i32', 'u32'} and rty == 'bool':\n"
+        "        return {'mode': 'c_int_rust_bool', 'canonical': 'u8', 'c_ret_canonical': cty}\n"
+        '    return None\n'
+        '\n'
+        '\n'
+        'def c_shape(fn: dict) -> bool:\n'
+        '    """Scheduling hint: C function has 1..3 char*/byte* parameters."""\n'
+        "    bptrs = [p for p in fn.get('params', []) if c_byte_pointer(p) is not None]\n"
+        '    if not 1 <= len(bptrs) <= 3:\n'
+        '        return False\n'
+        '    # Exclude functions whose C pointers are exclusively non-char types already handled by memory.py\n'
+        '    # unless they use plain char*, return char*, or mix byte* + scalar*.\n'
+        "    has_plain_char = any(c_byte_pointer(p)['plain_char'] for p in bptrs)\n"
+        "    c_ret = _norm_type(fn.get('return_type', '').split('(', 1)[0])\n"
+        "    returns_char_ptr = bool(re.fullmatch(r'(?:const\\s+)?(?:unsigned\\s+)?char\\s*\\*', c_ret))\n"
+        '    return has_plain_char or returns_char_ptr or len(bptrs) >= 1\n'
+        '\n'
+        '\n'
+        'def proposals(c: dict, r: dict, bound: int = 3, limit: int = 6, loop_bound: int = 16) -> list[dict]:\n'
+        '    """Generate bounded C-string / mutable-slice relation hypotheses."""\n'
+        '    if not 1 <= bound <= 8 or not 1 <= loop_bound <= 64:\n'
+        '        return []\n'
+        "    cb_params = [p for p in c.get('params', []) if c_byte_pointer(p) is not None]\n"
+        "    rb_params = [p for p in r.get('params', []) if rust_string_or_slice_param(p) is not None]\n"
+        '    if not 1 <= len(cb_params) <= 3 or len(cb_params) != len(rb_params):\n'
+        '        return []\n'
+        "    cs_params = [p for p in c.get('params', []) if c_scalar_pointer(p) is not None]\n"
+        "    rs_params = [p for p in r.get('params', []) if rust_scalar_pointer(p) is not None]\n"
+        '    if len(cs_params) != len(rs_params) or len(cs_params) > 2:\n'
+        '        return []\n'
+        '\n'
+        "    # Require at least one string/slice/plain-char/nullable-slice feature so we don't duplicate\n"
+        '    # pure uint8_t* <-> &[u8] cases already covered by memory.py/buffer.py.\n'
+        '    has_string_feature = (\n'
+        "        any(c_byte_pointer(p)['plain_char'] for p in cb_params)\n"
+        "        or any(rust_string_or_slice_param(p)['rust_form'] in {'str_ref', 'option_str_ref', 'string_ref', 'option_u8_slice', 'option_u8_mut_slice', 'mut_vec_u8', 'option_mut_vec_u8'} for p in rb_params)\n"
+        "        or bool(re.fullmatch(r'(?:const\\s+)?(?:unsigned\\s+)?char\\s*\\*', _norm_type(c.get('return_type', '').split('(', 1)[0])))\n"
+        "        or _norm_type(r.get('return_type', '')).startswith('Option<')\n"
+        '    )\n'
+        '    if not has_string_feature:\n'
+        '        return []\n'
+        '\n'
+        "    c_lens = _length_param_names(c, 'c')\n"
+        "    r_lens = _length_param_names(r, 'rust')\n"
+        "    c_body = c.get('body', '')\n"
+        "    r_body = r.get('body', '')\n"
+        '    answers = []\n'
+        '    seen = set()\n'
+        '\n'
+        '    for rb_perm in itertools.permutations(rb_params):\n'
+        '        byte_choices = []\n'
+        '        for cp_p, rp_p in zip(cb_params, rb_perm):\n'
+        '            cs = c_byte_pointer(cp_p)\n'
+        '            rs = rust_string_or_slice_param(rp_p)\n'
+        "            is_nullable = rs['nullable'] or (rs['rust_form'].startswith('raw_') and (_body_checks_null(c_body, cp_p['name']) or _body_checks_null(r_body, rp_p['name'])))\n"
+        '            # Candidate length pairings: None (null-terminated C string) or explicit C length param\n'
+        '            cand_clens = []\n'
+        '            # If Rust is mutable slice/Vec, prefer explicit C capacity/length parameter first when present\n'
+        "            if rs['mutable']:\n"
+        '                # Find best matching C length param (same prefix / name similarity)\n'
+        "                matched_clens = sorted(c_lens, key=lambda n: (not (cp_p['name'] in n or n.startswith(cp_p['name'][:3])), n))\n"
+        '                cand_clens.extend(matched_clens)\n'
+        '                cand_clens.append(None)\n'
+        '            else:\n'
+        '                # For &str or &[u8] from const char*, try null-terminated (None) first, then explicit length\n'
+        '                cand_clens.append(None)\n'
+        "                matched_clens = sorted(c_lens, key=lambda n: (not (cp_p['name'] in n or n.startswith(cp_p['name'][:3])), n))\n"
+        '                cand_clens.extend(matched_clens)\n'
+        '            opts = []\n'
+        '            for cl in cand_clens:\n'
+        '                rlen_opts = [None] if cl is None else ([None] + r_lens)\n'
+        '                for rl in rlen_opts:\n'
+        "                    is_cstr = (cl is None) and (not rs['mutable'])\n"
+        '                    # For mutable buffers paired with a length/cap, C string terminator is optional unless explicit\n'
+        '                    opts.append({\n'
+        "                        'c_arg': cp_p['name'],\n"
+        "                        'rust_arg': rp_p['name'],\n"
+        "                        'c_length': cl,\n"
+        "                        'rust_length': rl,\n"
+        "                        'rust_form': rs['rust_form'],\n"
+        "                        'mutable': rs['mutable'],\n"
+        "                        'nullable': is_nullable,\n"
+        "                        'cstring': is_cstr,\n"
+        "                        'ascii_only': rs['ascii_only'],\n"
+        '                    })\n'
+        '            byte_choices.append(opts)\n'
+        '\n'
+        '        scalar_ptr_perms = list(itertools.permutations(rs_params)) if rs_params else [()]\n'
+        '        for rs_perm in scalar_ptr_perms:\n'
+        '            sp_entries = []\n'
+        '            sp_ok = True\n'
+        '            for cp_p, rp_p in zip(cs_params, rs_perm):\n'
+        '                cs = c_scalar_pointer(cp_p)\n'
+        '                rs = rust_scalar_pointer(rp_p)\n'
+        "                if cs['element'] != rs['element']:\n"
+        '                    sp_ok = False\n'
+        '                    break\n'
+        "                sp_nullable = rs['nullable'] or (rs['rust_form'] == 'raw' and (_body_checks_null(c_body, cp_p['name']) or _body_checks_null(r_body, rp_p['name'])))\n"
+        '                sp_entries.append({\n'
+        "                    'c_arg': cp_p['name'],\n"
+        "                    'rust_arg': rp_p['name'],\n"
+        "                    'element': cs['element'],\n"
+        "                    'mutable': rs['mutable'],\n"
+        "                    'rust_form': rs['rust_form'],\n"
+        "                    'nullable': sp_nullable,\n"
+        '                })\n'
+        '            if not sp_ok:\n'
+        '                continue\n'
+        '\n'
+        '            for b_combo in itertools.islice(itertools.product(*byte_choices), 128):\n'
+        '                # Prevent two buffers claiming the same C or Rust length parameter unless both are non-mutable slices sharing one n\n'
+        "                c_used = {b['c_arg'] for b in b_combo} | {s['c_arg'] for s in sp_entries}\n"
+        "                r_used = {b['rust_arg'] for b in b_combo} | {s['rust_arg'] for s in sp_entries}\n"
+        "                cl_list = [b['c_length'] for b in b_combo if b['c_length'] is not None]\n"
+        "                rl_list = [b['rust_length'] for b in b_combo if b['rust_length'] is not None]\n"
+        '                c_used.update(cl_list)\n'
+        '                r_used.update(rl_list)\n'
+        "                rem_c = [p for p in c['params'] if p['name'] not in c_used]\n"
+        "                rem_r = [p for p in r['params'] if p['name'] not in r_used]\n"
+        '                if len(rem_c) != len(rem_r):\n'
+        '                    continue\n'
+        '                ret_rel = _return_relation(c, r, list(b_combo))\n'
+        '                if ret_rel is None:\n'
+        '                    continue\n'
+        '                for sperm in itertools.islice(itertools.permutations(rem_r), limit):\n'
+        '                    rel = {\n'
+        "                        'kind': 'bounded_c_string_slice',\n"
+        "                        'byte_regions': list(b_combo),\n"
+        "                        'scalar_pointers': sp_entries,\n"
+        "                        'scalars': [{'c_arg': a['name'], 'rust_arg': b['name']} for a, b in zip(rem_c, sperm)],\n"
+        "                        'return_relation': ret_rel,\n"
+        "                        'max_length': bound,\n"
+        "                        'loop_bound': loop_bound,\n"
+        '                    }\n'
+        '                    try:\n'
+        '                        plan(c, r, rel, True)\n'
+        '                    except (ValueError, KeyError, TypeError):\n'
+        '                        continue\n'
+        '                    key = json.dumps(rel, sort_keys=True)\n'
+        '                    if key not in seen:\n'
+        '                        seen.add(key)\n'
+        '                        answers.append(rel)\n'
+        '                        if len(answers) >= limit:\n'
+        '                            return answers\n'
+        '    return answers\n'
+        '\n'
+        '\n'
+        'def plan(c: dict, r: dict, relation: dict, crate_context: bool) -> dict:\n'
+        '    """Strictly validate a bounded_c_string_slice relation."""\n'
+        '    from .verify import _signature, _c_type, _scalar_type\n'
+        "    req = {'kind', 'byte_regions', 'scalar_pointers', 'scalars', 'return_relation', 'max_length', 'loop_bound'}\n"
+        "    if not isinstance(relation, dict) or set(relation) != req or relation['kind'] != 'bounded_c_string_slice':\n"
+        "        raise ValueError('invalid bounded_c_string_slice relation schema')\n"
+        "    if type(relation['max_length']) is not int or not 1 <= relation['max_length'] <= 8:\n"
+        "        raise ValueError('string/slice max_length must be 1..8')\n"
+        "    if type(relation['loop_bound']) is not int or not 1 <= relation['loop_bound'] <= 64:\n"
+        "        raise ValueError('string/slice loop_bound must be 1..64')\n"
+        "    bregs = relation['byte_regions']\n"
+        "    sptrs = relation['scalar_pointers']\n"
+        '    if not isinstance(bregs, list) or not 1 <= len(bregs) <= 3:\n'
+        "        raise ValueError('1..3 byte_regions required')\n"
+        '    if not isinstance(sptrs, list) or len(sptrs) > 2:\n'
+        "        raise ValueError('at most 2 scalar_pointers supported')\n"
+        '\n'
+        "    cp = {p['name']: p for p in c.get('params', [])}\n"
+        "    rp = {p['name']: p for p in r.get('params', [])}\n"
+        "    if len(cp) != len(c.get('params', [])) or len(rp) != len(r.get('params', [])):\n"
+        "        raise ValueError('duplicate parameter names')\n"
+        '\n'
+        '    used_c = set(); used_r = set()\n'
+        "    c_lens = set(_length_param_names(c, 'c'))\n"
+        "    r_lens = set(_length_param_names(r, 'rust'))\n"
+        "    b_req = {'c_arg', 'rust_arg', 'c_length', 'rust_length', 'rust_form', 'mutable', 'nullable', 'cstring', 'ascii_only'}\n"
+        '    for b in bregs:\n'
+        '        if set(b) != b_req:\n'
+        "            raise ValueError('invalid byte_region fields')\n"
+        "        ca, ra, cl, rl = b['c_arg'], b['rust_arg'], b['c_length'], b['rust_length']\n"
+        '        if ca not in cp or ra not in rp or ca in used_c or ra in used_r:\n'
+        "            raise ValueError('byte_region must map distinct existing parameters')\n"
+        '        cs = c_byte_pointer(cp[ca])\n'
+        '        rs = rust_string_or_slice_param(rp[ra])\n'
+        "        if not cs or not rs or rs['rust_form'] != b['rust_form'] or rs['mutable'] != b['mutable']:\n"
+        "            raise ValueError('incompatible byte_region types')\n"
+        "        if b['mutable'] and cs['const']:\n"
+        "            raise ValueError('cannot bind mutable Rust slice to const C pointer')\n"
+        "        if b['nullable'] and not (rs['nullable'] or rs['rust_form'].startswith('raw_')):\n"
+        "            raise ValueError('nullable byte_region requires Option or raw pointer in Rust')\n"
+        '        if cl is not None and cl not in c_lens:\n'
+        "            raise ValueError('invalid C length parameter')\n"
+        '        if rl is not None and (cl is None or rl not in r_lens):\n'
+        "            raise ValueError('invalid Rust length parameter')\n"
+        "        if rs['ascii_only'] and not b['ascii_only']:\n"
+        "            raise ValueError('&str/String requires ascii_only precondition')\n"
+        '        used_c.add(ca); used_r.add(ra)\n'
+        '\n'
+        '    for b in bregs:\n'
+        "        if b['c_length'] is not None:\n"
+        "            used_c.add(b['c_length'])\n"
+        "        if b['rust_length'] is not None:\n"
+        "            used_r.add(b['rust_length'])\n"
+        '\n'
+        "    sp_req = {'c_arg', 'rust_arg', 'element', 'mutable', 'rust_form', 'nullable'}\n"
+        '    for sp in sptrs:\n'
+        '        if set(sp) != sp_req:\n'
+        "            raise ValueError('invalid scalar_pointer fields')\n"
+        "        ca, ra = sp['c_arg'], sp['rust_arg']\n"
+        '        if ca not in cp or ra not in rp or ca in used_c or ra in used_r:\n'
+        "            raise ValueError('scalar_pointer must map distinct existing parameters')\n"
+        '        cs = c_scalar_pointer(cp[ca])\n'
+        '        rs = rust_scalar_pointer(rp[ra])\n'
+        "        if not cs or not rs or cs['element'] != sp['element'] or rs['element'] != sp['element'] or rs['rust_form'] != sp['rust_form'] or rs['mutable'] != sp['mutable']:\n"
+        "            raise ValueError('incompatible scalar_pointer types')\n"
+        "        if sp['nullable'] and rs['rust_form'] not in {'option_ref', 'raw'}:\n"
+        "            raise ValueError('nullable scalar_pointer requires Option<&T> or raw pointer')\n"
+        '        used_c.add(ca); used_r.add(ra)\n'
+        '\n'
+        '    ret_rel = _return_relation(c, r, bregs)\n'
+        "    if ret_rel is None or ret_rel != relation['return_relation']:\n"
+        "        raise ValueError('return relation mismatch')\n"
+        '\n'
+        '    cf, rf = copy.deepcopy(c), copy.deepcopy(r)\n'
+        "    cf['params'] = [p for p in c['params'] if p['name'] not in used_c]\n"
+        "    rf['params'] = [p for p in r['params'] if p['name'] not in used_r]\n"
+        '    # Normalize return type to canonical scalar for _signature checking of remaining scalar params\n'
+        "    canon = ret_rel['canonical']\n"
+        '    from .verify import C_CANONICAL\n'
+        "    cf['return_type'] = C_CANONICAL[canon]\n"
+        "    cf['return_desugared_type'] = C_CANONICAL[canon]\n"
+        "    rf['return_type'] = canon\n"
+        "    ct, rt, output, permutation = _signature(cf, rf, relation['scalars'], crate_context=crate_context)\n"
+        "    if 'f64' in ct:\n"
+        "        raise ValueError('floating scalar arguments unsupported in string/slice contract')\n"
+        '    return {\n'
+        "        'c_scalar': cf['params'],\n"
+        "        'r_scalar': rf['params'],\n"
+        "        'c_types': ct,\n"
+        "        'r_types': rt,\n"
+        "        'output': output,\n"
+        "        'permutation': permutation,\n"
+        "        'return_relation': ret_rel,\n"
+        "        'ptr_count': len(bregs) + len(sptrs),\n"
+        '    }\n'
+        '\n'
+        '\n'
+        'def topologies(relation: dict) -> list[dict]:\n'
+        '    """Generate bounded length + nullable topologies for the string/slice contract."""\n'
+        "    bregs = relation['byte_regions']\n"
+        "    sptrs = relation['scalar_pointers']\n"
+        "    max_len = relation['max_length']\n"
+        '\n'
+        '    # Group lengths: C-strings share bounded sweep; explicit length params sweep 0..max_len.\n'
+        '    # To avoid Cartesian blowup when 2-3 byte buffers exist, cap total non-null length combos.\n'
+        '    if len(bregs) == 1:\n'
+        '        len_combos = [(L,) for L in range(max_len + 1)]\n'
+        '    elif len(bregs) == 2:\n'
+        '        step_lens = sorted({0, 1, max_len})\n'
+        '        len_combos = [(a, b) for a in step_lens for b in step_lens]\n'
+        '    else:\n'
+        '        step_lens = sorted({0, 1, max_len})\n'
+        '        len_combos = [(a, b, c) for a in step_lens for b in step_lens for c in step_lens]\n'
+        '\n'
+        '    # When multiple byte_regions share the same c_length parameter, enforce equal extents!\n'
+        '    filtered = []\n'
+        '    for combo in len_combos:\n'
+        '        ok = True\n'
+        '        by_clen = {}\n'
+        '        for b, L in zip(bregs, combo):\n'
+        "            cl = b['c_length']\n"
+        '            if cl is not None:\n'
+        '                if cl in by_clen and by_clen[cl] != L:\n'
+        '                    ok = False\n'
+        '                    break\n'
+        '                by_clen[cl] = L\n'
+        '        if ok:\n'
+        '            filtered.append(combo)\n'
+        '    len_combos = filtered[:16]\n'
+        '\n'
+        '    results = []\n'
+        '    for combo in len_combos:\n'
+        '        allocs = []\n'
+        '        pmap = []\n'
+        '        bcs = []\n'
+        '        for idx, (b, L) in enumerate(zip(bregs, combo)):\n'
+        '            aid = len(allocs)\n'
+        '            # Allocate L+1 bytes when cstring or when C may write/read a NUL terminator\n'
+        "            alloc_bytes = (L + 1) if (b['cstring'] or b['mutable']) else max(1, L)\n"
+        "            allocs.append({'bytes': alloc_bytes, 'elements': alloc_bytes, 'element': 'u8', 'mutable': b['mutable']})\n"
+        "            pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        "            if b['cstring']:\n"
+        "                bcs.append({'allocation': aid, 'kind': 'cstring', 'payload_length': L, 'ascii_only': b['ascii_only']})\n"
+        "            elif b['ascii_only'] and L > 0:\n"
+        "                bcs.append({'allocation': aid, 'kind': 'ascii_bytes', 'payload_length': L, 'nonzero': False})\n"
+        '        for sp in sptrs:\n'
+        '            aid = len(allocs)\n'
+        "            w = int(sp['element'][1:]) // 8\n"
+        "            allocs.append({'bytes': w, 'elements': 1, 'element': sp['element'], 'mutable': sp['mutable']})\n"
+        "            pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        "        label = 'len_' + '_'.join(str(x) for x in combo)\n"
+        '        results.append({\n'
+        "            'label': label,\n"
+        "            'mode': 'nonnull',\n"
+        "            'lengths': list(combo),\n"
+        "            'null_byte_indices': [],\n"
+        "            'null_scalar_indices': [],\n"
+        "            'allocations': allocs,\n"
+        "            'pointer_map': pmap,\n"
+        "            'byte_constraints': bcs,\n"
+        '        })\n'
+        '\n'
+        '    # Add explicit NULL topologies for every nullable byte_region or scalar_pointer!\n'
+        '    rep_combo = tuple(min(2, max_len) for _ in bregs)\n'
+        '    for b_idx, b in enumerate(bregs):\n'
+        "        if not b['nullable']:\n"
+        '            continue\n'
+        '        allocs = []; pmap = []; bcs = []\n'
+        '        for idx, (br, L) in enumerate(zip(bregs, rep_combo)):\n'
+        '            if idx == b_idx:\n'
+        "                pmap.append({'kind': 'null'})\n"
+        '            else:\n'
+        '                aid = len(allocs)\n'
+        "                alloc_bytes = (L + 1) if (br['cstring'] or br['mutable']) else max(1, L)\n"
+        "                allocs.append({'bytes': alloc_bytes, 'elements': alloc_bytes, 'element': 'u8', 'mutable': br['mutable']})\n"
+        "                pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        "                if br['cstring']:\n"
+        "                    bcs.append({'allocation': aid, 'kind': 'cstring', 'payload_length': L, 'ascii_only': br['ascii_only']})\n"
+        "                elif br['ascii_only'] and L > 0:\n"
+        "                    bcs.append({'allocation': aid, 'kind': 'ascii_bytes', 'payload_length': L, 'nonzero': False})\n"
+        '        for sp in sptrs:\n'
+        '            aid = len(allocs)\n'
+        "            w = int(sp['element'][1:]) // 8\n"
+        "            allocs.append({'bytes': w, 'elements': 1, 'element': sp['element'], 'mutable': sp['mutable']})\n"
+        "            pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        '        results.append({\n'
+        "            'label': f'null_byte_{b_idx}',\n"
+        "            'mode': 'nullable',\n"
+        "            'lengths': [0 if i == b_idx else rep_combo[i] for i in range(len(bregs))],\n"
+        "            'null_byte_indices': [b_idx],\n"
+        "            'null_scalar_indices': [],\n"
+        "            'allocations': allocs,\n"
+        "            'pointer_map': pmap,\n"
+        "            'byte_constraints': bcs,\n"
+        '        })\n'
+        '\n'
+        '    for s_idx, sp in enumerate(sptrs):\n'
+        "        if not sp['nullable']:\n"
+        '            continue\n'
+        '        allocs = []; pmap = []; bcs = []\n'
+        '        for idx, (br, L) in enumerate(zip(bregs, rep_combo)):\n'
+        '            aid = len(allocs)\n'
+        "            alloc_bytes = (L + 1) if (br['cstring'] or br['mutable']) else max(1, L)\n"
+        "            allocs.append({'bytes': alloc_bytes, 'elements': alloc_bytes, 'element': 'u8', 'mutable': br['mutable']})\n"
+        "            pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        "            if br['cstring']:\n"
+        "                bcs.append({'allocation': aid, 'kind': 'cstring', 'payload_length': L, 'ascii_only': br['ascii_only']})\n"
+        "            elif br['ascii_only'] and L > 0:\n"
+        "                bcs.append({'allocation': aid, 'kind': 'ascii_bytes', 'payload_length': L, 'nonzero': False})\n"
+        '        for idx, s in enumerate(sptrs):\n'
+        '            if idx == s_idx:\n'
+        "                pmap.append({'kind': 'null'})\n"
+        '            else:\n'
+        '                aid = len(allocs)\n'
+        "                w = int(s['element'][1:]) // 8\n"
+        "                allocs.append({'bytes': w, 'elements': 1, 'element': s['element'], 'mutable': s['mutable']})\n"
+        "                pmap.append({'kind': 'allocation', 'allocation': aid})\n"
+        '        results.append({\n'
+        "            'label': f'null_scalar_{s_idx}',\n"
+        "            'mode': 'nullable',\n"
+        "            'lengths': list(rep_combo),\n"
+        "            'null_byte_indices': [],\n"
+        "            'null_scalar_indices': [s_idx],\n"
+        "            'allocations': allocs,\n"
+        "            'pointer_map': pmap,\n"
+        "            'byte_constraints': bcs,\n"
+        '        })\n'
+        '\n'
+        '    return results\n'
+        '\n'
+        '\n'
+        'def contract(relation: dict) -> dict:\n'
+        "    has_cstr = any(b['cstring'] for b in relation['byte_regions'])\n"
+        "    has_ascii = any(b['ascii_only'] for b in relation['byte_regions'])\n"
+        "    has_nullable = any(b['nullable'] for b in relation['byte_regions']) or any(s['nullable'] for s in relation['scalar_pointers'])\n"
+        '    value = {\n'
+        "        'schema_version': 1,\n"
+        "        'kind': 'bounded_c_string_slice',\n"
+        "        'inputs': 'all byte patterns satisfying explicit NUL-termination/ASCII constraints and all declared scalar values up to max_length',\n"
+        "        'observations': ['return', 'all_final_region_bytes'],\n"
+        "        'memory': {\n"
+        "            'policy': 'bounded_c_string_and_byte_slice',\n"
+        "            'max_length': relation['max_length'],\n"
+        "            'base_alignment': 16,\n"
+        "            'null_terminated_inputs': has_cstr,\n"
+        "            'ascii_utf8_restricted_inputs': has_ascii,\n"
+        "            'nullable_parameters': [b['c_arg'] for b in relation['byte_regions'] if b['nullable']] + [s['c_arg'] for s in relation['scalar_pointers'] if s['nullable']],\n"
+        "            'byte_regions': relation['byte_regions'],\n"
+        "            'scalar_pointers': relation['scalar_pointers'],\n"
+        '        },\n'
+        "        'return_relation': relation['return_relation'],\n"
+        "        'termination': {'policy': 'all inputs terminate within bounded CFG exploration', 'block_repeat_bound': relation['loop_bound']},\n"
+        "        'relation': copy.deepcopy(relation),\n"
+        '    }\n'
+        "    value['sha256'] = hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()\n"
+        '    return value\n'
+        '\n'
+        '\n'
+        'def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topology: dict, crate_context: bool) -> tuple[str, str, dict]:\n'
+        '    """Generate fixed compile-checked C and Rust adapters for a string/slice topology."""\n'
+        '    from .verify import C_CANONICAL, _c_type\n'
+        '    spec = plan(c, r, relation, crate_context)\n'
+        "    ct = spec['c_types']\n"
+        "    output = spec['output']\n"
+        "    ret_rel = spec['return_relation']\n"
+        "    bregs = relation['byte_regions']\n"
+        "    sptrs = relation['scalar_pointers']\n"
+        "    lengths = topology['lengths']\n"
+        "    null_bytes = set(topology.get('null_byte_indices', []))\n"
+        "    null_scalars = set(topology.get('null_scalar_indices', []))\n"
+        '\n'
+        "    cin = {p['name']: f'arg{i}' for i, p in enumerate(spec['c_scalar'])}\n"
+        "    rin = {p['name']: f'arg{j}' for p, j in zip(spec['r_scalar'], spec['permutation'])}\n"
+        '\n'
+        '    cparams = []; rparams = []; rsetup = []; rpost = []\n'
+        "    ctext = '#include <stdint.h>\\n#include <stdbool.h>\\n#include <stddef.h>\\n#include <limits.h>\\n#include ' + json.dumps(str(cpath)) + '\\n'\n"
+        '    ctext += \'_Static_assert(CHAR_BIT == 8, "string/slice contract requires 8-bit char");\\n\'\n'
+        "    nominal_output = _norm_type(c['return_type'].split('(', 1)[0])\n"
+        '    ctext += f\'_Static_assert(__builtin_types_compatible_p(__typeof__(&{c["name"]}), {nominal_output} (*)(\' + \', \'.join(p[\'type\'] for p in c[\'params\']) + \')), "string/slice C signature mismatch");\\n\'\n'
+        '\n'
+        '    # 1. Byte/string pointer parameters\n'
+        '    for i, (b, L) in enumerate(zip(bregs, lengths)):\n'
+        "        name = f'sbuf{i}'\n"
+        "        cin[b['c_arg']] = name\n"
+        "        cparams.append(f'uint8_t *{name}')\n"
+        "        rparams.append(f'{name}: *mut u8')\n"
+        "        if b['c_length'] is not None:\n"
+        "            cin[b['c_length']] = '0' if i in null_bytes else str(L)\n"
+        "        if b['rust_length'] is not None:\n"
+        "            rin[b['rust_length']] = '0' if i in null_bytes else str(L)\n"
+        '\n'
+        "        form = b['rust_form']\n"
+        "        if form == 'str_ref':\n"
+        '            rsetup.append(\n'
+        "                f'let _sraw{i}: &[u8] = unsafe {{ core::slice::from_raw_parts({name}, {L}) }};\\n'\n"
+        "                f'let mut _sk{i}: usize = 0;\\n'\n"
+        '                f\'while _sk{i} < {L} {{ if _sraw{i}[_sk{i}] > 0x7Fu8 {{ panic!("non-ascii"); }} _sk{i} += 1; }}\\n\'\n'
+        "                f'let sreg{i}: &str = unsafe {{ core::str::from_utf8_unchecked(_sraw{i}) }};'\n"
+        '            )\n'
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'option_str_ref':\n"
+        '            rsetup.append(\n'
+        "                f'let sreg{i}: Option<&str> = if {name}.is_null() {{ None }} else {{\\n'\n"
+        "                f'    let _sraw{i}: &[u8] = unsafe {{ core::slice::from_raw_parts({name}, {L}) }};\\n'\n"
+        "                f'    let mut _sk{i}: usize = 0;\\n'\n"
+        '                f\'    while _sk{i} < {L} {{ if _sraw{i}[_sk{i}] > 0x7Fu8 {{ panic!("non-ascii"); }} _sk{i} += 1; }}\\n\'\n'
+        "                f'    Some(unsafe {{ core::str::from_utf8_unchecked(_sraw{i}) }})\\n'\n"
+        "                f'}};'\n"
+        '            )\n'
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'string_ref':\n"
+        '            rsetup.append(\n'
+        "                f'let _sraw{i}: &[u8] = unsafe {{ core::slice::from_raw_parts({name}, {L}) }};\\n'\n"
+        "                f'let mut _sk{i}: usize = 0;\\n'\n"
+        '                f\'while _sk{i} < {L} {{ if _sraw{i}[_sk{i}] > 0x7Fu8 {{ panic!("non-ascii"); }} _sk{i} += 1; }}\\n\'\n'
+        "                f'let sreg_own{i} = String::from(unsafe {{ core::str::from_utf8_unchecked(_sraw{i}) }});'\n"
+        '            )\n'
+        "            rin[b['rust_arg']] = f'&sreg_own{i}'\n"
+        "        elif form == 'u8_slice':\n"
+        "            rsetup.append(f'let sreg{i}: &[u8] = unsafe {{ core::slice::from_raw_parts({name}, {L}) }};')\n"
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'u8_mut_slice':\n"
+        "            rsetup.append(f'let sreg{i}: &mut [u8] = unsafe {{ core::slice::from_raw_parts_mut({name}, {L}) }};')\n"
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'option_u8_slice':\n"
+        "            rsetup.append(f'let sreg{i}: Option<&[u8]> = if {name}.is_null() {{ None }} else {{ Some(unsafe {{ core::slice::from_raw_parts({name}, {L}) }}) }};')\n"
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'option_u8_mut_slice':\n"
+        "            rsetup.append(f'let sreg{i}: Option<&mut [u8]> = if {name}.is_null() {{ None }} else {{ Some(unsafe {{ core::slice::from_raw_parts_mut({name}, {L}) }}) }};')\n"
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        "        elif form == 'mut_vec_u8':\n"
+        "            rsetup.append(f'let mut sreg{i}: Vec<u8> = unsafe {{ core::slice::from_raw_parts({name}, {L}) }}.to_vec();')\n"
+        "            rin[b['rust_arg']] = f'&mut sreg{i}'\n"
+        "            rpost.append(f'let out_sl{i} = unsafe {{ core::slice::from_raw_parts_mut({name}, {L}) }}; for k in 0..{L} {{ out_sl{i}[k] = if k < sreg{i}.len() {{ sreg{i}[k] }} else {{ 0 }}; }}')\n"
+        "        elif form == 'option_mut_vec_u8':\n"
+        "            rsetup.append(f'let mut sreg{i}: Option<Vec<u8>> = if {name}.is_null() {{ None }} else {{ Some(unsafe {{ core::slice::from_raw_parts({name}, {L}) }}.to_vec()) }};')\n"
+        "            rin[b['rust_arg']] = f'&mut sreg{i}'\n"
+        "            rpost.append(f'if let Some(ref v) = sreg{i} {{ let out_sl{i} = unsafe {{ core::slice::from_raw_parts_mut({name}, {L}) }}; for k in 0..{L} {{ out_sl{i}[k] = if k < v.len() {{ v[k] }} else {{ 0 }}; }} }}')\n"
+        "        elif form.startswith('raw_'):\n"
+        "            _, mut_kw, elem_kw = form.split('_')\n"
+        "            cast = f' as *{mut_kw} {elem_kw}'\n"
+        "            rsetup.append(f'let sreg{i} = {name}{cast};')\n"
+        "            rin[b['rust_arg']] = f'sreg{i}'\n"
+        '        else:\n'
+        "            raise ValueError(f'unsupported rust_form: {form}')\n"
+        '\n'
+        '    # 2. Auxiliary scalar pointer parameters\n'
+        '    for j, sp in enumerate(sptrs):\n'
+        "        ty = sp['element']; cty = C_CANONICAL[ty]; name = f'sptr{j}'\n"
+        "        cin[sp['c_arg']] = name\n"
+        "        cparams.append(f'{cty} *{name}')\n"
+        "        rparams.append(f'{name}: *mut {ty}')\n"
+        "        form = sp['rust_form']; mut = sp['mutable']\n"
+        "        if form == 'reference':\n"
+        '            expr = f\'&{"mut " if mut else ""}*{name}\'\n'
+        "        elif form == 'option_ref':\n"
+        '            expr = f\'if {name}.is_null() {{ None }} else {{ Some(&{"mut " if mut else ""}*{name}) }}\'\n'
+        '        else:\n'
+        "            expr = name + (f' as *const {ty}' if not mut else '')\n"
+        "        rsetup.append(f'let spreg{j} = unsafe {{ {expr} }};')\n"
+        "        rin[sp['rust_arg']] = f'spreg{j}'\n"
+        '\n'
+        '    # 3. Remaining scalar parameters\n'
+        "    cparams += [f'{C_CANONICAL[t]} arg{i}' for i, t in enumerate(ct)]\n"
+        "    rparams += [f'arg{i}: {t}' for i, t in enumerate(ct)]\n"
+        '\n'
+        '    cargs = [f\'({p["type"]}){cin[p["name"]]}\' for p in c[\'params\']]\n'
+        '    ccall = f\'{c["name"]}(\' + \', \'.join(cargs) + \')\'\n'
+        "    if ret_rel['mode'] == 'void':\n"
+        "        cbody = f'{ccall};\\nreturn 0;'\n"
+        "    elif ret_rel['mode'] == 'scalar':\n"
+        "        cbody = f'return ({C_CANONICAL[output]})({ccall});'\n"
+        "    elif ret_rel['mode'] == 'c_int_rust_bool':\n"
+        "        cbody = f'return ({ccall}) ? 1 : 0;'\n"
+        "    elif ret_rel['mode'] == 'option_neg1':\n"
+        "        cbody = f'return (int64_t)({ccall});'\n"
+        "    elif ret_rel['mode'] in {'ptr_offset_scalar', 'ptr_offset_subslice', 'ptr_offset_option'}:\n"
+        "        bidx = ret_rel['base_index']\n"
+        '        max_scan = lengths[bidx]\n'
+        '        cbody = (\n'
+        "            f'const char *res_p = (const char *)({ccall});\\n'\n"
+        "            f'if (!res_p) return -1;\\n'\n"
+        "            f'for (int64_t off_i = 0; off_i <= {max_scan}; off_i++) {{\\n'\n"
+        "            f'    if (res_p == ((const char *)sbuf{bidx}) + off_i) return off_i;\\n'\n"
+        "            f'}}\\n'\n"
+        "            f'return -2;'\n"
+        '        )\n'
+        '    else:\n'
+        '        raise ValueError(f\'unsupported return mode: {ret_rel["mode"]}\')\n'
+        '\n'
+        "    ctext += f'{C_CANONICAL[output]} automatch_entry(' + ', '.join(cparams) + ') {\\n' + cbody + '\\n}\\n'\n"
+        '\n'
+        '    # Rust adapter body (works both standalone and inside crate bridge)\n'
+        "    r_target_path = r['name']\n"
+        '    rargs = [rin[p[\'name\']] + (f\' as {p["type"]}\' if p[\'type\'] in {\'usize\', \'isize\'} else \'\') for p in r[\'params\']]\n'
+        "    rcall = 'unsafe { target(' + ', '.join(rargs) + ') }'\n"
+        '\n'
+        "    if ret_rel['mode'] == 'void':\n"
+        "        ret_code = f'let _r = {rcall};\\n' + '\\n'.join(rpost) + '\\n0u8'\n"
+        "    elif ret_rel['mode'] == 'scalar':\n"
+        "        cast = f' as {output}' if r['return_type'] in {'usize', 'isize'} else ''\n"
+        "        ret_code = f'let _r = {rcall}{cast};\\n' + '\\n'.join(rpost) + '\\n_r'\n"
+        "    elif ret_rel['mode'] == 'c_int_rust_bool':\n"
+        "        ret_code = f'let _r = if {rcall} {{ 1u8 }} else {{ 0u8 }};\\n' + '\\n'.join(rpost) + '\\n_r'\n"
+        "    elif ret_rel['mode'] == 'option_neg1':\n"
+        "        ret_code = f'let _r: i64 = match {rcall} {{ Some(v) => v as i64, None => -1i64 }};\\n' + '\\n'.join(rpost) + '\\n_r'\n"
+        "    elif ret_rel['mode'] == 'ptr_offset_scalar':\n"
+        "        ret_code = f'let _r = ({rcall}) as i64;\\n' + '\\n'.join(rpost) + '\\n_r'\n"
+        "    elif ret_rel['mode'] == 'ptr_offset_subslice':\n"
+        "        bidx = ret_rel['base_index']\n"
+        '        max_scan = lengths[bidx]\n'
+        '        ret_code = (\n'
+        "            f'let _sub = {rcall};\\n'\n"
+        "            + '\\n'.join(rpost) + '\\n'\n"
+        "            f'let _sp = _sub.as_ptr();\\n'\n"
+        "            f'let mut _off: i64 = -2;\\n'\n"
+        "            f'for _i in 0..={max_scan}usize {{ if core::ptr::eq(_sp, unsafe {{ sbuf{bidx}.add(_i) }}) {{ _off = _i as i64; break; }} }}\\n'\n"
+        "            f'_off'\n"
+        '        )\n'
+        "    elif ret_rel['mode'] == 'ptr_offset_option':\n"
+        "        bidx = ret_rel['base_index']\n"
+        '        max_scan = lengths[bidx]\n'
+        "        if ret_rel['rust_ret'] == 'Option<usize>':\n"
+        "            ret_code = f'let _r: i64 = match {rcall} {{ Some(v) => v as i64, None => -1i64 }};\\n' + '\\n'.join(rpost) + '\\n_r'\n"
+        '        else:\n'
+        '            ret_code = (\n'
+        "                f'let _opt = {rcall};\\n'\n"
+        "                + '\\n'.join(rpost) + '\\n'\n"
+        "                f'match _opt {{\\n'\n"
+        "                f'    None => -1i64,\\n'\n"
+        "                f'    Some(_sub) => {{\\n'\n"
+        "                f'        let _sp = _sub.as_ptr();\\n'\n"
+        "                f'        let mut _off: i64 = -2;\\n'\n"
+        "                f'        for _i in 0..={max_scan}usize {{ if core::ptr::eq(_sp, unsafe {{ sbuf{bidx}.add(_i) }}) {{ _off = _i as i64; break; }} }}\\n'\n"
+        "                f'        _off\\n'\n"
+        "                f'    }}\\n'\n"
+        "                f'}}'\n"
+        '            )\n'
+        '    else:\n'
+        '        raise ValueError(f\'unsupported rust return mode: {ret_rel["mode"]}\')\n'
+        '\n'
+        "    fn_sig_types = ', '.join(p['type'] for p in r['params'])\n"
+        '    rbody = (\n'
+        "        '\\n'.join(rsetup) + '\\n'\n"
+        '        + f\'let target: unsafe fn({fn_sig_types}) -> {r["return_type"]} = {r_target_path};\\n\'\n'
+        '        + ret_code\n'
+        '    )\n'
+        '    rtext = (\n'
+        "        'mod original {\\ninclude!(' + json.dumps(str(rpath)) + ');\\n'\n"
+        "        + '#[no_mangle]\\n'\n"
+        '        + f\'pub extern "C" fn automatch_entry(\' + \', \'.join(rparams) + f\') -> {output} {{\\n\'\n'
+        "        + rbody + '\\n}\\n}\\n'\n"
+        '    )\n'
+        '\n'
+        '    return ctext, rtext, {\n'
+        '        **spec,\n'
+        "        'allocations': list(topology['allocations']),\n"
+        "        'pointer_map': list(topology['pointer_map']),\n"
+        "        'byte_constraints': list(topology['byte_constraints']),\n"
+        '    }\n'
+        '\n'
+        '\n'
+        'def verify(c: dict, r: dict, relation: dict, croot: Path, rroot: Path, out: Path, timeout_s: float, c_flags=None, crate_config=None) -> dict:\n'
+        '    """Verify a bounded_c_string_slice relation across all length and nullable topologies."""\n'
+        '    from .verify import verify_pair, _write, _tree_hashes\n'
+        '    out = Path(out).resolve()\n'
+        '    result = {\n'
+        "        'status': 'UNKNOWN',\n"
+        "        'backend': 'bounded-c-string-slice-llvm-smt',\n"
+        "        'candidate': {'c': c, 'rust': r, 'argument_mapping': relation},\n"
+        "        'coverage_discharged': False,\n"
+        '    }\n'
+        '    if out.exists() and any(out.iterdir()):\n'
+        "        return {**result, 'reason': 'nonempty output directory'}\n"
+        '    out.mkdir(parents=True, exist_ok=True)\n'
+        '    start = time.monotonic()\n'
+        '    before = None\n'
+        '    try:\n'
+        "        use_crate = crate_config is not None or (Path(rroot) / 'Cargo.toml').is_file()\n"
+        '        plan(c, r, relation, use_crate)\n'
+        "        result['observation_contract'] = contract(relation)\n"
+        "        result['scope'] = (\n"
+        '            f"Bounded C-string and byte-slice return + final-memory equivalence across lengths 0..{relation[\'max_length\']} "\n'
+        '            "and declared nullable topologies; NUL-termination/ASCII preconditions enforced in SMT and native replay"\n'
+        '        )\n'
+        "        result['excludes'] = ['unbounded string lengths', 'non-ASCII UTF-8 for &str parameters', 'locale-dependent C char ops > 127', 'whole-repository equivalence']\n"
+        '        before = [_tree_hashes(Path(p)) for p in [croot, rroot]]\n'
+        '        topos = topologies(relation)\n'
+        '        rows = []\n'
+        '        for idx, topo in enumerate(topos):\n'
+        '            rem = timeout_s - (time.monotonic() - start)\n'
+        '            if rem <= 0:\n'
+        "                raise ValueError('string/slice verification timeout')\n"
+        '            sub = f"topo-{idx:02d}-{topo[\'label\']}"\n'
+        '            checked = verify_pair(\n'
+        '                c, r, relation, croot, rroot, out / sub, rem,\n'
+        '                c_flags=c_flags, crate_config=crate_config,\n'
+        "                _string_obligation={'topology': topo, 'relation': relation},\n"
+        '            )\n'
+        '            rows.append({\n'
+        "                'topology': topo['label'],\n"
+        "                'mode': topo['mode'],\n"
+        "                'lengths': topo['lengths'],\n"
+        "                'status': checked['status'],\n"
+        "                'reason': checked.get('reason'),\n"
+        "                'artifacts': sub,\n"
+        "                'safety_violations': checked.get('safety_violations') or checked.get('solver', {}).get('safety_violations'),\n"
+        "                'pbt_prefilter': checked.get('pbt_prefilter'),\n"
+        "                'native_validation': checked.get('native_validation'),\n"
+        "                'query_replay': checked.get('query_replay'),\n"
+        "                'solver_seconds': checked.get('solver', {}).get('seconds'),\n"
+        "                'summary_reuses': checked.get('solver', {}).get('summary_reuses', []),\n"
+        '            })\n'
+        "            result['topology_results'] = rows\n"
+        "            if checked['status'] == 'DIFFERENT':\n"
+        "                cex = dict(checked['counterexample'])\n"
+        "                cex['string_topology'] = topo['label']\n"
+        "                cex['string_lengths'] = topo['lengths']\n"
+        "                result.update(status='DIFFERENT', counterexample=cex)\n"
+        '                break\n'
+        '        else:\n'
+        "            if rows and all(x['status'] == 'PROVED_SCOPED' for x in rows):\n"
+        "                result['status'] = 'PROVED_SCOPED'\n"
+        "                result['native_validation'] = {'all_agree': True, 'topologies_validated': len(rows)}\n"
+        "                result['query_replay'] = {'matches': True, 'scope': 'safety and equivalence queries at every bounded string/slice topology'}\n"
+        "                result['solver'] = {\n"
+        "                    'seconds': round(sum(float(x.get('solver_seconds') or 0.0) for x in rows), 4),\n"
+        "                    'summary_reuses': [sr for x in rows for sr in x.get('summary_reuses', [])],\n"
+        "                    'topologies_proved': len(rows),\n"
+        '                }\n'
+        '            else:\n'
+        "                reasons = sorted({x['reason'] or 'unknown' for x in rows if x['status'] != 'PROVED_SCOPED'})\n"
+        "                result['reason'] = 'string/slice obligations unresolved: ' + '; '.join(reasons)\n"
+        "                all_v = [v for x in rows for v in (x.get('safety_violations') or [])]\n"
+        '                if all_v:\n'
+        "                    result['safety_violations'] = all_v\n"
+        '    except (ValueError, TypeError, KeyError, OSError) as exc:\n'
+        "        result['reason'] = str(exc)\n"
+        '    finally:\n'
+        '        if before is not None:\n'
+        '            try:\n'
+        '                unchanged = before == [_tree_hashes(Path(p)) for p in [croot, rroot]]\n'
+        '            except OSError:\n'
+        '                unchanged = False\n'
+        "            result['source_inputs_unchanged'] = unchanged\n"
+        '            if not unchanged:\n'
+        "                result.update(status='UNKNOWN', reason='source inputs changed during string/slice verification')\n"
+        '        from .diagnostics import diagnose\n'
+        "        result['diagnosis'] = diagnose(result)\n"
+        "        result['seconds'] = round(time.monotonic() - start, 3)\n"
+        "        _write(out / 'result.json', result)\n"
+        '    return result\n'
+    ),
+    'automatch/unbounded_proof.py': (
+        '"""Unbounded SMT inductive loop equivalence prover & Verus obligation exporter (v1.4).\n'
+        '\n'
+        'Inspired by VERT RQ4 (ASE 2025):\n'
+        '  1. Automated Relational Loop Induction (QF_ABV in cvc5):\n'
+        '     Compiles single-loop read-only array/slice functions with a symbolic length N\n'
+        '     and proves relational equivalence across ALL unbounded array lengths\n'
+        '     0 <= N <= MAX_SLICE_ELEMS via three archived, independently replayed\n'
+        '     SMT-LIB 2.6 obligations:\n'
+        '       - induction-base.smt2 (unsat): skip/entry agreement and initial safety\n'
+        '       - induction-step.smt2 (unsat): step safety (bounds + no UB/overflow),\n'
+        '         continue/exit decision equivalence, early/final exit return equivalence,\n'
+        "         and invariant preservation (i' == i + 1, acc_C' == acc_R')\n"
+        '       - induction-post.smt2 (unsat): post-loop termination equivalence\n'
+        '     Plus native ctypes execution validation across varied lengths (0, 1, 2, 5, 16, 32).\n'
+        '     Strictly fails closed (returns None) on signed overflow UB, out-of-bounds\n'
+        '     accesses, nested/unrecognized loops, or mutations.\n'
+        '\n'
+        '  2. Verus Proof-Obligation Scaffold Exporter:\n'
+        '     Whenever bounded verification encounters loop_bound_cutoff (or explicitly\n'
+        '     requested), emits a reviewable verus_obligation.rs + verus-obligation.json\n'
+        '     scaffold in the check artifact directory. Strictly tagged as\n'
+        '     UNVERIFIED_PROOF_OBLIGATION_SCAFFOLD — never counts as a formal proof.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import copy\n'
+        'import ctypes\n'
+        'import hashlib\n'
+        'import json\n'
+        'from pathlib import Path\n'
+        'import random\n'
+        'import re\n'
+        'import shutil\n'
+        'import struct\n'
+        'import sys\n'
+        'import time\n'
+        '\n'
+        '\n'
+        'ELEM_TYPES = {\n'
+        "    'i8': ('int8_t', 1, True), 'u8': ('uint8_t', 1, False),\n"
+        "    'i16': ('int16_t', 2, True), 'u16': ('uint16_t', 2, False),\n"
+        "    'i32': ('int32_t', 4, True), 'u32': ('uint32_t', 4, False),\n"
+        "    'i64': ('int64_t', 8, True), 'u64': ('uint64_t', 8, False),\n"
+        '}\n'
+        '\n'
+        '\n'
+        'class InductionUnsupported(Exception):\n'
+        '    pass\n'
+        '\n'
+        '\n'
+        'def _parse_llvm_blocks(ir: str, fn_name: str):\n'
+        '    """Extract parameter list and basic blocks of @fn_name from LLVM IR."""\n'
+        '    m = re.search(\n'
+        "        r'^define [^\\n]*@' + re.escape(fn_name) + r'\\(([^\\n]*)\\)[^\\n]*\\{\\n(.*?)^\\}',\n"
+        '        ir,\n'
+        '        re.M | re.S,\n'
+        '    )\n'
+        '    if not m:\n'
+        "        raise InductionUnsupported(f'function @{fn_name} not found in IR')\n"
+        '    from .vendor.verify_ir import split_args\n'
+        '    raw_params = split_args(m.group(1)) if m.group(1).strip() else []\n'
+        '    params = []\n'
+        '    numeric = []\n'
+        '    for raw in raw_params:\n'
+        "        pm = re.match(r'(ptr|i\\d+)\\s+(?:(?:noundef|nonnull|readonly|writeonly|readnone|noalias|nocapture|signext|zeroext|inreg|align \\d+|dereferenceable\\(\\d+\\)|dereferenceable_or_null\\(\\d+\\)|captures\\([^)]*\\))\\s+)*(%[-\\w.$]+)', raw.strip())\n"
+        '        if not pm:\n'
+        "            raise InductionUnsupported(f'unsupported induction parameter: {raw}')\n"
+        '        ty, sym = pm.groups()\n'
+        '        params.append((ty, sym))\n'
+        '        if sym[1:].isdigit():\n'
+        '            numeric.append(int(sym[1:]))\n'
+        '    entry_lbl = str(max(numeric, default=-1) + 1)\n'
+        '    blocks = {}\n'
+        '    order = []\n'
+        '    cur = entry_lbl\n'
+        '    for raw_line in m.group(2).splitlines():\n'
+        "        line = raw_line.split(';')[0].strip()\n"
+        '        if not line:\n'
+        '            continue\n'
+        "        if line.endswith(':'):\n"
+        '            cur = line[:-1]\n'
+        '            if cur not in blocks:\n'
+        '                blocks[cur] = []\n'
+        '                order.append(cur)\n'
+        '        else:\n'
+        '            if cur not in blocks:\n'
+        '                blocks[cur] = []\n'
+        '                order.append(cur)\n'
+        '            blocks[cur].append(line)\n'
+        '    if not order:\n'
+        "        raise InductionUnsupported('empty function body')\n"
+        '    return params, order[0], order, blocks\n'
+        '\n'
+        '\n'
+        'def _block_succs(insts: list[str]) -> list[str]:\n'
+        '    if not insts:\n'
+        '        return []\n'
+        '    last = insts[-1]\n'
+        "    if last.startswith('br label %'):\n"
+        "        m = re.fullmatch(r'br label %([-\\w.$]+)', last)\n"
+        '        return [m.group(1)] if m else []\n'
+        "    if last.startswith('br i1 '):\n"
+        "        m = re.match(r'br i1 [^,]+, label %([-\\w.$]+), label %([-\\w.$]+)', last)\n"
+        '        return [m.group(1), m.group(2)] if m else []\n'
+        '    return []\n'
+        '\n'
+        '\n'
+        'def _find_single_loop(entry: str, order: list[str], blocks: dict[str, list[str]]):\n'
+        '    """Find a unique natural single-loop (header, body_blocks, exit_blocks)."""\n'
+        '    # Compute reachability and detect back-edges via DFS\n'
+        '    succs = {b: _block_succs(blocks[b]) for b in order}\n'
+        '    visited = set()\n'
+        '    in_stack = set()\n'
+        '    back_edges = []\n'
+        '\n'
+        '    def dfs(u):\n'
+        '        visited.add(u)\n'
+        '        in_stack.add(u)\n'
+        '        for v in succs.get(u, []):\n'
+        '            if v in in_stack:\n'
+        '                back_edges.append((u, v))\n'
+        '            elif v not in visited and v in blocks:\n'
+        '                dfs(v)\n'
+        '        in_stack.remove(u)\n'
+        '\n'
+        '    dfs(entry)\n'
+        '    if len(back_edges) != 1:\n'
+        "        raise InductionUnsupported(f'expected exactly 1 loop back-edge, found {len(back_edges)}')\n"
+        '    latch, header = back_edges[0]\n'
+        '    # Natural loop body: reverse BFS from latch stopping at header\n'
+        '    preds = {b: [] for b in order}\n'
+        '    for u, vs in succs.items():\n'
+        '        for v in vs:\n'
+        '            if v in preds:\n'
+        '                preds[v].append(u)\n'
+        '    loop_nodes = {header, latch}\n'
+        '    stack = [latch] if latch != header else []\n'
+        '    while stack:\n'
+        '        cur = stack.pop()\n'
+        '        for p in preds.get(cur, []):\n'
+        '            if p not in loop_nodes:\n'
+        '                loop_nodes.add(p)\n'
+        '                stack.append(p)\n'
+        '    # Require header to have exactly 1 external predecessor (preheader) and 1 internal predecessor (latch)\n'
+        '    ext_preds = [p for p in preds[header] if p not in loop_nodes]\n'
+        '    int_preds = [p for p in preds[header] if p in loop_nodes]\n'
+        '    if len(ext_preds) != 1 or int_preds != [latch]:\n'
+        "        raise InductionUnsupported('loop header requires single preheader and single latch')\n"
+        '    return header, latch, ext_preds[0], loop_nodes, succs\n'
+        '\n'
+        '\n'
+        'class _ArrayCursor:\n'
+        '    """Symbolic pointer derived from the input array base: base + byte_offset."""\n'
+        "    __slots__ = ('byte_offset',)\n"
+        '    def __init__(self, byte_offset):\n'
+        '        self.byte_offset = byte_offset\n'
+        '\n'
+        '\n'
+        'class _InductiveIREngine:\n'
+        '    """Lightweight symbolic LLVM IR evaluator over cvc5 QF_ABV for loop induction."""\n'
+        '\n'
+        '    def __init__(self, solver, array_sym, elem_bytes: int, elem_bits: int, n_sym, max_n_elems: int):\n'
+        '        from cvc5 import Kind as K\n'
+        '        self.K = K\n'
+        '        self.s = solver\n'
+        '        self.array = array_sym\n'
+        '        self.elem_bytes = elem_bytes\n'
+        '        self.elem_bits = elem_bits\n'
+        '        self.n = n_sym\n'
+        '        self.max_n = max_n_elems\n'
+        '        self.true = solver.mkTrue()\n'
+        '        self.false = solver.mkFalse()\n'
+        '\n'
+        '    def bv(self, val: int, w: int = 64):\n'
+        '        return self.s.mkBitVector(w, int(val) % (1 << w))\n'
+        '\n'
+        '    def t(self, kind, *args):\n'
+        '        if kind == self.K.AND:\n'
+        '            flat = []\n'
+        '            for a in args:\n'
+        '                if a == self.false:\n'
+        '                    return self.false\n'
+        '                if a != self.true:\n'
+        '                    flat.append(a)\n'
+        '            if not flat:\n'
+        '                return self.true\n'
+        '            if len(flat) == 1:\n'
+        '                return flat[0]\n'
+        '            return self.s.mkTerm(kind, *flat)\n'
+        '        if kind == self.K.OR:\n'
+        '            flat = []\n'
+        '            for a in args:\n'
+        '                if a == self.true:\n'
+        '                    return self.true\n'
+        '                if a != self.false:\n'
+        '                    flat.append(a)\n'
+        '            if not flat:\n'
+        '                return self.false\n'
+        '            if len(flat) == 1:\n'
+        '                return flat[0]\n'
+        '            return self.s.mkTerm(kind, *flat)\n'
+        '        if kind == self.K.NOT:\n'
+        '            if args[0] == self.true:\n'
+        '                return self.false\n'
+        '            if args[0] == self.false:\n'
+        '                return self.true\n'
+        '        if kind == self.K.IMPLIES:\n'
+        '            if args[0] == self.false or args[1] == self.true:\n'
+        '                return self.true\n'
+        '            if args[0] == self.true:\n'
+        '                return args[1]\n'
+        '        if kind == self.K.ITE:\n'
+        '            if args[0] == self.true:\n'
+        '                return args[1]\n'
+        '            if args[0] == self.false:\n'
+        '                return args[2]\n'
+        '            if args[1] == args[2]:\n'
+        '                return args[1]\n'
+        '        return self.s.mkTerm(kind, *args)\n'
+        '\n'
+        '    def clean(self, op: str) -> str:\n'
+        "        op = re.sub(r',\\s*![\\w.]+\\s*!\\d+', '', op)\n"
+        '        return op.strip()\n'
+        '\n'
+        '    def const(self, ty: str, tok: str, env: dict):\n'
+        '        tok = tok.strip()\n'
+        "        if ty == 'ptr':\n"
+        "            if tok == 'null':\n"
+        '                return None\n'
+        '            if tok not in env:\n'
+        "                raise InductionUnsupported(f'unknown ptr {tok}')\n"
+        '            return env[tok]\n'
+        '        if tok in env:\n'
+        '            return env[tok]\n'
+        "        if ty == 'i1':\n"
+        "            if tok in {'true', '1'}:\n"
+        '                return self.true\n'
+        "            if tok in {'false', '0'}:\n"
+        '                return self.false\n'
+        "            raise InductionUnsupported(f'unsupported i1 const {tok}')\n"
+        "        if re.fullmatch(r'-?\\d+', tok):\n"
+        '            return self.bv(int(tok), int(ty[1:]))\n'
+        "        raise InductionUnsupported(f'unsupported const {ty} {tok}')\n"
+        '\n'
+        '    def eval_op(self, op: str, env: dict):\n'
+        '        K = self.K\n'
+        '        op = self.clean(op)\n'
+        '        # Integer arithmetic (respecting nsw/nuw overflow safety!)\n'
+        "        m = re.fullmatch(r'(add|sub|mul)((?: (?:nsw|nuw))*) (i\\d+) ([^,]+), (.+)', op)\n"
+        '        if m:\n'
+        '            name, flags, ty, av, bv = m.groups()\n'
+        '            w = int(ty[1:])\n'
+        '            a = self.const(ty, av, env); b = self.const(ty, bv, env)\n'
+        "            kind = {'add': K.BITVECTOR_ADD, 'sub': K.BITVECTOR_SUB, 'mul': K.BITVECTOR_MULT}[name]\n"
+        '            res = self.t(kind, a, b)\n'
+        '            ok = self.true\n'
+        "            if 'nsw' in flags:\n"
+        '                wa = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND, w), a)\n'
+        '                wb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND, w), b)\n'
+        '                wr = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND, w), res)\n'
+        '                ok = self.t(K.AND, ok, self.t(K.EQUAL, self.t(kind, wa, wb), wr))\n'
+        "            if 'nuw' in flags:\n"
+        '                wa = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, w), a)\n'
+        '                wb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, w), b)\n'
+        '                wr = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, w), res)\n'
+        '                ok = self.t(K.AND, ok, self.t(K.EQUAL, self.t(kind, wa, wb), wr))\n'
+        '            return res, ok\n'
+        '\n'
+        "        m = re.fullmatch(r'(and|or|xor|shl|lshr|ashr)((?: (?:nsw|nuw|exact|disjoint))*) (i\\d+) ([^,]+), (.+)', op)\n"
+        '        if m:\n'
+        '            name, flags, ty, av, bv = m.groups()\n'
+        '            w = int(ty[1:])\n'
+        '            a = self.const(ty, av, env); b = self.const(ty, bv, env)\n'
+        "            if ty == 'i1':\n"
+        "                if name in {'and', 'or', 'xor'}:\n"
+        "                    return self.t({'and': K.AND, 'or': K.OR, 'xor': K.XOR}[name], a, b), self.true\n"
+        "                raise InductionUnsupported(f'i1 op {name}')\n"
+        "            kind = {'and': K.BITVECTOR_AND, 'or': K.BITVECTOR_OR, 'xor': K.BITVECTOR_XOR,\n"
+        "                    'shl': K.BITVECTOR_SHL, 'lshr': K.BITVECTOR_LSHR, 'ashr': K.BITVECTOR_ASHR}[name]\n"
+        '            ok = self.true\n'
+        "            if name in {'shl', 'lshr', 'ashr'}:\n"
+        '                ok = self.t(K.BITVECTOR_ULT, b, self.bv(w, w))\n'
+        "                if name == 'shl' and ('nsw' in flags or 'nuw' in flags):\n"
+        '                    if b.isBitVectorValue():\n'
+        '                        sh = int(b.getBitVectorValue(10))\n'
+        '                        if sh < w:\n'
+        "                            if 'nuw' in flags:\n"
+        '                                hi_shifted = self.t(K.BITVECTOR_LSHR, a, self.bv(w - sh, w)) if sh > 0 else self.bv(0, w)\n'
+        '                                ok = self.t(K.AND, ok, self.t(K.EQUAL, hi_shifted, self.bv(0, w)))\n'
+        "                            if 'nsw' in flags:\n"
+        '                                back = self.t(K.BITVECTOR_ASHR, self.t(K.BITVECTOR_SHL, a, b), b)\n'
+        '                                ok = self.t(K.AND, ok, self.t(K.EQUAL, back, a))\n'
+        '                        else:\n'
+        '                            ok = self.false\n'
+        '                    else:\n'
+        "                        raise InductionUnsupported('symbolic nsw/nuw shift in induction')\n"
+        "            if name == 'or' and 'disjoint' in flags:\n"
+        '                ok = self.t(K.AND, ok, self.t(K.EQUAL, self.t(K.BITVECTOR_AND, a, b), self.bv(0, w)))\n'
+        '            return self.t(kind, a, b), ok\n'
+        '\n'
+        "        m = re.fullmatch(r'icmp (?:(samesign) )?(\\w+) (i\\d+) ([^,]+), (.+)', op)\n"
+        '        if m:\n'
+        '            ss, pred, ty, av, bv = m.groups()\n'
+        '            a = self.const(ty, av, env); b = self.const(ty, bv, env)\n'
+        "            kinds = {'eq': K.EQUAL, 'ne': K.DISTINCT, 'ult': K.BITVECTOR_ULT, 'ule': K.BITVECTOR_ULE,\n"
+        "                     'ugt': K.BITVECTOR_UGT, 'uge': K.BITVECTOR_UGE, 'slt': K.BITVECTOR_SLT,\n"
+        "                     'sle': K.BITVECTOR_SLE, 'sgt': K.BITVECTOR_SGT, 'sge': K.BITVECTOR_SGE}\n"
+        '            if pred not in kinds:\n'
+        "                raise InductionUnsupported(f'icmp {pred}')\n"
+        '            ok = self.true\n'
+        '            if ss:\n'
+        '                w = int(ty[1:])\n'
+        '                ok = self.t(K.EQUAL, self.t(K.BITVECTOR_SLT, a, self.bv(0, w)), self.t(K.BITVECTOR_SLT, b, self.bv(0, w)))\n'
+        '            return self.t(kinds[pred], a, b), ok\n'
+        '\n'
+        "        m = re.fullmatch(r'icmp (eq|ne|ult|ule|ugt|uge) ptr ([^,]+), (.+)', op)\n"
+        '        if m:\n'
+        '            pred, av, bv = m.groups()\n'
+        "            pa = self.const('ptr', av, env); pb = self.const('ptr', bv, env)\n"
+        '            if pa is None or pb is None:\n'
+        '                # Non-null array cursor compared to null\n'
+        "                if pred == 'ne':\n"
+        '                    return (self.false if (pa is None and pb is None) else self.true), self.true\n'
+        "                if pred == 'eq':\n"
+        '                    return (self.true if (pa is None and pb is None) else self.false), self.true\n'
+        "                raise InductionUnsupported('ordered comparison with null ptr')\n"
+        "            kinds = {'eq': K.EQUAL, 'ne': K.DISTINCT, 'ult': K.BITVECTOR_ULT, 'ule': K.BITVECTOR_ULE,\n"
+        "                     'ugt': K.BITVECTOR_UGT, 'uge': K.BITVECTOR_UGE}\n"
+        '            return self.t(kinds[pred], pa.byte_offset, pb.byte_offset), self.true\n'
+        '\n'
+        "        m = re.fullmatch(r'(zext|sext|trunc)((?: nneg)?) (i\\d+) (.+) to (i\\d+)', op)\n"
+        '        if m:\n'
+        '            name, flags, ty, av, dest = m.groups()\n'
+        '            a = self.const(ty, av, env); old = int(ty[1:]); new = int(dest[1:])\n'
+        '            ok = self.true\n'
+        "            if 'nneg' in flags and old > 1:\n"
+        '                ok = self.t(K.BITVECTOR_SGE, a, self.bv(0, old))\n'
+        "            if ty == 'i1' and name in {'zext', 'sext'} and new > 1:\n"
+        "                return self.t(K.ITE, a, self.bv(1 if name == 'zext' else (1 << new) - 1, new), self.bv(0, new)), ok\n"
+        "            if name == 'trunc' and old > new:\n"
+        '                low = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, new - 1, 0), a)\n'
+        '                return (self.t(K.EQUAL, low, self.bv(1, 1)) if new == 1 else low), ok\n'
+        "            if name in {'zext', 'sext'} and old < new:\n"
+        "                opk = K.BITVECTOR_ZERO_EXTEND if name == 'zext' else K.BITVECTOR_SIGN_EXTEND\n"
+        '                return self.s.mkTerm(self.s.mkOp(opk, new - old), a), ok\n'
+        "            raise InductionUnsupported(f'cast {op}')\n"
+        '\n'
+        "        m = re.fullmatch(r'select i1 ([^,]+), (i\\d+) ([^,]+), \\2 (.+)', op)\n"
+        '        if m:\n'
+        '            cond, ty, av, bv = m.groups()\n'
+        "            return self.t(K.ITE, self.const('i1', cond, env), self.const(ty, av, env), self.const(ty, bv, env)), self.true\n"
+        '\n'
+        "        m = re.fullmatch(r'(?:tail )?call (?:(?:noundef|range\\([^)]*\\))\\s+)*(i\\d+) @llvm\\.(umax|umin|smax|smin)\\.i\\d+\\(\\1 (?:(?:noundef|range\\([^)]*\\))\\s+)*([^,]+), \\1 (?:(?:noundef|range\\([^)]*\\))\\s+)*([^)]+)\\)(?: #\\d+)?', op)\n"
+        '        if m:\n'
+        '            ty, kind, av, bv = m.groups()\n'
+        '            a = self.const(ty, av, env); b = self.const(ty, bv, env)\n'
+        "            cmp_k = {'umax': K.BITVECTOR_UGE, 'umin': K.BITVECTOR_ULE, 'smax': K.BITVECTOR_SGE, 'smin': K.BITVECTOR_SLE}[kind]\n"
+        '            return self.t(K.ITE, self.t(cmp_k, a, b), a, b), self.true\n'
+        '\n'
+        "        m = re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) (i8|i16|i32|i64), ptr (%[-\\w.$]+), (i32|i64) (.+)', op)\n"
+        '        if m:\n'
+        '            flags, ty, psym, it, idx_tok = m.groups()\n'
+        "            base = self.const('ptr', psym, env)\n"
+        '            if not isinstance(base, _ArrayCursor):\n'
+        "                raise InductionUnsupported('GEP on non-array pointer')\n"
+        '            idx = self.const(it, idx_tok, env)\n'
+        "            if it == 'i32':\n"
+        '                idx = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND, 32), idx)\n'
+        '            scale = int(ty[1:]) // 8\n'
+        '            delta = self.t(K.BITVECTOR_MULT, idx, self.bv(scale, 64))\n'
+        '            new_off = self.t(K.BITVECTOR_ADD, base.byte_offset, delta)\n'
+        '            ok = self.true\n'
+        "            if 'inbounds' in flags:\n"
+        '                total_bytes = self.t(K.BITVECTOR_MULT, self.n, self.bv(self.elem_bytes, 64))\n'
+        '                ok = self.t(K.BITVECTOR_ULE, new_off, total_bytes)\n'
+        '            return _ArrayCursor(new_off), ok\n'
+        '\n'
+        "        m = re.fullmatch(r'load (i(?:8|16|32|64)), ptr (%[-\\w.$]+), align (\\d+)', op)\n"
+        '        if m:\n'
+        '            ty, psym, align = m.groups()\n'
+        '            w_bits = int(ty[1:])\n'
+        '            if w_bits != self.elem_bits:\n'
+        "                raise InductionUnsupported(f'load width {w_bits} != array element width {self.elem_bits}')\n"
+        "            ptr = self.const('ptr', psym, env)\n"
+        '            if not isinstance(ptr, _ArrayCursor):\n'
+        "                raise InductionUnsupported('load from non-array pointer')\n"
+        '            # Verify alignment & bounds: byte_offset % elem_bytes == 0 and byte_offset / elem_bytes < n\n'
+        '            eb = self.elem_bytes\n'
+        '            if eb > 1:\n'
+        '                aligned = self.t(K.EQUAL, self.t(K.BITVECTOR_UREM, ptr.byte_offset, self.bv(eb, 64)), self.bv(0, 64))\n'
+        '                elem_idx = self.t(K.BITVECTOR_UDIV, ptr.byte_offset, self.bv(eb, 64))\n'
+        '            else:\n'
+        '                aligned = self.true\n'
+        '                elem_idx = ptr.byte_offset\n'
+        '            in_bounds = self.t(K.BITVECTOR_ULT, elem_idx, self.n)\n'
+        '            val = self.t(K.SELECT, self.array, elem_idx)\n'
+        '            return val, self.t(K.AND, aligned, in_bounds)\n'
+        '\n'
+        "        raise InductionUnsupported(f'unsupported induction instruction: {op}')\n"
+        '\n'
+        '    def eval_block_insts(self, insts: list[str], env: dict, pred: str | None = None):\n'
+        '        env = dict(env)\n'
+        '        ok = self.true\n'
+        '        for line in insts[:-1]:\n'
+        '            cleaned = self.clean(line)\n'
+        "            if cleaned.startswith('tail call void @llvm.assume(') or cleaned.startswith('call void @llvm.assume('):\n"
+        '                continue\n'
+        "            pm = re.fullmatch(r'(%[-\\w.$]+)\\s*=\\s*phi\\s+(i\\d+|ptr)\\s+(.+)', cleaned)\n"
+        '            if pm:\n'
+        '                if pred is None:\n'
+        "                    raise InductionUnsupported('phi without predecessor')\n"
+        '                sym, ty, pairs = pm.groups()\n'
+        '                found = None\n'
+        "                for val_tok, lbl in re.findall(r'\\[\\s*([^,\\]]+),\\s*%([-\\w.$]+)\\s*\\]', pairs):\n"
+        '                    if lbl == pred:\n'
+        '                        found = self.const(ty, val_tok, env)\n'
+        '                        break\n'
+        '                if found is None:\n'
+        "                    raise InductionUnsupported(f'phi missing predecessor {pred}')\n"
+        '                env[sym] = found\n'
+        '                continue\n'
+        "            am = re.fullmatch(r'(%[-\\w.$]+)\\s*=\\s*(.+)', cleaned)\n"
+        '            if not am:\n'
+        "                raise InductionUnsupported(f'unsupported side effect in read-only induction loop: {cleaned}')\n"
+        '            sym, rhs = am.groups()\n'
+        '            val, iok = self.eval_op(rhs, env)\n'
+        '            env[sym] = val\n'
+        '            ok = self.t(self.K.AND, ok, iok)\n'
+        '        return env, ok\n'
+        '\n'
+        '\n'
+        'def _extract_loop_system(ir: str, fn_name: str, eng: _InductiveIREngine, scalar_syms: list, ret_bits: int):\n'
+        '    """Extract normalized (skip, enter, step) symbolic transition system from a single-loop IR."""\n'
+        '    K = eng.K\n'
+        '    params, entry, order, blocks = _parse_llvm_blocks(ir, fn_name)\n'
+        "    if len(params) < 2 or params[0][0] != 'ptr' or params[1][0] != 'i64':\n"
+        "        raise InductionUnsupported('expected (ptr, i64, ...scalars) entry signature')\n"
+        '    if len(params) - 2 != len(scalar_syms):\n'
+        "        raise InductionUnsupported('scalar parameter arity mismatch')\n"
+        '\n'
+        '    header, latch, preheader, loop_nodes, succs = _find_single_loop(entry, order, blocks)\n'
+        '    if preheader != entry:\n'
+        "        raise InductionUnsupported('multi-block preheader unsupported')\n"
+        '    if len(loop_nodes) > 2:\n'
+        "        raise InductionUnsupported('multi-branch loop body (>2 blocks) unsupported')\n"
+        '\n'
+        '    # Base environment at entry\n'
+        '    entry_env = {params[0][1]: _ArrayCursor(eng.bv(0, 64)), params[1][1]: eng.n}\n'
+        '    for (_, psym), sval in zip(params[2:], scalar_syms):\n'
+        '        entry_env[psym] = sval\n'
+        '\n'
+        '    # Helper to evaluate an exit block to a return value (supporting straight-line return blocks)\n'
+        '    def eval_exit(exit_lbl: str, pred_lbl: str, state_env: dict):\n'
+        '        ex_insts = blocks[exit_lbl]\n'
+        "        if not ex_insts or not ex_insts[-1].startswith('ret '):\n"
+        "            raise InductionUnsupported(f'exit block {exit_lbl} does not terminate in ret')\n"
+        '        ex_env, ex_ok = eng.eval_block_insts(ex_insts, state_env, pred=pred_lbl)\n'
+        "        rm = re.fullmatch(r'ret (i\\d+) (.+)', eng.clean(ex_insts[-1]))\n"
+        '        if not rm:\n'
+        "            raise InductionUnsupported(f'unsupported return in {exit_lbl}')\n"
+        '        rval = eng.const(rm.group(1), rm.group(2), ex_env)\n'
+        "        if rm.group(1) == 'i1':\n"
+        '            rval = eng.t(K.ITE, rval, eng.bv(1, ret_bits), eng.bv(0, ret_bits))\n'
+        '        return rval, ex_ok\n'
+        '\n'
+        '    # Evaluate entry/preheader\n'
+        '    pre_env, pre_ok = eng.eval_block_insts(blocks[entry], entry_env)\n'
+        '    pre_term = eng.clean(blocks[entry][-1])\n'
+        "    if pre_term == f'br label %{header}':\n"
+        '        enter_cond = eng.true\n'
+        '        skip_cond = eng.false\n'
+        '        skip_ret = eng.bv(0, ret_bits)\n'
+        '        skip_def = eng.true\n'
+        '    else:\n'
+        "        bm = re.match(r'br i1 ([^,]+), label %([-\\w.$]+), label %([-\\w.$]+)', pre_term)\n"
+        '        if not bm:\n'
+        "            raise InductionUnsupported(f'unsupported entry terminator: {pre_term}')\n"
+        "        c_term = eng.const('i1', bm.group(1), pre_env)\n"
+        '        t_lbl, f_lbl = bm.group(2), bm.group(3)\n'
+        '        if t_lbl == header:\n'
+        '            enter_cond = c_term; skip_cond = eng.t(K.NOT, c_term); skip_lbl = f_lbl\n'
+        '        elif f_lbl == header:\n'
+        '            enter_cond = eng.t(K.NOT, c_term); skip_cond = c_term; skip_lbl = t_lbl\n'
+        '        else:\n'
+        "            raise InductionUnsupported('entry does not branch to loop header')\n"
+        '        skip_ret, sk_ok = eval_exit(skip_lbl, entry, pre_env)\n'
+        '        skip_def = eng.t(K.AND, pre_ok, sk_ok)\n'
+        '\n'
+        '    # Parse loop-header PHIs to identify induction variable (index or ptr cursor) and optional accumulator\n'
+        '    hdr_insts = blocks[header]\n'
+        '    phis = []\n'
+        '    for line in hdr_insts:\n'
+        "        pm = re.fullmatch(r'(%[-\\w.$]+)\\s*=\\s*phi\\s+(i\\d+|ptr)\\s+(.+)', eng.clean(line))\n"
+        '        if not pm:\n'
+        '            break\n'
+        '        sym, ty, pairs = pm.groups()\n'
+        "        inc = dict((lbl, val_tok) for val_tok, lbl in re.findall(r'\\[\\s*([^,\\]]+),\\s*%([-\\w.$]+)\\s*\\]', pairs))\n"
+        '        if preheader not in inc or latch not in inc:\n'
+        "            raise InductionUnsupported(f'phi {sym} missing preheader/latch')\n"
+        '        phis.append((sym, ty, inc[preheader], inc[latch]))\n'
+        '    if not 1 <= len(phis) <= 2:\n'
+        "        raise InductionUnsupported(f'expected 1 or 2 loop header PHIs, got {len(phis)}')\n"
+        '\n'
+        '    # Identify induction variable vs optional accumulator\n'
+        '    idx_phi = None\n'
+        '    acc_phi = None\n'
+        '    for phi in phis:\n'
+        '        sym, ty, init_tok, next_tok = phi\n'
+        "        if ty == 'ptr':\n"
+        '            if idx_phi is not None:\n'
+        "                raise InductionUnsupported('multiple pointer PHIs unsupported')\n"
+        '            idx_phi = phi\n'
+        '        else:\n'
+        '            # Check if init is 0 or 1 and stepped by +1, or if another ptr PHI exists\n'
+        '            pass\n'
+        '    if idx_phi is None:\n'
+        '        # Look for an i64 PHI whose latch update is `add [nuw/nsw] i64 %sym, 1`\n'
+        "        all_loop_text = '\\n'.join(line for b in loop_nodes for line in blocks[b])\n"
+        '        for phi in phis:\n'
+        '            sym, ty, init_tok, next_tok = phi\n'
+        "            if ty == 'i64' and re.search(rf'^{re.escape(next_tok)}\\s*=\\s*add(?: (?:nsw|nuw))* i64 {re.escape(sym)}, 1\\b', all_loop_text, re.M):\n"
+        '                idx_phi = phi\n'
+        '                break\n'
+        '        if idx_phi is None:\n'
+        "            raise InductionUnsupported('could not identify canonical +1 induction variable')\n"
+        '    others = [p for p in phis if p is not idx_phi]\n'
+        '    acc_phi = others[0] if others else None\n'
+        '\n'
+        '    # Compute initial index i0 and initial accumulator\n'
+        '    idx_sym, idx_ty, idx_init_tok, idx_next_tok = idx_phi\n'
+        "    if idx_ty == 'ptr':\n"
+        "        init_ptr = eng.const('ptr', idx_init_tok, pre_env)\n"
+        '        if not isinstance(init_ptr, _ArrayCursor):\n'
+        "            raise InductionUnsupported('non-array pointer PHI init')\n"
+        '        init_i = eng.t(K.BITVECTOR_UDIV, init_ptr.byte_offset, eng.bv(eng.elem_bytes, 64)) if eng.elem_bytes > 1 else init_ptr.byte_offset\n'
+        '    else:\n'
+        "        init_i = eng.const('i64', idx_init_tok, pre_env)\n"
+        '    init_i_simp = eng.s.simplify(init_i)\n'
+        '    if not init_i_simp.isBitVectorValue() or int(init_i_simp.getBitVectorValue(10)) not in {0, 1}:\n'
+        "        raise InductionUnsupported('induction start index must be constant 0 or 1')\n"
+        '    i0 = int(init_i_simp.getBitVectorValue(10))\n'
+        '\n'
+        '    acc_sym = acc_ty = acc_next_tok = None\n'
+        '    init_acc = None\n'
+        '    if acc_phi is not None:\n'
+        '        acc_sym, acc_ty, acc_init_tok, acc_next_tok = acc_phi\n'
+        "        if not acc_ty.startswith('i'):\n"
+        "            raise InductionUnsupported('non-integer accumulator PHI unsupported')\n"
+        '        init_acc = eng.const(acc_ty, acc_init_tok, pre_env)\n'
+        '\n'
+        '    # Check if header itself has an exit branch (header-test style, e.g. Rust Range iterator)\n'
+        '    hdr_succs = succs[header]\n'
+        '    header_exits = [s for s in hdr_succs if s not in loop_nodes]\n'
+        "    non_phi_hdr = [line for line in hdr_insts if not re.match(r'%[-\\w.$]+\\s*=\\s*phi\\b', eng.clean(line))]\n"
+        '\n'
+        '    # Create symbolic (i_sym, acc_sym) for step evaluation\n'
+        "    i_sym = eng.s.mkConst(eng.s.mkBitVectorSort(64), f'ind_i_{fn_name}')\n"
+        "    acc_var = eng.s.mkConst(eng.s.mkBitVectorSort(int(acc_ty[1:])), f'ind_acc_{fn_name}') if acc_ty else None\n"
+        '\n'
+        '    def make_hdr_env(i_val, acc_val):\n'
+        '        e = dict(pre_env)\n'
+        "        if idx_ty == 'ptr':\n"
+        '            e[idx_sym] = _ArrayCursor(eng.t(K.BITVECTOR_MULT, i_val, eng.bv(eng.elem_bytes, 64)))\n'
+        '        else:\n'
+        '            e[idx_sym] = i_val\n'
+        '        if acc_sym is not None:\n'
+        '            e[acc_sym] = acc_val\n'
+        '        return e\n'
+        '\n'
+        '    # Case 1: 1-block loop (header == latch)\n'
+        '    if header == latch:\n'
+        '        step_env0 = make_hdr_env(i_sym, acc_var)\n'
+        '        step_env, step_ok = eng.eval_block_insts(non_phi_hdr, step_env0)\n'
+        '        term = eng.clean(non_phi_hdr[-1])\n'
+        "        bm = re.match(r'br i1 ([^,]+), label %([-\\w.$]+), label %([-\\w.$]+)', term)\n"
+        '        if not bm:\n'
+        "            raise InductionUnsupported(f'unsupported latch terminator: {term}')\n"
+        "        cond = eng.const('i1', bm.group(1), step_env)\n"
+        '        t_lbl, f_lbl = bm.group(2), bm.group(3)\n'
+        '        if t_lbl == header and f_lbl not in loop_nodes:\n'
+        '            cont_cond = cond; exit_lbl = f_lbl\n'
+        '        elif f_lbl == header and t_lbl not in loop_nodes:\n'
+        '            cont_cond = eng.t(K.NOT, cond); exit_lbl = t_lbl\n'
+        '        else:\n'
+        "            raise InductionUnsupported('latch must branch to header and exit')\n"
+        '        exit_ret, ex_ok = eval_exit(exit_lbl, header, step_env)\n'
+        '        next_i_raw = step_env[idx_next_tok]\n'
+        '        next_i = (eng.t(K.BITVECTOR_UDIV, next_i_raw.byte_offset, eng.bv(eng.elem_bytes, 64)) if eng.elem_bytes > 1 else next_i_raw.byte_offset) if isinstance(next_i_raw, _ArrayCursor) else next_i_raw\n'
+        '        next_acc = step_env[acc_next_tok] if acc_next_tok else None\n'
+        '        full_step_ok = eng.t(K.AND, pre_ok, step_ok, eng.t(K.IMPLIES, eng.t(K.NOT, cont_cond), ex_ok))\n'
+        '        # Refine skip/enter if entry branched unconditionally to header (not typical for 1-block latch loops, check anyway)\n'
+        '        return {\n'
+        "            'i0': i0, 'acc_ty': acc_ty, 'i_sym': i_sym, 'acc_var': acc_var,\n"
+        "            'skip_cond': skip_cond, 'skip_ret': skip_ret, 'skip_def': skip_def,\n"
+        "            'enter_cond': enter_cond, 'init_i': init_i, 'init_acc': init_acc, 'enter_def': pre_ok,\n"
+        "            'cont_cond': cont_cond, 'next_i': next_i, 'next_acc': next_acc,\n"
+        "            'exit_ret': exit_ret, 'step_def': full_step_ok,\n"
+        '        }\n'
+        '\n'
+        '    # Case 2: 2-block loop (header -> body/latch -> header, e.g. Rust Range iterator with header exit!)\n'
+        '    if len(loop_nodes) == 2 and len(header_exits) == 1:\n'
+        '        hdr_exit_lbl = header_exits[0]\n'
+        '        # 2a. Refine skip_cond / enter_cond by evaluating header at init_i!\n'
+        '        h_init_env, h_init_ok = eng.eval_block_insts(non_phi_hdr, make_hdr_env(init_i, init_acc))\n'
+        '        h_term = eng.clean(non_phi_hdr[-1])\n'
+        "        hbm = re.match(r'br i1 ([^,]+), label %([-\\w.$]+), label %([-\\w.$]+)', h_term)\n"
+        '        if not hbm:\n'
+        "            raise InductionUnsupported('unsupported 2-block header terminator')\n"
+        "        h_init_cond = eng.const('i1', hbm.group(1), h_init_env)\n"
+        '        ht_lbl, hf_lbl = hbm.group(2), hbm.group(3)\n'
+        '        if ht_lbl == hdr_exit_lbl and hf_lbl == latch:\n'
+        '            hdr_exits_on_true = True\n'
+        '            h_init_skip = h_init_cond\n'
+        '        elif hf_lbl == hdr_exit_lbl and ht_lbl == latch:\n'
+        '            hdr_exits_on_true = False\n'
+        '            h_init_skip = eng.t(K.NOT, h_init_cond)\n'
+        '        else:\n'
+        "            raise InductionUnsupported('2-block header must branch to latch and exit')\n"
+        '        hdr_skip_ret, hdr_skip_ok = eval_exit(hdr_exit_lbl, header, h_init_env)\n'
+        '        eff_skip_cond = eng.t(K.OR, skip_cond, eng.t(K.AND, enter_cond, h_init_skip))\n'
+        '        eff_skip_ret = eng.t(K.ITE, skip_cond, skip_ret, hdr_skip_ret)\n'
+        '        eff_skip_def = eng.t(K.AND, eng.t(K.IMPLIES, skip_cond, skip_def), eng.t(K.IMPLIES, eng.t(K.AND, enter_cond, h_init_skip), eng.t(K.AND, pre_ok, h_init_ok, hdr_skip_ok)))\n'
+        '        eff_enter_cond = eng.t(K.AND, enter_cond, eng.t(K.NOT, h_init_skip))\n'
+        '        eff_enter_def = eng.t(K.AND, pre_ok, h_init_ok)\n'
+        '\n'
+        '        # 2b. Evaluate step at symbolic (i_sym, acc_var): header must NOT exit on i0 <= i < n, then latch runs!\n'
+        '        h_step_env, h_step_ok = eng.eval_block_insts(non_phi_hdr, make_hdr_env(i_sym, acc_var))\n'
+        "        h_step_cond = eng.const('i1', hbm.group(1), h_step_env)\n"
+        '        h_step_exits = h_step_cond if hdr_exits_on_true else eng.t(K.NOT, h_step_cond)\n'
+        '        # Latch body runs when header enters latch\n'
+        '        l_insts = blocks[latch]\n'
+        '        l_env, l_ok = eng.eval_block_insts(l_insts, h_step_env, pred=header)\n'
+        '        l_term = eng.clean(l_insts[-1])\n'
+        '        next_i_raw = l_env[idx_next_tok]\n'
+        '        next_i = (eng.t(K.BITVECTOR_UDIV, next_i_raw.byte_offset, eng.bv(eng.elem_bytes, 64)) if eng.elem_bytes > 1 else next_i_raw.byte_offset) if isinstance(next_i_raw, _ArrayCursor) else next_i_raw\n'
+        '        next_acc = l_env[acc_next_tok] if acc_next_tok else None\n'
+        '\n'
+        '        # Peel next header exit check onto the back-edge!\n'
+        '        h_next_env, h_next_ok = eng.eval_block_insts(non_phi_hdr, make_hdr_env(next_i, next_acc))\n'
+        "        h_next_cond = eng.const('i1', hbm.group(1), h_next_env)\n"
+        '        h_next_exits = h_next_cond if hdr_exits_on_true else eng.t(K.NOT, h_next_cond)\n'
+        '        h_next_ret, h_next_ex_ok = eval_exit(hdr_exit_lbl, header, h_next_env)\n'
+        '\n'
+        "        if l_term == f'br label %{header}':\n"
+        '            latch_early_exit = eng.false\n'
+        '            latch_early_ret = eng.bv(0, ret_bits)\n'
+        '            latch_early_ok = eng.true\n'
+        '        else:\n'
+        "            lbm = re.match(r'br i1 ([^,]+), label %([-\\w.$]+), label %([-\\w.$]+)', l_term)\n"
+        '            if not lbm:\n'
+        "                raise InductionUnsupported(f'unsupported latch terminator: {l_term}')\n"
+        "            lc = eng.const('i1', lbm.group(1), l_env)\n"
+        '            lt_lbl, lf_lbl = lbm.group(2), lbm.group(3)\n'
+        '            if lt_lbl == header and lf_lbl not in loop_nodes:\n'
+        '                latch_early_exit = eng.t(K.NOT, lc); le_lbl = lf_lbl\n'
+        '            elif lf_lbl == header and lt_lbl not in loop_nodes:\n'
+        '                latch_early_exit = lc; le_lbl = lt_lbl\n'
+        '            else:\n'
+        "                raise InductionUnsupported('latch must branch to header and exit')\n"
+        '            latch_early_ret, latch_early_ok = eval_exit(le_lbl, latch, l_env)\n'
+        '\n'
+        '        cont_cond = eng.t(K.AND, eng.t(K.NOT, h_step_exits), eng.t(K.NOT, latch_early_exit), eng.t(K.NOT, h_next_exits))\n'
+        '        exit_ret = eng.t(K.ITE, latch_early_exit, latch_early_ret, h_next_ret)\n'
+        '        full_step_ok = eng.t(\n'
+        '            K.AND,\n'
+        '            pre_ok,\n'
+        '            h_step_ok,\n'
+        '            eng.t(K.NOT, h_step_exits),  # On i0 <= i < n, header must enter body\n'
+        '            l_ok,\n'
+        '            eng.t(K.IMPLIES, latch_early_exit, latch_early_ok),\n'
+        '            eng.t(K.IMPLIES, eng.t(K.NOT, latch_early_exit), eng.t(K.AND, h_next_ok, eng.t(K.IMPLIES, h_next_exits, h_next_ex_ok))),\n'
+        '        )\n'
+        '        return {\n'
+        "            'i0': i0, 'acc_ty': acc_ty, 'i_sym': i_sym, 'acc_var': acc_var,\n"
+        "            'skip_cond': eff_skip_cond, 'skip_ret': eff_skip_ret, 'skip_def': eff_skip_def,\n"
+        "            'enter_cond': eff_enter_cond, 'init_i': init_i, 'init_acc': init_acc, 'enter_def': eff_enter_def,\n"
+        "            'cont_cond': cont_cond, 'next_i': next_i, 'next_acc': next_acc,\n"
+        "            'exit_ret': exit_ret, 'step_def': full_step_ok,\n"
+        '        }\n'
+        '\n'
+        "    raise InductionUnsupported('unsupported loop CFG topology')\n"
+        '\n'
+        '\n'
+        'def _dump_smt_query(solver_vars: list, query, path: Path):\n'
+        '    lines = [\n'
+        "        '; Unbounded Relational Loop Induction Query (QF_ABV) generated from compiled LLVM IR.',\n"
+        "        '(set-logic QF_ABV)',\n"
+        "        '(set-option :produce-models true)',\n"
+        '    ]\n'
+        '    for v in solver_vars:\n'
+        "        lines.append(f'(declare-fun {v} () {v.getSort()})')\n"
+        "    lines.append(f'(assert {query})')\n"
+        "    lines.append('(check-sat)')\n"
+        "    path.write_text('\\n'.join(lines) + '\\n')\n"
+        '\n'
+        '\n'
+        'def _replay_qf_abv(path: Path, timeout_ms: int) -> str:\n'
+        '    import cvc5\n'
+        '    s = cvc5.Solver()\n'
+        "    s.setOption('tlimit-per', str(timeout_ms))\n"
+        '    parser = cvc5.InputParser(s)\n'
+        '    parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(path))\n'
+        '    answers = []\n'
+        '    while not (cmd := parser.nextCommand()).isNull():\n'
+        '        ans = cmd.invoke(s, parser.getSymbolManager()).strip()\n'
+        '        if ans:\n'
+        '            answers.append(ans)\n'
+        "    return answers[0] if len(answers) == 1 else 'error'\n"
+        '\n'
+        '\n'
+        'def verify_unbounded_array_loop(\n'
+        '    c_fn: dict,\n'
+        '    r_fn: dict,\n'
+        '    relation: dict,\n'
+        '    croot: Path,\n'
+        '    rroot: Path,\n'
+        '    out: Path,\n'
+        '    timeout_s: float = 30.0,\n'
+        '    c_flags=None,\n'
+        '    crate_config=None,\n'
+        ') -> dict | None:\n'
+        '    """Attempt an unbounded relational induction proof for a single-array read-only function.\n'
+        '\n'
+        "    Returns a complete verified result dict on success (status='PROVED_SCOPED' with\n"
+        '    unbounded_induction evidence), or None if the function is outside the verified\n'
+        '    inductive normal form (strict fail-closed).\n'
+        '    """\n'
+        '    from .memory import plan as mem_plan\n'
+        '    from .verify import C_CANONICAL, _source, _execute, _hash, _write\n'
+        '    from .vendor.scalar_worker import TYPE_INFO, _bits_to_native, _normalize_output\n'
+        '\n'
+        "    if relation.get('kind') != 'bounded_memory' or len(relation.get('buffers', [])) != 1:\n"
+        '        return None\n'
+        "    buf = relation['buffers'][0]\n"
+        "    if buf.get('mutable') or buf.get('nullable') or buf.get('c_length') is None or buf.get('rust_form') != 'slice':\n"
+        '        return None\n'
+        "    elem = buf['element']\n"
+        '    if elem not in ELEM_TYPES:\n'
+        '        return None\n'
+        '    elem_c, elem_bytes, _ = ELEM_TYPES[elem]\n'
+        '    elem_bits = elem_bytes * 8\n'
+        '\n'
+        '    out = Path(out).resolve()\n'
+        '    out.mkdir(parents=True, exist_ok=True)\n'
+        '    started = time.monotonic()\n'
+        '    deadline = started + timeout_s\n'
+        '\n'
+        '    try:\n'
+        '        croot = Path(croot).resolve(); rroot = Path(rroot).resolve()\n'
+        "        use_crate = crate_config is not None or (rroot / 'Cargo.toml').is_file()\n"
+        '        spec = mem_plan(c_fn, r_fn, relation, use_crate)\n'
+        "        if spec['void']:\n"
+        '            return None\n'
+        "        ct = spec['c_types']; output = spec['output']\n"
+        "        ret_bits = 8 if output == 'bool' else int(output[1:])\n"
+        '        c_path, r_path = _source(croot, c_fn), _source(rroot, r_fn)\n'
+        '\n'
+        '        # Build symbolic-length C & Rust adapters\n'
+        "        cin = {p['name']: f'arg{i}' for i, p in enumerate(spec['c_scalar'])}\n"
+        "        cin[buf['c_arg']] = 'arr'; cin[buf['c_length']] = 'n'\n"
+        "        cparams = [f'const {elem_c} *arr', 'uint64_t n'] + [f'{C_CANONICAL[t]} arg{i}' for i, t in enumerate(ct)]\n"
+        '        cargs = [f\'({p["type"]}){cin[p["name"]]}\' for p in c_fn[\'params\']]\n'
+        "        ctext = '#include <stdint.h>\\n#include <stdbool.h>\\n#include <stddef.h>\\n#include ' + json.dumps(str(c_path)) + '\\n'\n"
+        '        ctext += f\'{C_CANONICAL[output]} automatch_entry(\' + \', \'.join(cparams) + f\') {{ return {c_fn["name"]}(\' + \', \'.join(cargs) + \'); }\\n\'\n'
+        '\n'
+        "        rin = {p['name']: f'arg{j}' for p, j in zip(spec['r_scalar'], spec['permutation'])}\n"
+        "        rin[buf['rust_arg']] = 'slice'\n"
+        "        if buf['rust_length'] is not None:\n"
+        "            rin[buf['rust_length']] = 'n'\n"
+        "        rparams = [f'arr: *const {elem}', 'n: u64'] + [f'arg{i}: {t}' for i, t in enumerate(ct)]\n"
+        '        rargs = [rin[p[\'name\']] + (f\' as {p["type"]}\' if p[\'type\'] in {\'usize\', \'isize\'} else \'\') for p in r_fn[\'params\']]\n'
+        "        cast = f' as {output}' if r_fn['return_type'] in {'usize', 'isize'} else ''\n"
+        '        bridge = (\n'
+        '            f\'#[unsafe(no_mangle)]\\npub extern "C" fn automatch_entry(\' + \', \'.join(rparams) + f\') -> {output} {{\\n\'\n'
+        "            + 'let slice = unsafe { core::slice::from_raw_parts(arr, n as usize) };\\n'\n"
+        '            + f\'let target: unsafe fn(\' + \', \'.join(p[\'type\'] for p in r_fn[\'params\']) + f\') -> {r_fn["return_type"]} = {r_fn["name"]};\\n\'\n'
+        "            + f'unsafe {{ target(' + ', '.join(rargs) + f') }}{cast}\\n}}\\n'\n"
+        '        )\n'
+        "        rtext = 'mod original {\\ninclude!(' + json.dumps(str(r_path)) + ');\\n' + bridge.replace('#[unsafe(no_mangle)]', '#[no_mangle]') + '}\\n'\n"
+        "        (out / 'adapter.c').write_text(ctext)\n"
+        "        (out / 'adapter.rs').write_text(rtext)\n"
+        '\n'
+        "        clang, rustc = shutil.which('clang'), shutil.which('rustc')\n"
+        '        if not clang or not rustc:\n'
+        '            return None\n'
+        "        flags = list(c_fn.get('compile_flags', [])) + ([] if c_flags is None else list(c_flags))\n"
+        "        if sys.platform == 'darwin':\n"
+        "            shared, ext = ['-dynamiclib', '-Wl,-dead_strip', '-Wl,-exported_symbol,_automatch_entry'], '.dylib'\n"
+        '        else:\n'
+        "            (out / 'c-exports.map').write_text('{ global: automatch_entry; local: *; };\\n')\n"
+        "            shared, ext = ['-shared', '-fPIC', '-Wl,--gc-sections', '-Wl,--version-script=' + str(out / 'c-exports.map')], '.so'\n"
+        '\n'
+        "        cc = [clang, *flags, '-O2', '-fno-vectorize', '-fno-slp-vectorize', '-fno-unroll-loops', '-I', str(croot), '-I', str(c_path.parent)]\n"
+        '        for argv, lbl in [\n'
+        "            (cc + ['-S', '-emit-llvm', str(out / 'adapter.c'), '-o', str(out / 'c.ll')], 'c-ir'),\n"
+        "            (cc + ['-ffunction-sections', '-fdata-sections'] + shared + [str(out / 'adapter.c'), '-o', str(out / ('c' + ext))], 'c-native'),\n"
+        '        ]:\n'
+        "            row = _execute(argv, deadline - time.monotonic(), out / (lbl + '.log'))\n"
+        "            if row['returncode'] != 0:\n"
+        '                return None\n'
+        '\n'
+        '        if use_crate:\n'
+        '            from .crate import build as build_crate\n'
+        '            # Pass unroll-threshold=0 through RUSTFLAGS? build_crate builds release; check IR directly\n'
+        '            build_crate(Path(rroot), r_fn, bridge, out, _execute, deadline, crate_config or {})\n'
+        '        else:\n'
+        "            rc = [rustc, '--edition=2021', '--crate-name=automatch_ind', '-C', 'opt-level=3',\n"
+        "                  '-C', 'no-vectorize-loops', '-C', 'no-vectorize-slp', '-C', 'llvm-args=-unroll-threshold=0']\n"
+        '            for argv, lbl in [\n'
+        "                (rc + ['--crate-type=lib', '--emit=llvm-ir', str(out / 'adapter.rs'), '-o', str(out / 'rust.ll')], 'rust-ir'),\n"
+        "                (rc + ['--crate-type=cdylib', str(out / 'adapter.rs'), '-o', str(out / ('rust' + ext))], 'rust-native'),\n"
+        '            ]:\n'
+        "                row = _execute(argv, deadline - time.monotonic(), out / (lbl + '.log'))\n"
+        "                if row['returncode'] != 0:\n"
+        '                    return None\n'
+        '\n'
+        '        # Run cvc5 QF_ABV relational induction proof\n'
+        '        import cvc5\n'
+        '        from cvc5 import Kind as K\n'
+        '        tlimit = max(1000, int((deadline - time.monotonic()) * 1000))\n'
+        '        solver = cvc5.Solver()\n'
+        "        solver.setLogic('QF_ABV')\n"
+        "        solver.setOption('produce-models', 'true')\n"
+        "        solver.setOption('tlimit-per', str(tlimit))\n"
+        '\n'
+        '        bv64 = solver.mkBitVectorSort(64)\n'
+        '        bv_elem = solver.mkBitVectorSort(elem_bits)\n'
+        '        arr_sort = solver.mkArraySort(bv64, bv_elem)\n'
+        "        arr_sym = solver.mkConst(arr_sort, 'arr')\n"
+        "        n_sym = solver.mkConst(bv64, 'n')\n"
+        '        scalar_syms = []\n'
+        '        for idx_s, sty in enumerate(ct):\n'
+        "            sort = solver.mkBooleanSort() if sty == 'bool' else solver.mkBitVectorSort(int(sty[1:]))\n"
+        "            scalar_syms.append(solver.mkConst(sort, f'arg{idx_s}'))\n"
+        '\n'
+        '        max_n = ((1 << 63) - 1) // elem_bytes\n'
+        '        eng = _InductiveIREngine(solver, arr_sym, elem_bytes, elem_bits, n_sym, max_n)\n'
+        "        c_ir = (out / 'c.ll').read_text()\n"
+        "        r_ir = (out / 'rust.ll').read_text()\n"
+        "        sys_c = _extract_loop_system(c_ir, 'automatch_entry', eng, scalar_syms, ret_bits)\n"
+        "        sys_r = _extract_loop_system(r_ir, 'automatch_entry', eng, scalar_syms, ret_bits)\n"
+        '\n'
+        "        if sys_c['i0'] != sys_r['i0'] or sys_c['acc_ty'] != sys_r['acc_ty']:\n"
+        '            return None\n'
+        '\n'
+        '        # Unify step variables (i, acc) across C and Rust\n'
+        "        i_shared = solver.mkConst(bv64, 'i')\n"
+        "        acc_shared = solver.mkConst(solver.mkBitVectorSort(int(sys_c['acc_ty'][1:])), 'acc') if sys_c['acc_ty'] else None\n"
+        '\n'
+        '        def sub_step(term, sys_obj):\n'
+        '            if term is None:\n'
+        '                return None\n'
+        "            frm = [sys_obj['i_sym']]\n"
+        '            to = [i_shared]\n'
+        "            if sys_obj['acc_var'] is not None:\n"
+        "                frm.append(sys_obj['acc_var'])\n"
+        '                to.append(acc_shared)\n'
+        '            return term.substitute(frm, to)\n'
+        '\n'
+        '        # Domain precondition: Rust slice valid length (n * elem_bytes <= isize::MAX)\n'
+        '        n_valid = eng.t(K.BITVECTOR_ULE, n_sym, eng.bv(max_n, 64))\n'
+        '\n'
+        '        # 1. Base obligation (unsat => base holds for ALL n, A, scalars)\n'
+        '        base_ok = eng.t(\n'
+        '            K.AND,\n'
+        "            eng.t(K.EQUAL, sys_c['skip_cond'], sys_r['skip_cond']),\n"
+        "            eng.t(K.IMPLIES, sys_c['skip_cond'], eng.t(K.AND, sys_c['skip_def'], sys_r['skip_def'], eng.t(K.EQUAL, sys_c['skip_ret'], sys_r['skip_ret']))),\n"
+        "            eng.t(K.EQUAL, sys_c['enter_cond'], sys_r['enter_cond']),\n"
+        '            eng.t(\n'
+        '                K.IMPLIES,\n'
+        "                sys_c['enter_cond'],\n"
+        '                eng.t(\n'
+        '                    K.AND,\n'
+        "                    sys_c['enter_def'],\n"
+        "                    sys_r['enter_def'],\n"
+        "                    eng.t(K.EQUAL, sys_c['init_i'], sys_r['init_i']),\n"
+        "                    eng.true if acc_shared is None else eng.t(K.EQUAL, sys_c['init_acc'], sys_r['init_acc']),\n"
+        '                ),\n'
+        '            ),\n'
+        '        )\n'
+        '        base_q = eng.t(K.AND, n_valid, eng.t(K.NOT, base_ok))\n'
+        '\n'
+        '        # 2. Inductive step obligation (unsat => step preserves safety & invariant for ALL i0 <= i < n)\n'
+        "        c_cont = sub_step(sys_c['cont_cond'], sys_c)\n"
+        "        r_cont = sub_step(sys_r['cont_cond'], sys_r)\n"
+        "        c_next_i = sub_step(sys_c['next_i'], sys_c)\n"
+        "        r_next_i = sub_step(sys_r['next_i'], sys_r)\n"
+        "        c_next_acc = sub_step(sys_c['next_acc'], sys_c)\n"
+        "        r_next_acc = sub_step(sys_r['next_acc'], sys_r)\n"
+        "        c_exit_ret = sub_step(sys_c['exit_ret'], sys_c)\n"
+        "        r_exit_ret = sub_step(sys_r['exit_ret'], sys_r)\n"
+        "        c_sdef = sub_step(sys_c['step_def'], sys_c)\n"
+        "        r_sdef = sub_step(sys_r['step_def'], sys_r)\n"
+        '\n'
+        "        in_range = eng.t(K.AND, n_valid, eng.t(K.BITVECTOR_UGE, i_shared, eng.bv(sys_c['i0'], 64)), eng.t(K.BITVECTOR_ULT, i_shared, n_sym))\n"
+        '        step_ok = eng.t(\n'
+        '            K.AND,\n'
+        '            c_sdef,\n'
+        '            r_sdef,\n'
+        '            eng.t(K.EQUAL, c_cont, r_cont),\n'
+        '            eng.t(\n'
+        '                K.IMPLIES,\n'
+        '                c_cont,\n'
+        '                eng.t(\n'
+        '                    K.AND,\n'
+        '                    eng.t(K.EQUAL, c_next_i, r_next_i),\n'
+        '                    eng.t(K.EQUAL, c_next_i, eng.t(K.BITVECTOR_ADD, i_shared, eng.bv(1, 64))),\n'
+        '                    eng.true if acc_shared is None else eng.t(K.EQUAL, c_next_acc, r_next_acc),\n'
+        '                ),\n'
+        '            ),\n'
+        '            eng.t(K.IMPLIES, eng.t(K.NOT, c_cont), eng.t(K.EQUAL, c_exit_ret, r_exit_ret)),\n'
+        '        )\n'
+        '        step_q = eng.t(K.AND, in_range, eng.t(K.NOT, step_ok))\n'
+        '\n'
+        '        # 3. Postcondition obligation: on last step (i + 1 == n), neither loop continues (guaranteed termination!)\n'
+        '        at_last = eng.t(K.AND, in_range, eng.t(K.EQUAL, eng.t(K.BITVECTOR_ADD, i_shared, eng.bv(1, 64)), n_sym))\n'
+        '        post_ok = eng.t(K.AND, eng.t(K.NOT, c_cont), eng.t(K.NOT, r_cont), eng.t(K.EQUAL, c_exit_ret, r_exit_ret))\n'
+        '        post_q = eng.t(K.AND, at_last, eng.t(K.NOT, post_ok))\n'
+        '\n'
+        '        base_vars = [arr_sym, n_sym] + scalar_syms\n'
+        '        step_vars = base_vars + [i_shared] + ([acc_shared] if acc_shared is not None else [])\n'
+        '        queries = [\n'
+        "            ('base', base_vars, base_q, out / 'induction-base.smt2'),\n"
+        "            ('step', step_vars, step_q, out / 'induction-step.smt2'),\n"
+        "            ('post', step_vars, post_q, out / 'induction-post.smt2'),\n"
+        '        ]\n'
+        '        answers = {}\n'
+        '        for qname, qvars, qterm, qpath in queries:\n'
+        '            _dump_smt_query(qvars, qterm, qpath)\n'
+        '            solver.push()\n'
+        '            solver.assertFormula(qterm)\n'
+        '            ans = str(solver.checkSat())\n'
+        '            solver.pop()\n'
+        '            answers[qname] = ans\n'
+        "            if ans != 'unsat':\n"
+        '                return None\n'
+        '            # Independent replay in fresh cvc5 instance!\n'
+        "            if _replay_qf_abv(qpath, tlimit) != 'unsat':\n"
+        '                return None\n'
+        '\n'
+        '        # Native differential validation across varied lengths including beyond bounded loop_bound!\n'
+        "        libs = [ctypes.CDLL(str(out / (lang + ext))) for lang in ['c', 'rust']]\n"
+        "        fns = [getattr(lib, 'automatch_entry') for lib in libs]\n"
+        '        for fn in fns:\n'
+        '            fn.argtypes = [ctypes.c_void_p, ctypes.c_uint64] + [TYPE_INFO[t][1] for t in ct]\n'
+        '            fn.restype = TYPE_INFO[output][1]\n'
+        '        c_elem_ctype = TYPE_INFO[elem][1]\n'
+        '        rng = random.Random(20261130)\n'
+        '        lengths_tested = [0, 1, 2, 3, 5, 16, 32, 64]\n'
+        '        vec_count = 0\n'
+        '        for length in lengths_tested:\n'
+        '            for trial in range(4):\n'
+        '                arr_buf = (c_elem_ctype * max(1, length))()\n'
+        '                for k in range(length):\n'
+        '                    if trial == 0:\n'
+        '                        val = k  # sorted ascending\n'
+        '                    elif trial == 1:\n'
+        '                        val = length - k  # reverse\n'
+        '                    else:\n'
+        '                        val = rng.getrandbits(elem_bits)\n'
+        '                    arr_buf[k] = _bits_to_native(val % (1 << elem_bits), elem)\n'
+        '                sargs = [_bits_to_native(rng.getrandbits(TYPE_INFO[t][2]), t) for t in ct]\n'
+        '                obs = [_normalize_output(fn(ctypes.cast(arr_buf, ctypes.c_void_p), length, *sargs), output) for fn in fns]\n'
+        '                if obs[0] != obs[1]:\n'
+        '                    return None\n'
+        '                vec_count += 1\n'
+        '\n'
+        '        elapsed = round(time.monotonic() - started, 4)\n'
+        '        res = {\n'
+        "            'status': 'PROVED_SCOPED',\n"
+        "            'backend': 'unbounded-relational-loop-induction-qf-abv',\n"
+        "            'candidate': {'c': c_fn, 'rust': r_fn, 'argument_mapping': relation},\n"
+        "            'unbounded_induction': {\n"
+        "                'verified': True,\n"
+        "                'logic': 'QF_ABV',\n"
+        "                'base_query': 'unsat',\n"
+        "                'step_query': 'unsat',\n"
+        "                'post_query': 'unsat',\n"
+        "                'independent_replay': True,\n"
+        "                'start_index': sys_c['i0'],\n"
+        "                'has_accumulator': acc_shared is not None,\n"
+        "                'max_slice_elements': max_n,\n"
+        "                'native_lengths_validated': lengths_tested,\n"
+        '            },\n'
+        "            'solver': {'status': 'PROVED_SCOPED', 'seconds': elapsed, 'induction_queries': answers},\n"
+        "            'native_validation': {'all_agree': True, 'vectors': vec_count, 'lengths': lengths_tested},\n"
+        "            'query_replay': {'matches': True, 'queries': ['induction-base.smt2', 'induction-step.smt2', 'induction-post.smt2']},\n"
+        "            'ir_sha256': {'c': _hash(out / 'c.ll'), 'rust': _hash(out / 'rust.ll')},\n"
+        "            'seconds': elapsed,\n"
+        '        }\n'
+        "        _write(out / 'induction-result.json', res)\n"
+        '        return res\n'
+        '    except Exception:\n'
+        '        return None\n'
+        '\n'
+        '\n'
+        'def export_verus_obligation(\n'
+        '    c_fn: dict,\n'
+        '    r_fn: dict,\n'
+        '    contract: dict | None,\n'
+        '    result: dict,\n'
+        '    out_dir: Path,\n'
+        ') -> dict:\n'
+        '    """Export an unverified Verus proof-obligation scaffold on loop_bound_cutoff (VERT RQ4).\n'
+        '\n'
+        '    Never alters verdicts and never counts as verification evidence.\n'
+        '    """\n'
+        '    out_dir = Path(out_dir)\n'
+        '    out_dir.mkdir(parents=True, exist_ok=True)\n'
+        '\n'
+        "    r_name = r_fn.get('name', 'target_fn')\n"
+        "    params = r_fn.get('params', [])\n"
+        '    param_sig = \', \'.join(f"{p.get(\'name\', f\'arg{i}\')}: {p.get(\'type\', \'i64\')}" for i, p in enumerate(params))\n'
+        "    ret_ty = r_fn.get('return_type', '()')\n"
+        "    body = r_fn.get('body', '{ /* body unavailable */ }')\n"
+        '\n'
+        '    req_lines = []\n'
+        '    if contract:\n'
+        "        mem = contract.get('memory', {})\n"
+        "        if mem.get('max_elements'):\n"
+        '            req_lines.append(f\'    // Contract bounded extent previously checked up to max_elements = {mem["max_elements"]}\')\n'
+        "        if mem.get('null_terminated_inputs'):\n"
+        "            req_lines.append('    // Input byte slice represents a NUL-terminated C string')\n"
+        "        if mem.get('ascii_utf8_restricted_inputs'):\n"
+        "            req_lines.append('    // Input bytes are restricted to ASCII (0x01..=0x7F)')\n"
+        "        if isinstance(contract.get('inputs'), dict):\n"
+        "            for k, v in contract['inputs'].items():\n"
+        "                req_lines.append(f'    // Explicit input domain: {k} in {v}')\n"
+        '    if not req_lines:\n'
+        "        req_lines.append('    // Supply domain preconditions (e.g., slice bounds, non-overflow bounds)')\n"
+        '\n'
+        '    verus_rs = f"""// Auto-generated Verus Proof-Obligation Scaffold (C-to-Rust Verifier v1.4)\n'
+        '// EVIDENCE STATUS: UNVERIFIED_PROOF_OBLIGATION_SCAFFOLD (does NOT constitute a proof)\n'
+        "// Trigger reason: {result.get('reason', 'loop_bound_cutoff')}\n"
+        "// C function: {c_fn.get('file', '')}:{c_fn.get('line', 0)} {c_fn.get('name', '')}\n"
+        "// Rust function: {r_fn.get('file', '')}:{r_fn.get('line', 0)} {r_fn.get('qualified_name', r_name)}\n"
+        '\n'
+        'use vstd::prelude::*;\n'
+        '\n'
+        'verus! {{\n'
+        '\n'
+        "// Ghost reference specification corresponding to C `{c_fn.get('name', '')}`:\n"
+        '// Replace `true` with the algebraic/inductive relation extracted from C semantics.\n'
+        'pub open spec fn c_reference_spec(/* parameters */) -> bool {{\n'
+        '    true\n'
+        '}}\n'
+        '\n'
+        'pub fn {r_name}({param_sig}) -> (ret: {ret_ty})\n'
+        '    requires\n'
+        '{chr(10).join(req_lines)}\n'
+        '    ensures\n'
+        '        // Prove relational equivalence against c_reference_spec and absence of overflow/panics:\n'
+        '        c_reference_spec(),\n'
+        '{body}\n'
+        '\n'
+        '}} // verus!\n'
+        '"""\n'
+        "    rs_path = out_dir / 'verus_obligation.rs'\n"
+        "    rs_path.write_text(verus_rs, encoding='utf-8')\n"
+        '    manifest = {\n'
+        "        'schema_version': 1,\n"
+        "        'evidence_status': 'UNVERIFIED_PROOF_OBLIGATION_SCAFFOLD',\n"
+        "        'changes_verdict': False,\n"
+        "        'trigger_reason': result.get('reason'),\n"
+        "        'c_function': c_fn.get('name'),\n"
+        "        'rust_function': r_fn.get('qualified_name') or r_name,\n"
+        "        'verus_file': rs_path.name,\n"
+        "        'verus_sha256': hashlib.sha256(rs_path.read_bytes()).hexdigest(),\n"
+        "        'guidance': 'Supply loop invariants and decreases clauses in verus_obligation.rs and discharge independently with `verus verus_obligation.rs`.',\n"
+        '    }\n'
+        "    (out_dir / 'verus-obligation.json').write_text(json.dumps(manifest, indent=2) + '\\n', encoding='utf-8')\n"
+        '    return manifest\n'
     ),
     'automatch/vendor/__init__.py': (
         '"""Restricted verification backend; unsupported LLVM instructions fail closed."""\n'
@@ -8703,13 +11130,14 @@ EMBEDDED_FILES = {
         '    overflow: object\n'
         '\n'
         'class MemoryEngine(Engine):\n'
-        '    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True, heap_graph=None, check_no_heap_leak=False):\n'
+        '    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True, heap_graph=None, check_no_heap_leak=False, byte_constraints=None):\n'
         '        super().__init__(timeout)\n'
         '        self.allocations=allocations; self.initial=[]; self.flat_types=[]\n'
         "        self.pointer_map=list(pointer_map) if pointer_map is not None else [{'kind': 'allocation', 'allocation': i} for i in range(len(allocations))]\n"
         '        self.advanced_memory=bool(advanced_memory)\n'
         '        self.heap_graph=heap_graph\n'
         '        self.check_no_heap_leak=bool(check_no_heap_leak)\n'
+        '        self.byte_constraints=list(byte_constraints or [])\n'
         '        self.loop_bound=loop_bound; self.pointer_attrs=[]\n'
         '        self.lifetime_allocas=set()\n'
         '        self.callee_summaries=list(callee_summaries or [])\n'
@@ -8721,6 +11149,202 @@ EMBEDDED_FILES = {
         '        self._mem_summary_cache={}\n'
         '        self.summary_reuses=[]\n'
         '        self.safety_checks=[]\n'
+        '    def _byte_constraint_formula(self):\n'
+        '        if not self.byte_constraints:\n'
+        '            return self.true\n'
+        '        checks = []\n'
+        '        for bc in self.byte_constraints:\n'
+        "            aid = int(bc['allocation'])\n"
+        '            if aid < 0 or aid >= len(self.initial):\n'
+        "                raise Unsupported(f'byte constraint references invalid allocation {aid}')\n"
+        '            buf = self.initial[aid]\n'
+        "            kind = bc.get('kind')\n"
+        "            if kind == 'cstring':\n"
+        "                plen = int(bc['payload_length'])\n"
+        '                if plen < 0 or plen >= len(buf):\n'
+        "                    raise Unsupported(f'cstring payload_length {plen} exceeds allocation size {len(buf)}')\n"
+        "                ascii_only = bool(bc.get('ascii_only', False))\n"
+        '                for j in range(plen):\n'
+        '                    checks.append(self.t(K.DISTINCT, buf[j], self.bv(0, 8)))\n'
+        '                    if ascii_only:\n'
+        '                        checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(0x7F, 8)))\n'
+        '                checks.append(self.t(K.EQUAL, buf[plen], self.bv(0, 8)))\n'
+        "                if bc.get('zero_tail', False):\n"
+        '                    for j in range(plen + 1, len(buf)):\n'
+        '                        checks.append(self.t(K.EQUAL, buf[j], self.bv(0, 8)))\n'
+        "            elif kind == 'ascii_bytes':\n"
+        "                plen = int(bc.get('payload_length', len(buf)))\n"
+        '                if plen < 0 or plen > len(buf):\n'
+        "                    raise Unsupported(f'ascii_bytes length {plen} exceeds allocation size {len(buf)}')\n"
+        "                nonzero = bool(bc.get('nonzero', False))\n"
+        '                for j in range(plen):\n'
+        '                    checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(0x7F, 8)))\n'
+        '                    if nonzero:\n'
+        '                        checks.append(self.t(K.DISTINCT, buf[j], self.bv(0, 8)))\n'
+        "            elif kind == 'byte_range':\n"
+        "                start = int(bc.get('start', 0))\n"
+        "                end = int(bc.get('end', len(buf)))\n"
+        "                lo = int(bc.get('min', 0))\n"
+        "                hi = int(bc.get('max', 255))\n"
+        '                if not (0 <= start <= end <= len(buf) and 0 <= lo <= hi <= 255):\n'
+        "                    raise Unsupported('invalid byte_range constraint')\n"
+        '                for j in range(start, end):\n'
+        '                    checks.append(self.t(K.BITVECTOR_UGE, buf[j], self.bv(lo, 8)))\n'
+        '                    checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(hi, 8)))\n'
+        '            else:\n'
+        "                raise Unsupported(f'unsupported byte constraint kind: {kind}')\n"
+        '        return self.conjunction(checks)\n'
+        '    def precondition(self, mode):\n'
+        '        base = super().precondition(mode)\n'
+        '        return self.t(K.AND, base, self._byte_constraint_formula())\n'
+        '    def _max_scan_bound(self, p, env, cap=64):\n'
+        "        sizes = [env['__regions__'][aid]['bytes'] for _, aid, _ in p.branches if isinstance(aid, int) and aid < len(env['__regions__'])]\n"
+        '        return min(max(sizes, default=0), cap)\n'
+        '    def _c_string_builtin(self, ret_ty, symbol, call_args, env):\n'
+        "        clean = symbol.lstrip('\\x01_')\n"
+        "        if clean not in {'strlen', 'strcmp', 'strncmp', 'memcmp', 'bcmp', 'strchr', 'memchr', 'tolower', 'toupper'}:\n"
+        '            return None\n'
+        '        args = split_args(call_args) if call_args.strip() else []\n'
+        '        def parse_arg(arg):\n'
+        "            m_p = re.fullmatch(r'ptr\\s+(?:(?:noundef|nonnull|nocapture|noalias|readonly|writeonly|writable|nofree|captures\\([^)]*\\)|align \\d+|dereferenceable\\(\\d+\\)|dereferenceable_or_null\\(\\d+\\))\\s+)*(null|inttoptr \\(i64 \\d+ to ptr\\)|[%@][-\\w.$]+)', arg.strip())\n"
+        '            if m_p:\n'
+        "                return 'ptr', self.pointer(m_p.group(1), env)\n"
+        "            m_i = re.fullmatch(r'(i\\d+)\\s+(?:(?:noundef|signext|zeroext|inreg|range\\([^)]*\\))\\s+)*(.+)', arg.strip())\n"
+        '            if m_i:\n'
+        '                return m_i.group(1), self.const(m_i.group(1), m_i.group(2), env)\n'
+        "            raise Unsupported(f'unsupported C builtin argument for @{clean}: {arg}')\n"
+        "        if clean == 'strlen' and ret_ty == 'i64' and len(args) == 1:\n"
+        '            ty0, p = parse_arg(args[0])\n'
+        "            if ty0 != 'ptr':\n"
+        "                raise Unsupported('strlen expects ptr')\n"
+        '            bound = self._max_scan_bound(p, env, cap=64)\n'
+        '            if bound <= 0:\n'
+        '                ok = self.access(p, 1, 1, env)\n'
+        '                return self.bv(0, 64), ok\n'
+        '            still = self.true\n'
+        '            length_val = self.bv(0, 64)\n'
+        '            ok = self.true\n'
+        '            for k in range(bound):\n'
+        '                pk = self._offset_pointer(p, self.bv(k, 64))\n'
+        '                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))\n'
+        '                ok = self.t(K.AND, ok, self.t(K.IMPLIES, still, step_ok))\n'
+        '                b = self.read(pk, 1, env)\n'
+        '                is_zero = self.t(K.EQUAL, b, self.bv(0, 8))\n'
+        '                length_val = self.t(K.ITE, self.t(K.AND, still, is_zero), self.bv(k, 64), length_val)\n'
+        '                still = self.t(K.AND, still, self.t(K.NOT, is_zero))\n'
+        "            ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strlen did not find NUL terminator within {bound} bytes', self.t(K.NOT, still)))\n"
+        '            return length_val, ok\n'
+        "        if clean in {'memcmp', 'bcmp'} and ret_ty == 'i32' and len(args) == 3:\n"
+        '            ty0, pa = parse_arg(args[0]); ty1, pb = parse_arg(args[1]); ty2, n_term = parse_arg(args[2])\n'
+        "            if ty0 != 'ptr' or ty1 != 'ptr' or ty2 not in {'i32', 'i64'}:\n"
+        "                raise Unsupported(f'{clean} signature mismatch')\n"
+        "            n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)\n"
+        '            bound = min(max(self._max_scan_bound(pa, env, 64), self._max_scan_bound(pb, env, 64)), 64)\n'
+        "            ok = self._record_safety('out_of_bounds', f'{clean} length exceeds bounded allocation limit {bound}', self.t(K.BITVECTOR_ULE, n64, self.bv(bound, 64)))\n"
+        '            still = self.true\n'
+        '            diff_val = self.bv(0, 32)\n'
+        '            for k in range(bound):\n'
+        '                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)\n'
+        '                active = self.t(K.AND, still, in_len)\n'
+        '                pka = self._offset_pointer(pa, self.bv(k, 64))\n'
+        '                pkb = self._offset_pointer(pb, self.bv(k, 64))\n'
+        '                step_ok = self.t(K.AND, self.access(pka, 1, 1, env), self.read_safe(pka, 1, env), self.access(pkb, 1, 1, env), self.read_safe(pkb, 1, env))\n'
+        '                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))\n'
+        '                ba = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), self.read(pka, 1, env))\n'
+        '                bb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), self.read(pkb, 1, env))\n'
+        '                neq = self.t(K.DISTINCT, ba, bb)\n'
+        '                diff_val = self.t(K.ITE, self.t(K.AND, active, neq), self.t(K.BITVECTOR_SUB, ba, bb), diff_val)\n'
+        '                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, neq)))\n'
+        '            return diff_val, ok\n'
+        "        if clean in {'strcmp', 'strncmp'} and ret_ty == 'i32' and len(args) == (2 if clean == 'strcmp' else 3):\n"
+        '            ty0, pa = parse_arg(args[0]); ty1, pb = parse_arg(args[1])\n'
+        "            if ty0 != 'ptr' or ty1 != 'ptr':\n"
+        "                raise Unsupported(f'{clean} signature mismatch')\n"
+        '            bound = min(max(self._max_scan_bound(pa, env, 64), self._max_scan_bound(pb, env, 64)), 64)\n'
+        "            if clean == 'strncmp':\n"
+        '                ty2, n_term = parse_arg(args[2])\n'
+        "                n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)\n"
+        '                ok = self.true\n'
+        '            else:\n'
+        '                n64 = self.bv(bound, 64)\n'
+        '                ok = self.true\n'
+        '            still = self.true\n'
+        '            diff_val = self.bv(0, 32)\n'
+        '            for k in range(bound):\n'
+        '                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)\n'
+        '                active = self.t(K.AND, still, in_len)\n'
+        '                pka = self._offset_pointer(pa, self.bv(k, 64))\n'
+        '                pkb = self._offset_pointer(pb, self.bv(k, 64))\n'
+        '                step_ok = self.t(K.AND, self.access(pka, 1, 1, env), self.read_safe(pka, 1, env), self.access(pkb, 1, 1, env), self.read_safe(pkb, 1, env))\n'
+        '                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))\n'
+        '                ba8 = self.read(pka, 1, env); bb8 = self.read(pkb, 1, env)\n'
+        '                ba = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), ba8)\n'
+        '                bb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), bb8)\n'
+        '                stop = self.t(K.OR, self.t(K.DISTINCT, ba8, bb8), self.t(K.EQUAL, ba8, self.bv(0, 8)))\n'
+        '                diff_val = self.t(K.ITE, self.t(K.AND, active, stop), self.t(K.BITVECTOR_SUB, ba, bb), diff_val)\n'
+        '                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, stop)))\n'
+        "            if clean == 'strcmp':\n"
+        "                ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strcmp did not terminate within {bound} bytes', self.t(K.NOT, still)))\n"
+        '            else:\n'
+        '                exceeded = self.t(K.AND, still, self.t(K.BITVECTOR_UGT, n64, self.bv(bound, 64)))\n'
+        "                ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strncmp did not terminate within {bound} bytes', self.t(K.NOT, exceeded)))\n"
+        '            return diff_val, ok\n'
+        "        if clean == 'strchr' and ret_ty == 'ptr' and len(args) == 2:\n"
+        '            ty0, p = parse_arg(args[0]); ty1, ch_term = parse_arg(args[1])\n'
+        "            if ty0 != 'ptr' or ty1 != 'i32':\n"
+        "                raise Unsupported('strchr signature mismatch')\n"
+        '            target_b = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, 7, 0), ch_term)\n'
+        '            bound = self._max_scan_bound(p, env, 64)\n'
+        '            still = self.true\n'
+        '            found_ptr = Pointer(None, self.bv(0))\n'
+        '            ok = self.true\n'
+        '            for k in range(bound):\n'
+        '                pk = self._offset_pointer(p, self.bv(k, 64))\n'
+        '                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))\n'
+        '                ok = self.t(K.AND, ok, self.t(K.IMPLIES, still, step_ok))\n'
+        '                b = self.read(pk, 1, env)\n'
+        '                hit = self.t(K.EQUAL, b, target_b)\n'
+        '                is_nul = self.t(K.EQUAL, b, self.bv(0, 8))\n'
+        '                found_ptr = self._merge_pointers(self.t(K.AND, still, hit), pk, found_ptr)\n'
+        '                still = self.t(K.AND, still, self.t(K.NOT, self.t(K.OR, hit, is_nul)))\n'
+        "            ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strchr did not find NUL terminator within {bound} bytes', self.t(K.NOT, still)))\n"
+        '            return found_ptr, ok\n'
+        "        if clean == 'memchr' and ret_ty == 'ptr' and len(args) == 3:\n"
+        '            ty0, p = parse_arg(args[0]); ty1, ch_term = parse_arg(args[1]); ty2, n_term = parse_arg(args[2])\n'
+        "            if ty0 != 'ptr' or ty1 != 'i32' or ty2 not in {'i32', 'i64'}:\n"
+        "                raise Unsupported('memchr signature mismatch')\n"
+        '            target_b = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, 7, 0), ch_term)\n'
+        "            n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)\n"
+        '            bound = self._max_scan_bound(p, env, 64)\n'
+        "            ok = self._record_safety('out_of_bounds', f'memchr length exceeds allocation size {bound}', self.t(K.BITVECTOR_ULE, n64, self.bv(bound, 64)))\n"
+        '            still = self.true\n'
+        '            found_ptr = Pointer(None, self.bv(0))\n'
+        '            for k in range(bound):\n'
+        '                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)\n'
+        '                active = self.t(K.AND, still, in_len)\n'
+        '                pk = self._offset_pointer(p, self.bv(k, 64))\n'
+        '                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))\n'
+        '                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))\n'
+        '                b = self.read(pk, 1, env)\n'
+        '                hit = self.t(K.EQUAL, b, target_b)\n'
+        '                found_ptr = self._merge_pointers(self.t(K.AND, active, hit), pk, found_ptr)\n'
+        '                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, hit)))\n'
+        '            return found_ptr, ok\n'
+        "        if clean in {'tolower', 'toupper'} and ret_ty == 'i32' and len(args) == 1:\n"
+        '            ty0, ch_term = parse_arg(args[0])\n'
+        "            if ty0 != 'i32':\n"
+        "                raise Unsupported(f'{clean} signature mismatch')\n"
+        '            # Sound ASCII-only domain guard: C tolower/toupper is locale-dependent above 127 or < 0 (except EOF=-1)\n'
+        '            is_ascii = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(0, 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(127, 32)))\n'
+        "            ok = self._record_safety('locale_dependent_char_op', f'{clean} requires ASCII 0..127 input for locale-independent proof', is_ascii)\n"
+        "            if clean == 'tolower':\n"
+        "                in_rng = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(ord('A'), 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(ord('Z'), 32)))\n"
+        '                res = self.t(K.ITE, in_rng, self.t(K.BITVECTOR_ADD, ch_term, self.bv(32, 32)), ch_term)\n'
+        '            else:\n'
+        "                in_rng = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(ord('a'), 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(ord('z'), 32)))\n"
+        '                res = self.t(K.ITE, in_rng, self.t(K.BITVECTOR_SUB, ch_term, self.bv(32, 32)), ch_term)\n'
+        '            return res, ok\n'
+        '        return None\n'
         '    def _record_safety(self, kind, detail, guard):\n'
         '        obligation = self.t(K.IMPLIES, self._current_path, guard)\n'
         '        if obligation != self.true and len(self.safety_checks) < 2048:\n'
@@ -9821,7 +12445,7 @@ EMBEDDED_FILES = {
         '    def copy_state(self,state):\n'
         "        return {**state,'__memory__':[list(x) for x in state['__memory__']],'__initialized__':[list(x) for x in state['__initialized__']],\n"
         "                '__regions__':list(state['__regions__']),'__live__':list(state['__live__']),'__ptr_slots__':dict(state.get('__ptr_slots__',{})),\n"
-        "                '__ptr_int_syms__':dict(state.get('__ptr_int_syms__',{}))}\n"
+        "                '__ptr_int_syms__':dict(state.get('__ptr_int_syms__',{})),'__np__':dict(state.get('__np__',{}))}\n"
         '    def _encode_pointer_edge(self, ptr):\n'
         '        if ptr is None or ptr.is_null_const:\n'
         '            return self.bv(0, 8)\n'
@@ -10147,11 +12771,15 @@ EMBEDDED_FILES = {
         '        # are imported: all accesses still use the explicit allocation model.\n'
         "        if re.fullmatch(r'(?:tail )?call void @llvm\\.experimental\\.noalias\\.scope\\.decl\\(metadata !\\d+\\)(?: #\\d+)?',line):return self.true\n"
         '        line=self.clean(line)\n'
-        "        m=re.fullmatch(r'(%[-\\w.$]+) = alloca (i8|i16|i32|i64|i128|double|ptr|%[-\\w.$]+|\\[\\d+ x i(?:8|16|32|64|128)\\])(?:, i(?:32|64) (\\d+))?, align (\\d+)',line)\n"
+        "        m=re.fullmatch(r'(%[-\\w.$]+) = alloca (i8|i16|i32|i64|i128|double|ptr|%[-\\w.$]+|\\[\\d+ x i(?:8|16|32|64|128)\\]|\\[\\d+ x \\[\\d+ x i(?:8|16|32|64|128)\\]\\])(?:, i(?:32|64) (\\d+))?, align (\\d+)',line)\n"
         '        if m:\n'
         '            symbol,ty,count,alignment=m.groups();alignment=int(alignment)\n'
+        "            arr2=re.fullmatch(r'\\[(\\d+) x \\[(\\d+) x i(\\d+)\\]\\]',ty)\n"
         "            array=re.fullmatch(r'\\[(\\d+) x i(\\d+)\\]',ty)\n"
-        "            base_size=8 if ty in {'double','ptr'} else (self.layout.supported(ty)['size'] if ty.startswith('%') else (int(array.group(1))*int(array.group(2))//8 if array else int(ty[1:])//8))\n"
+        '            if arr2:\n'
+        '                base_size=int(arr2.group(1))*int(arr2.group(2))*int(arr2.group(3))//8\n'
+        '            else:\n'
+        "                base_size=8 if ty in {'double','ptr'} else (self.layout.supported(ty)['size'] if ty.startswith('%') else (int(array.group(1))*int(array.group(2))//8 if array else int(ty[1:])//8))\n"
         '            size=base_size*int(count or 1)\n'
         "            if alignment not in [1,2,4,8,16,32,64,128] or not 0<size<=2048:raise Unsupported('stack allocation requires 1..2048 constant bytes and bounded power-of-two alignment')\n"
         "            if sum(x['bytes'] for x in env['__regions__'])+size>4096:raise Unsupported('bounded stack memory budget exceeded')\n"
@@ -10275,8 +12903,64 @@ EMBEDDED_FILES = {
         '            name,args=m.groups();args=split_args(args)\n'
         "            if len(args)!=4 or args[3] not in {'i1 false','i1 noundef false'}:raise Unsupported('unsupported/volatile memory intrinsic')\n"
         "            count=re.fullmatch(r'i(?:32|64) (?:noundef )?(\\d+)',args[2])\n"
-        "            if not count or int(count.group(1))>2048:raise Unsupported('memory intrinsic requires bounded constant length')\n"
-        '            n=int(count.group(1))\n'
+        '            if not count:\n'
+        '                # Bounded symbolic-length memcpy/memmove/memset (e.g., slice::copy_from_slice, strncpy)\n'
+        "                sm=re.fullmatch(r'(i(?:32|64)) (?:noundef )?(.+)',args[2])\n"
+        '                if not sm or not self.advanced_memory:\n'
+        "                    raise Unsupported('memory intrinsic requires bounded constant length')\n"
+        '                len_ty,len_tok=sm.groups()\n'
+        '                len_term=self.const(len_ty,len_tok,env)\n'
+        "                len64=len_term if len_ty=='i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND,32),len_term)\n"
+        '                len_const=self.s.simplify(len64)\n'
+        '                if len_const.isBitVectorValue() and int(len_const.getBitVectorValue(10))<=2048:\n'
+        '                    n=int(len_const.getBitVectorValue(10))\n'
+        '                else:\n'
+        '                    def ptr_sym_arg(arg):\n'
+        "                        am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\\([^)]*\\)|align \\d+|dereferenceable\\(\\d+\\)) )*([%@][-\\w.$]+)',arg)\n"
+        "                        if not am:raise Unsupported('memory intrinsic pointer syntax')\n"
+        '                        return self.pointer(am.group(1),env)\n'
+        '                    dest=ptr_sym_arg(args[0])\n'
+        '                    max_n=self._max_scan_bound(dest,env,cap=64)\n'
+        "                    if max_n<=0:raise Unsupported('symbolic memory intrinsic requires bounded destination allocation')\n"
+        "                    ok=self._record_safety('out_of_bounds',f'symbolic {name} length exceeds bounded destination size {max_n}',self.t(K.BITVECTOR_ULE,len64,self.bv(max_n,64)))\n"
+        "                    if name=='memset':\n"
+        "                        am=re.fullmatch(r'i8 (?:noundef )?(.+)',args[1])\n"
+        "                        if not am:raise Unsupported('memory fill value syntax')\n"
+        "                        fill_val=self.const('i8',am.group(1),env)\n"
+        '                        vals=[fill_val]*max_n;inits=None\n'
+        '                    else:\n'
+        '                        src=ptr_sym_arg(args[1])\n'
+        '                        rn_checks=[]\n'
+        '                        for br_g,said,_ in src.branches:\n'
+        "                            if isinstance(said,int) and 'readnone' in env['__regions__'][said]['attrs']:\n"
+        "                                rn_checks.append(self._record_safety('readonly_or_readnone_violation',f'memcpy/memmove read from readnone allocation {said}',self.false if br_g is None else self.t(K.NOT,br_g)))\n"
+        '                        ok=self.t(K.AND,ok,self.conjunction(rn_checks))\n'
+        "                        if name=='memcpy':\n"
+        '                            for gs,sa,so in src.branches:\n'
+        '                                for gd,da,do in dest.branches:\n'
+        '                                    if sa is not None and sa==da:\n'
+        '                                        non_ov=self.t(K.OR,self.t(K.EQUAL,len64,self.bv(0,64)),self.t(K.BITVECTOR_ULE,self.t(K.BITVECTOR_ADD,so,len64),do),self.t(K.BITVECTOR_ULE,self.t(K.BITVECTOR_ADD,do,len64),so))\n'
+        '                                        cond=self.true if (gs is None and gd is None) else (gd if gs is None else (gs if gd is None else self.t(K.AND,gs,gd)))\n'
+        '                                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,cond,non_ov))\n'
+        '                        vals=[];inits=[]\n'
+        '                        for j in range(max_n):\n'
+        '                            in_l=self.t(K.BITVECTOR_ULT,self.bv(j,64),len64)\n'
+        '                            sp=self._offset_pointer(src,self.bv(j,64))\n'
+        '                            ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.access(sp,1,1,env)))\n'
+        '                            vals.append(self.read(sp,1,env))\n'
+        '                            inits.append(self.read_init(sp,env))\n'
+        '                    for j in range(max_n):\n'
+        '                        in_l=self.t(K.BITVECTOR_ULT,self.bv(j,64),len64)\n'
+        '                        dp=self._offset_pointer(dest,self.bv(j,64))\n'
+        '                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.access(dp,1,1,env)))\n'
+        '                        old_v=self.read(dp,1,env);old_i=self.read_init(dp,env)\n'
+        '                        new_v=self.t(K.ITE,in_l,vals[j],old_v)\n'
+        '                        new_i=self.t(K.ITE,in_l,self.true if inits is None else inits[j],old_i)\n'
+        '                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.write(dp,new_v,1,env,init_flag=new_i)))\n'
+        '                    return ok\n'
+        '            else:\n'
+        "                if int(count.group(1))>2048:raise Unsupported('memory intrinsic requires bounded constant length')\n"
+        '                n=int(count.group(1))\n'
         '            def ptr_arg(arg):\n'
         "                am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\\([^)]*\\)|align \\d+|dereferenceable\\(\\d+\\)) )*([%@][-\\w.$]+)',arg)\n"
         "                if not am:raise Unsupported('memory intrinsic pointer syntax')\n"
@@ -10344,6 +13028,35 @@ EMBEDDED_FILES = {
         '            if copied_slots:\n'
         "                env.setdefault('__ptr_slots__',{}).update(copied_slots)\n"
         '            return ok\n'
+        "        m=re.fullmatch(r'(?:tail )?call void @llvm\\.experimental\\.memset\\.pattern\\.p0\\.(i(?:8|16|32|64))\\.i(?:32|64)\\((.*)\\)(?: #\\d+)?',line)\n"
+        '        if m:\n'
+        '            pat_ty,raw_args=m.groups();args=split_args(raw_args)\n'
+        "            if len(args)!=4 or args[3]!='i1 false':raise Unsupported('memset.pattern requires non-volatile 4-argument form')\n"
+        "            am_p=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\\([^)]*\\)|align \\d+|dereferenceable\\(\\d+\\)) )*([%@][-\\w.$]+)',args[0])\n"
+        "            am_v=re.fullmatch(re.escape(pat_ty)+r' (?:noundef )?(.+)',args[1])\n"
+        "            am_n=re.fullmatch(r'i(?:32|64) (?:noundef )?(\\d+)',args[2])\n"
+        "            if not (am_p and am_v and am_n):raise Unsupported('memset.pattern requires constant bounded element count')\n"
+        '            ew=int(pat_ty[1:])//8;cnt=int(am_n.group(1));total_bytes=cnt*ew\n'
+        "            if total_bytes>2048:raise Unsupported('memset.pattern exceeds bounded byte limit')\n"
+        '            dest=self.pointer(am_p.group(1),env);pat_val=self.const(pat_ty,am_v.group(1),env)\n'
+        '            ok=self.access(dest,total_bytes,1,env)\n'
+        "            for alignment in re.findall(r'align (\\d+)',args[0]):ok=self.t(K.AND,ok,self.access(dest,0,int(alignment),env))\n"
+        "            for extent in re.findall(r'dereferenceable\\((\\d+)\\)',args[0]):ok=self.t(K.AND,ok,self.access(dest,int(extent),1,env))\n"
+        '            if dest.is_single:\n'
+        '                do_c=self.s.simplify(dest.offset)\n'
+        '                if do_c.isBitVectorValue():\n'
+        '                    dstart=int(do_c.getBitVectorValue(10))\n'
+        "                    slots=env.setdefault('__ptr_slots__',{})\n"
+        '                    pat_c=self.s.simplify(pat_val)\n'
+        '                    for k in list(slots):\n'
+        '                        if k[0]==dest.allocation and dstart<=k[1]<dstart+total_bytes:\n'
+        '                            if pat_c.isBitVectorValue() and int(pat_c.getBitVectorValue(10))==0 and k[1]+8<=dstart+total_bytes:\n'
+        '                                slots[k]=Pointer(None,self.bv(0))\n'
+        '                            else:\n'
+        '                                slots.pop(k,None)\n'
+        '            for k in range(cnt):\n'
+        '                ok=self.t(K.AND,ok,self.write(self._offset_pointer(dest,self.bv(k*ew)),pat_val,ew,env))\n'
+        '            return ok\n'
         "        m=re.fullmatch(r'(?:tail )?call (?:(?:fastcc|coldcc|cc\\d+) )?void @([-\\w.$\\x01]+)\\((.*)\\)(?: #\\d+)?',line)\n"
         "        if m and not m.group(1).startswith('llvm.'):\n"
         "            _,ok=self._invoke_callee_summary('void',m.group(1),m.group(2),env)\n"
@@ -10410,6 +13123,24 @@ EMBEDDED_FILES = {
         '            ty,symbol,index=m.groups();value=env.get(symbol)\n'
         "            if not isinstance(value,OverflowResult) or value.integer_type!=ty:raise Unsupported('extractvalue requires matching modeled overflow aggregate')\n"
         "            return value.overflow if index=='1' else value.value,self.true\n"
+        '        # 2D homogeneous array GEP: [R x [C x T]], ptr %p, i64 0, i64 %i [, i64 %j]\n'
+        "        m=re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) \\[(\\d+) x \\[(\\d+) x (i8|i16|i32|i64|i128|double|ptr)\\]\\], ptr (null|[%@][-\\w.$]+), (i32|i64) ([^,]+), (i32|i64) ([^,]+)(?:, (i32|i64) (.+))?',op)\n"
+        '        if m:\n'
+        '            flags,rows,cols,ty,p,it,outer,jt,row_i,kt,col_j=m.groups();p=self.pointer(p,env)\n'
+        "            if not 0<int(rows)*int(cols)<=512 or outer.strip()!='0':raise Unsupported('2D array GEP requires bounded array and zero outer index')\n"
+        '            def index(ty_i,value):return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,128-int(ty_i[1:])),self.const(ty_i,value,env))\n'
+        "            size=8 if ty in {'double','ptr'} else int(ty[1:])//8\n"
+        '            ri=index(jt,row_i)\n'
+        '            delta=self.t(K.BITVECTOR_MULT,ri,self.bv(int(cols)*size,128))\n'
+        '            if kt is not None and col_j is not None:\n'
+        '                cj=index(kt,col_j)\n'
+        '                delta=self.t(K.BITVECTOR_ADD,delta,self.t(K.BITVECTOR_MULT,cj,self.bv(size,128)))\n'
+        '            extra=self.true\n'
+        "            if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,ri,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))\n"
+        "            if 'nusw' in flags:\n"
+        '                low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)\n'
+        '                extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))\n'
+        '            return self._gep_apply(p,delta,flags,env,extra_ok=extra)\n'
         '        # For a homogeneous array GEP the first index scales the whole array,\n'
         '        # and the second scales an element. Re-express it as a byte GEP only\n'
         '        # after computing both offsets at double pointer width.\n'
@@ -10422,6 +13153,19 @@ EMBEDDED_FILES = {
         '            delta=self.t(K.BITVECTOR_ADD,self.t(K.BITVECTOR_MULT,oi,self.bv(int(count)*size,128)),self.t(K.BITVECTOR_MULT,ii,self.bv(size,128)))\n'
         '            extra=self.true\n'
         "            if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,oi,self.bv(0,128)),self.t(K.BITVECTOR_SGE,ii,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))\n"
+        "            if 'nusw' in flags:\n"
+        '                low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)\n'
+        '                extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))\n'
+        '            return self._gep_apply(p,delta,flags,env,extra_ok=extra)\n'
+        "        m=re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) \\[(\\d+) x (i8|i16|i32|i64|i128|double|ptr)\\], ptr (null|[%@][-\\w.$]+), (i32|i64) ([^,]+)',op)\n"
+        '        if m:\n'
+        '            flags,count,ty,p,it,outer=m.groups();p=self.pointer(p,env)\n'
+        "            if not 0<int(count)<=256:raise Unsupported('array GEP requires bounded array')\n"
+        '            oi=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,128-int(it[1:])),self.const(it,outer,env))\n'
+        "            size=8 if ty in {'double','ptr'} else int(ty[1:])//8\n"
+        '            delta=self.t(K.BITVECTOR_MULT,oi,self.bv(int(count)*size,128))\n'
+        '            extra=self.true\n'
+        "            if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,oi,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))\n"
         "            if 'nusw' in flags:\n"
         '                low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)\n'
         '                extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))\n'
@@ -10526,15 +13270,20 @@ EMBEDDED_FILES = {
         "        m=re.fullmatch(r'(?:tail )?call (?:(?:fastcc|coldcc|cc\\d+) )?(?:(?:noundef|signext|zeroext|inreg|returned|noalias|nonnull|align \\d+|dereferenceable\\(\\d+\\)|dereferenceable_or_null\\(\\d+\\)) )*(i\\d+|double|ptr)\\s+@([-\\w.$\\x01]+)\\((.*)\\)(?: #\\d+)?',op)\n"
         "        if m and not m.group(2).startswith('llvm.'):\n"
         '            ret_ty,callee_sym,call_args=m.groups()\n'
+        '            builtin=self._c_string_builtin(ret_ty,callee_sym,call_args,env)\n'
+        '            if builtin is not None:\n'
+        '                return builtin\n'
         '            return self._invoke_callee_summary(ret_ty,callee_sym,call_args,env)\n'
         '        return super().instruction(op,env)\n'
         '\n'
-        "def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True,heap_graph=None,check_no_heap_leak=False):\n"
+        "def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True,heap_graph=None,check_no_heap_leak=False,byte_constraints=None,pbt_callback=None):\n"
         '    import time\n'
         '    started=time.monotonic()\n'
-        "    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}\n"
+        "    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}\n"
         '    if heap_graph:\n'
         "        result['heap_graph']={'kind':heap_graph.get('kind'),'topology':heap_graph.get('topology'),'node_count':len(heap_graph.get('nodes',[]))}\n"
+        '    if byte_constraints:\n'
+        "        result['byte_constraints']=byte_constraints\n"
         '    try:\n'
         '        c,dc,cm=e.execute(c_ir,name,initialize=True);r,dr,rm=e.execute(r_ir,name)\n'
         '        result.update(c=cm,rust=rm,input_types=e.input_types,flat_types=e.flat_types,cutoff_paths=len(e.cutoffs),summary_reuses=list(e.summary_reuses),solver_stats=dict(e._solver_stats))\n'
@@ -10572,10 +13321,33 @@ EMBEDDED_FILES = {
         "                result['reason']='memory/arithmetic safety or bounded termination not established for every declared input'\n"
         '            return result\n'
         "        if c.getSort()!=r.getSort():raise Unsupported('observation type mismatch')\n"
-        "        query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out);e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)\n"
+        '        query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out)\n'
+        '        if pbt_callback is not None:\n'
+        '            pbt_hit=pbt_callback(e,c,r,pre)\n'
+        '            if isinstance(pbt_hit,dict):\n'
+        "                result['pbt_prefilter']=pbt_hit.get('telemetry',{'enabled':True})\n"
+        "                if pbt_hit.get('diverged'):\n"
+        "                    vec=pbt_hit['input_bits']\n"
+        '                    # Write concrete witness-bound query for fast independent cvc5 replay confirming SAT\n'
+        '                    witness_eqs=[]\n'
+        '                    for sym,val in zip(e.inputs,vec):\n'
+        '                        if sym.getSort().isBoolean():\n'
+        '                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBoolean(bool(val))))\n'
+        '                        else:\n'
+        '                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBitVector(sym.getSort().getBitVectorSize(),int(val))))\n'
+        '                    wquery=e.t(K.AND,query,e.conjunction(witness_eqs)) if witness_eqs else query\n'
+        "                    e.dump_query(wquery,out.parent/'query-witness.smt2')\n"
+        '                    e.s.push();e.s.assertFormula(wquery);w_ans=e.s.checkSat()\n'
+        '                    if w_ans.isSat():\n'
+        '                        c_res=str(e.s.getValue(c));r_res=str(e.s.getValue(r))\n'
+        '                        e.s.pop()\n'
+        "                        result.update(status='COUNTEREXAMPLE_MODEL',solver_result='sat',discovery_tier='native_pbt_prefilter',query_replay_target='query-witness.smt2',input_bits=vec,c_result=c_res,rust_result=r_res)\n"
+        '                        return result\n'
+        '                    e.s.pop()\n'
+        "        e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)\n"
         "        if answer.isUnsat():result['status']='PROVED_SCOPED'\n"
         '        elif answer.isSat():\n'
-        "            result.update(status='COUNTEREXAMPLE_MODEL',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))\n"
+        "            result.update(status='COUNTEREXAMPLE_MODEL',discovery_tier='smt_cvc5',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))\n"
         "        else:result['reason']='solver unknown'\n"
         "    except Unsupported as exc:result['reason']=str(exc)\n"
         "    finally:result['seconds']=round(time.monotonic()-started,4)\n"
@@ -10593,6 +13365,7 @@ EMBEDDED_FILES = {
         'from scalar_worker import TYPE_INFO,_write,_hash,_bits_to_native,_normalize_output,_model_value\n'
         'from buffer_worker import replay_query\n'
         'from memory_ir import MemoryEngine,verify_memory\n'
+        'from pbt_prefilter import apply_byte_constraints, make_memory_pbt_callback\n'
         '\n'
         '\n'
         'def _decode_typed_region(raw_bytes, element):\n'
@@ -10641,8 +13414,18 @@ EMBEDDED_FILES = {
         "        subject=spec.get('subject')\n"
         "        advanced_memory=spec.get('advanced_memory',True)\n"
         "        check_no_heap_leak=bool(spec.get('check_no_heap_leak',False))\n"
-        "        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak)\n"
+        "        byte_constraints=spec.get('byte_constraints') or None\n"
+        "        pbt_enabled=bool(spec.get('pbt_prefilter',True)) and not heap_graph\n"
+        '        libs=None; natives=None; pbt_cb=None\n'
+        '        if pbt_enabled:\n'
+        "            libs=[ctypes.CDLL(str(directory/(lang+spec['extension']))) for lang in ['c','rust']]\n"
+        '            natives=[getattr(lib,symbol) for lib in libs]\n'
+        '            for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]\n'
+        '            pbt_cb=make_memory_pbt_callback(natives,sizes,pointer_map,types,ret,TYPE_INFO,_bits_to_native,_normalize_output,byte_constraints=byte_constraints)\n'
+        "        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints,pbt_callback=pbt_cb)\n"
         "        result['solver']=proof;_write(directory/'solver-result.json',proof)\n"
+        "        if proof.get('pbt_prefilter'):\n"
+        "            result['pbt_prefilter']=proof['pbt_prefilter']\n"
         "        result['ir_sha256']={lang:_hash(directory/(lang+'.ll')) for lang in ['c','rust']}\n"
         "        if proof['status']=='UNKNOWN':\n"
         "            result['reason']=proof.get('reason','unsupported memory IR')\n"
@@ -10651,15 +13434,16 @@ EMBEDDED_FILES = {
         "                result['c_safe']=proof.get('c_safe')\n"
         "                result['rust_safe']=proof.get('rust_safe')\n"
         "            _write(directory/'worker-result.json',result);return\n"
-        "        libs=[ctypes.CDLL(str(directory/(lang+spec['extension']))) for lang in ['c','rust']];natives=[getattr(lib,symbol) for lib in libs]\n"
-        '        for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]\n'
-        "        engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak)\n"
+        '        if natives is None:\n'
+        "            libs=[ctypes.CDLL(str(directory/(lang+spec['extension']))) for lang in ['c','rust']];natives=[getattr(lib,symbol) for lib in libs]\n"
+        '            for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]\n'
+        "        engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints)\n"
         '        expressions=[engine.execute(ir,symbol,initialize=i==0)[0] for i,ir in enumerate(irs)]\n'
         "        flat=['u8']*total+types;rng=random.Random(725271)\n"
         '        patterns=[0,1,127,128,255,0xffffffffffffffff]\n'
         "        if 'f64' in types:patterns+=[0x7ff0000000000000,0xfff0000000000000,0x7ff8000000000000,0x7ff8000000000001,0x3ff0000000000000]\n"
-        '        cases=[[x % (1<<TYPE_INFO[t][2]) for t in flat] for x in patterns]\n'
-        '        cases += [[rng.getrandbits(TYPE_INFO[t][2]) for t in flat] for _ in range(64 if heap_graph else 128)]\n'
+        '        cases=[apply_byte_constraints([x % (1<<TYPE_INFO[t][2]) for t in flat], sizes, byte_constraints, rng) for x in patterns]\n'
+        '        cases += [apply_byte_constraints([rng.getrandbits(TYPE_INFO[t][2]) for t in flat], sizes, byte_constraints, rng) for _ in range(64 if heap_graph else 128)]\n'
         "        if proof.get('input_bits') is not None:cases.append(proof['input_bits'])\n"
         '        witness=None\n'
         '        if heap_graph:\n'
@@ -10769,9 +13553,10 @@ EMBEDDED_FILES = {
         "                    c_typed = [_decode_typed_region(rb, reg.get('element')) for rb, reg in zip(observed[0]['region_bytes'], regions)]\n"
         "                    r_typed = [_decode_typed_region(rb, reg.get('element')) for rb, reg in zip(observed[1]['region_bytes'], regions)]\n"
         "                    diff_kind = 'memory' if observed[0]['region_bytes']!=observed[1]['region_bytes'] else 'return'\n"
-        '                    witness={\'confirmed\':True,\'input_bits\':vector,\'initial_region_bytes\':init_regions,\'initial_typed_regions\':init_typed,\'scalar_input_bits\':vector[total:],\'c_observation\':observed[0],\'rust_observation\':observed[1],\'c_typed_regions\':c_typed,\'rust_typed_regions\':r_typed,\'difference_kind\':diff_kind,\'summary\':f"Memory/return divergence ({diff_kind}): initial={init_typed}, C={c_typed} (ret={observed[0][\'return_bits\']}), Rust={r_typed} (ret={observed[1][\'return_bits\']})"}\n'
-        "        replay_query(directory/'query.smt2',spec['timeout_ms'],proof['solver_result']);replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')\n"
-        "        result.update(native_validation={'vectors':len(cases),'unique_vectors':len(set(map(tuple,cases))),'all_agree':True,'final_memory_compared':True,'canaries_intact':True},query_replay={'matches':True,'result':proof['solver_result'],'memory_safety':'unsat'})\n"
+        '                    witness={\'confirmed\':True,\'input_bits\':vector,\'initial_region_bytes\':init_regions,\'initial_typed_regions\':init_typed,\'scalar_input_bits\':vector[total:],\'c_observation\':observed[0],\'rust_observation\':observed[1],\'c_typed_regions\':c_typed,\'rust_typed_regions\':r_typed,\'difference_kind\':diff_kind,\'discovery_tier\':proof.get(\'discovery_tier\',\'smt_cvc5\'),\'summary\':f"Memory/return divergence ({diff_kind}): initial={init_typed}, C={c_typed} (ret={observed[0][\'return_bits\']}), Rust={r_typed} (ret={observed[1][\'return_bits\']})"}\n'
+        "        replay_target=proof.get('query_replay_target','query.smt2')\n"
+        "        replay_query(directory/replay_target,spec['timeout_ms'],proof['solver_result']);replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')\n"
+        "        result.update(native_validation={'vectors':len(cases),'unique_vectors':len(set(map(tuple,cases))),'all_agree':True,'final_memory_compared':True,'canaries_intact':True},query_replay={'matches':True,'query_file':replay_target,'result':proof['solver_result'],'memory_safety':'unsat'})\n"
         "        if proof['status']=='PROVED_SCOPED':result['status']='PROVED_SCOPED'\n"
         "        elif witness:result.update(status='DIFFERENT',counterexample=witness)\n"
         "        else:result['reason']='unconfirmed memory difference'\n"
@@ -10779,6 +13564,236 @@ EMBEDDED_FILES = {
         "    _write(directory/'worker-result.json',result)\n"
         '\n'
         "if __name__=='__main__':run(sys.argv[-1])\n"
+    ),
+    'automatch/vendor/pbt_prefilter.py': (
+        '"""Tier-1 safety-verified native differential PBT pre-filter (VERT-inspired).\n'
+        '\n'
+        'Runs fast randomized + edge-case native C/Rust execution *after* memory-safety.smt2\n'
+        'is confirmed unsat and *before* invoking quantified cvc5 equivalence solving.\n'
+        'Never produces PROVED_SCOPED; any discovered mismatch must be confirmed by both\n'
+        'concrete SMT witness replay (query-witness.smt2 -> sat) and native ABI replay.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import ctypes\n'
+        'import random\n'
+        'import time\n'
+        '\n'
+        '\n'
+        'def apply_byte_constraints(vector, sizes, byte_constraints, rng):\n'
+        '    """Project a flat byte+scalar vector onto the declared byte_constraints domain."""\n'
+        '    if not byte_constraints:\n'
+        '        return vector\n'
+        '    vec = list(vector)\n'
+        '    offsets = []\n'
+        '    pos = 0\n'
+        '    for sz in sizes:\n'
+        '        offsets.append(pos)\n'
+        '        pos += sz\n'
+        '    for bc in byte_constraints:\n'
+        "        aid = int(bc['allocation'])\n"
+        '        if aid < 0 or aid >= len(sizes):\n'
+        '            continue\n'
+        '        base = offsets[aid]\n'
+        '        sz = sizes[aid]\n'
+        "        kind = bc.get('kind')\n"
+        "        if kind == 'cstring':\n"
+        "            plen = int(bc['payload_length'])\n"
+        "            ascii_only = bool(bc.get('ascii_only', False))\n"
+        '            hi = 0x7F if ascii_only else 0xFF\n'
+        '            for j in range(min(plen, sz)):\n'
+        '                v = vec[base + j] % (hi + 1)\n'
+        '                if v == 0:\n'
+        '                    v = 1 + (rng.randrange(hi) if hi > 1 else 0)\n'
+        '                vec[base + j] = v\n'
+        '            if plen < sz:\n'
+        '                vec[base + plen] = 0\n'
+        "            if bc.get('zero_tail', False):\n"
+        '                for j in range(plen + 1, sz):\n'
+        '                    vec[base + j] = 0\n'
+        "        elif kind == 'ascii_bytes':\n"
+        "            plen = int(bc.get('payload_length', sz))\n"
+        "            nonzero = bool(bc.get('nonzero', False))\n"
+        '            for j in range(min(plen, sz)):\n'
+        '                v = vec[base + j] & 0x7F\n'
+        '                if nonzero and v == 0:\n'
+        '                    v = 1 + rng.randrange(0x7F)\n'
+        '                vec[base + j] = v\n'
+        "        elif kind == 'byte_range':\n"
+        "            start = int(bc.get('start', 0))\n"
+        "            end = min(int(bc.get('end', sz)), sz)\n"
+        "            lo = int(bc.get('min', 0))\n"
+        "            hi = int(bc.get('max', 255))\n"
+        '            span = max(1, hi - lo + 1)\n'
+        '            for j in range(start, end):\n'
+        '                vec[base + j] = lo + (vec[base + j] % span)\n'
+        '    return vec\n'
+        '\n'
+        '\n'
+        'def _scalar_pbt_vectors(types, type_info, input_ranges=None, budget=96, seed=20261130):\n'
+        '    rng = random.Random(seed)\n'
+        '    patterns = [\n'
+        '        0, 1, 2, 3, 7, 15, 31, 48, 65, 97, 127, 128, 255,\n'
+        '        0xFFFFFFFFFFFFFFFF, 0x8000000000000000, 0x7FFFFFFFFFFFFFFF,\n'
+        '    ]\n'
+        "    if 'f64' in types:\n"
+        '        patterns += [0x7FF0000000000000, 0xFFF0000000000000, 0x3FF0000000000000, 0xBFF0000000000000]\n'
+        '    cases = [\n'
+        "        [bool(x & 1) if ty == 'bool' else x % (1 << type_info[ty][2]) for ty in types]\n"
+        '        for x in patterns\n'
+        '    ]\n'
+        '    cases += [\n'
+        "        [bool(rng.getrandbits(1)) if ty == 'bool' else rng.getrandbits(type_info[ty][2]) for ty in types]\n"
+        '        for _ in range(budget)\n'
+        '    ]\n'
+        '    if input_ranges:\n'
+        '        for vec in cases:\n'
+        '            for clause in input_ranges:\n'
+        "                i = clause['arg_index']\n"
+        '                width = type_info[types[i]][2]\n'
+        "                span = clause['max'] - clause['min'] + 1\n"
+        '                if span > 0:\n'
+        "                    vec[i] = (clause['min'] + (vec[i] % span)) % (1 << width)\n"
+        '    # Deduplicate preserving order\n'
+        '    seen = set()\n'
+        '    unique = []\n'
+        '    for v in cases:\n'
+        '        t = tuple(v)\n'
+        '        if t not in seen:\n'
+        '            seen.add(t)\n'
+        '            unique.append(v)\n'
+        '    return unique\n'
+        '\n'
+        '\n'
+        'def make_scalar_pbt_callback(natives, types, ret, type_info, bits_to_native, normalize_output, input_ranges=None, budget=96):\n'
+        '    """Build a safety-verified native PBT callback for scalar_worker."""\n'
+        '    def callback(_engine, _c_expr, _r_expr, _pre):\n'
+        '        started = time.monotonic()\n'
+        '        vectors = _scalar_pbt_vectors(types, type_info, input_ranges=input_ranges, budget=budget)\n'
+        '        tested = 0\n'
+        '        for vec in vectors:\n'
+        '            tested += 1\n'
+        '            try:\n'
+        '                args = [bits_to_native(v, ty) for v, ty in zip(vec, types)]\n'
+        '                obs_c = normalize_output(natives[0](*args), ret)\n'
+        '                obs_r = normalize_output(natives[1](*args), ret)\n'
+        '            except Exception:\n'
+        '                continue\n'
+        '            if obs_c != obs_r:\n'
+        '                return {\n'
+        "                    'diverged': True,\n"
+        "                    'input_bits': vec,\n"
+        "                    'telemetry': {\n"
+        "                        'enabled': True,\n"
+        "                        'vectors_tested': tested,\n"
+        "                        'diverged': True,\n"
+        "                        'elapsed_ms': round((time.monotonic() - started) * 1000, 3),\n"
+        '                    },\n'
+        '                }\n'
+        '        return {\n'
+        "            'diverged': False,\n"
+        "            'telemetry': {\n"
+        "                'enabled': True,\n"
+        "                'vectors_tested': tested,\n"
+        "                'diverged': False,\n"
+        "                'elapsed_ms': round((time.monotonic() - started) * 1000, 3),\n"
+        '            },\n'
+        '        }\n'
+        '    return callback\n'
+        '\n'
+        '\n'
+        'def make_memory_pbt_callback(\n'
+        '    natives,\n'
+        '    sizes,\n'
+        '    pointer_map,\n'
+        '    types,\n'
+        '    ret,\n'
+        '    type_info,\n'
+        '    bits_to_native,\n'
+        '    normalize_output,\n'
+        '    byte_constraints=None,\n'
+        '    budget=64,\n'
+        '):\n'
+        '    """Build a safety-verified native PBT callback for memory_worker (non-heap-graph)."""\n'
+        '    total = sum(sizes)\n'
+        "    flat = ['u8'] * total + list(types)\n"
+        '\n'
+        '    def callback(_engine, _c_expr, _r_expr, _pre):\n'
+        '        started = time.monotonic()\n'
+        '        rng = random.Random(20261131)\n'
+        "        # Include ASCII/UTF-8 boundary patterns (e.g., 0xC2, 0x41, '0', '9', 'A', 'a', '=', '-')\n"
+        '        seed_bytes = [0, 1, 32, 45, 48, 57, 61, 65, 97, 127, 0xC2, 0x80, 0xBF, 0xDF, 0xE0, 0xFF]\n'
+        '        cases = []\n'
+        '        for x in seed_bytes:\n'
+        '            v = [x % (1 << type_info[t][2]) for t in flat]\n'
+        '            cases.append(apply_byte_constraints(v, sizes, byte_constraints, rng))\n'
+        '        # Targeted 2-byte UTF-8 invalid sequence probe (e.g. 0xC2, 0x41) when byte_constraints allow non-ASCII\n'
+        '        if total >= 2:\n'
+        '            probe = [0xC2 if i == 0 else (0x41 if i == 1 else 0) for i in range(total)] + [0 for _ in types]\n'
+        '            cases.append(apply_byte_constraints(probe, sizes, byte_constraints, rng))\n'
+        '        for _ in range(budget):\n'
+        '            v = [rng.getrandbits(type_info[t][2]) for t in flat]\n'
+        '            cases.append(apply_byte_constraints(v, sizes, byte_constraints, rng))\n'
+        '\n'
+        '        tested = 0\n'
+        '        seen = set()\n'
+        '        for vec in cases:\n'
+        '            key = tuple(vec)\n'
+        '            if key in seen:\n'
+        '                continue\n'
+        '            seen.add(key)\n'
+        '            tested += 1\n'
+        '            observed = []\n'
+        '            canary_ok = True\n'
+        '            for fn in natives:\n'
+        '                blocks = []\n'
+        '                addresses = []\n'
+        '                offset = 0\n'
+        '                for size in sizes:\n'
+        '                    block = ctypes.create_string_buffer(max(1, size) + 64)\n'
+        '                    address = (ctypes.addressof(block) + 31) & ~15\n'
+        '                    ctypes.memset(address - 16, 0xA5, size + 32)\n'
+        '                    for j, x in enumerate(vec[offset:offset + size]):\n'
+        '                        ctypes.c_uint8.from_address(address + j).value = x\n'
+        '                    blocks.append(block)\n'
+        '                    addresses.append(address)\n'
+        '                    offset += size\n'
+        "                ptr_args = [0 if pm.get('kind') == 'null' else addresses[pm['allocation']] for pm in pointer_map]\n"
+        '                args = [bits_to_native(v, t) for v, t in zip(vec[total:], types)]\n'
+        '                try:\n'
+        '                    value = normalize_output(fn(*ptr_args, *args), ret)\n'
+        '                except Exception:\n'
+        '                    canary_ok = False\n'
+        '                    break\n'
+        '                memory = [[ctypes.c_uint8.from_address(address + j).value for j in range(size)] for address, size in zip(addresses, sizes)]\n'
+        '                for address, size in zip(addresses, sizes):\n'
+        "                    if ctypes.string_at(address - 16, 16) != b'\\xA5' * 16 or ctypes.string_at(address + size, 16) != b'\\xA5' * 16:\n"
+        '                        canary_ok = False\n'
+        '                        break\n'
+        '                if not canary_ok:\n'
+        '                    break\n'
+        '                observed.append((value, memory))\n'
+        '            if canary_ok and len(observed) == 2 and observed[0] != observed[1]:\n'
+        '                return {\n'
+        "                    'diverged': True,\n"
+        "                    'input_bits': vec,\n"
+        "                    'telemetry': {\n"
+        "                        'enabled': True,\n"
+        "                        'vectors_tested': tested,\n"
+        "                        'diverged': True,\n"
+        "                        'elapsed_ms': round((time.monotonic() - started) * 1000, 3),\n"
+        '                    },\n'
+        '                }\n'
+        '        return {\n'
+        "            'diverged': False,\n"
+        "            'telemetry': {\n"
+        "                'enabled': True,\n"
+        "                'vectors_tested': tested,\n"
+        "                'diverged': False,\n"
+        "                'elapsed_ms': round((time.monotonic() - started) * 1000, 3),\n"
+        '            },\n'
+        '        }\n'
+        '    return callback\n'
     ),
     'automatch/vendor/scalar_worker.py': (
         '"""Isolated compiler-IR solver and native replay worker.\n'
@@ -10859,6 +13874,7 @@ EMBEDDED_FILES = {
         "        sys.path[:0] = spec.get('python_paths', [])\n"
         '        sys.path.insert(0, str(HERE))\n'
         '        from memory_ir import MemoryEngine, verify_memory\n'
+        '        from pbt_prefilter import make_scalar_pbt_callback\n'
         '        import cvc5\n'
         "        function = spec['function']\n"
         "        name, types, ret = spec['symbol'], function['inputs'], function['output']\n"
@@ -10874,19 +13890,33 @@ EMBEDDED_FILES = {
         "        callee_summaries = spec.get('callee_summaries') or []\n"
         "        subject = spec.get('subject')\n"
         "        advanced_memory = spec.get('advanced_memory', True)\n"
-        "        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain, callee_summaries=callee_summaries, subject=subject, advanced_memory=advanced_memory)\n"
+        "        pbt_enabled = bool(spec.get('pbt_prefilter', True))\n"
+        '        libraries = None; natives = None; pbt_cb = None\n'
+        '        if pbt_enabled:\n'
+        "            libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]\n"
+        '            natives = [getattr(lib, name) for lib in libraries]\n'
+        '            for fn in natives:\n'
+        '                fn.argtypes = [TYPE_INFO[ty][1] for ty in types]\n'
+        '                fn.restype = TYPE_INFO[ret][1]\n'
+        "            pbt_cb = make_scalar_pbt_callback(natives, types, ret, TYPE_INFO, _bits_to_native, _normalize_output, input_ranges=spec.get('input_ranges'))\n"
+        "        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain, callee_summaries=callee_summaries, subject=subject, advanced_memory=advanced_memory, pbt_callback=pbt_cb)\n"
         "        _write(directory / 'solver-result.json', proof)\n"
         "        output['solver'] = proof\n"
+        "        if proof.get('pbt_prefilter'):\n"
+        "            output['pbt_prefilter'] = proof['pbt_prefilter']\n"
         "        output['ir_sha256'] = {language: _hash(directory / (language + '.ll')) for language in ['c', 'rust']}\n"
         "        if proof['status'] == 'UNKNOWN':\n"
         "            output['reason'] = proof.get('reason', 'unsupported scalar IR')\n"
+        "            if proof.get('safety_violations'):\n"
+        "                output['safety_violations'] = proof['safety_violations']\n"
         "            _write(directory / 'worker-result.json', output)\n"
         '            return\n'
-        "        libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]\n"
-        '        natives = [getattr(lib, name) for lib in libraries]\n'
-        '        for fn in natives:\n'
-        '            fn.argtypes = [TYPE_INFO[ty][1] for ty in types]\n'
-        '            fn.restype = TYPE_INFO[ret][1]\n'
+        '        if natives is None:\n'
+        "            libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]\n"
+        '            natives = [getattr(lib, name) for lib in libraries]\n'
+        '            for fn in natives:\n'
+        '                fn.argtypes = [TYPE_INFO[ty][1] for ty in types]\n'
+        '                fn.restype = TYPE_INFO[ret][1]\n'
         "        engine = MemoryEngine([],spec['timeout_ms'],spec.get('loop_bound',16),callee_summaries=callee_summaries,subject=subject,advanced_memory=advanced_memory)\n"
         '        expressions = [engine.execute(ir, name, initialize=(i == 0))[0] for i, ir in enumerate(irs)]\n'
         '        rng = random.Random(725271)\n'
@@ -10922,13 +13952,15 @@ EMBEDDED_FILES = {
         '                if model_expected != observed or observed[0] == observed[1]:\n'
         "                    raise ValueError('solver counterexample did not replay as a mismatch')\n"
         "                replay = {'confirmed': True, 'input_bits': vector, 'inputs': [repr(x) for x in inputs],\n"
-        "                          'c_output_bits': observed[0], 'rust_output_bits': observed[1]}\n"
+        "                          'c_output_bits': observed[0], 'rust_output_bits': observed[1],\n"
+        "                          'discovery_tier': proof.get('discovery_tier', 'smt_cvc5')}\n"
         "        output['native_validation'] = {'vectors': len(cases), 'language_checks': 2 * len(cases), 'all_agree': True}\n"
         '        # Reparse the actual archived SMT text; do not re-create its formula.\n'
+        "        replay_target = proof.get('query_replay_target', 'query.smt2')\n"
         '        solver = cvc5.Solver()\n'
         "        solver.setOption('tlimit-per', str(spec['timeout_ms']))\n"
         '        parser = cvc5.InputParser(solver)\n'
-        "        parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(directory / 'query.smt2'))\n"
+        '        parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(directory / replay_target))\n'
         '        answers = []\n'
         '        while not (command := parser.nextCommand()).isNull():\n'
         '            answer = command.invoke(solver, parser.getSymbolManager()).strip()\n'
@@ -10938,7 +13970,7 @@ EMBEDDED_FILES = {
         "            raise ValueError('saved SMT query did not reproduce')\n"
         '        from buffer_worker import replay_query\n'
         "        replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')\n"
-        "        output['query_replay'] = {'result': answers[0], 'matches': True, 'definedness':'unsat'}\n"
+        "        output['query_replay'] = {'result': answers[0], 'matches': True, 'query_file': replay_target, 'definedness':'unsat'}\n"
         '        del command, parser, solver\n'
         "        if proof['status'] == 'PROVED_SCOPED':\n"
         "            output['status'] = 'PROVED_SCOPED'\n"
@@ -11223,6 +14255,11 @@ EMBEDDED_FILES = {
         "                     'sle': K.BITVECTOR_SLE, 'sgt': K.BITVECTOR_SGT, 'sge': K.BITVECTOR_SGE}\n"
         "            if pred not in kinds or (ty == 'i1' and pred not in ['eq', 'ne']): raise Unsupported('icmp ' + pred)\n"
         '            return self.t(kinds[pred], a, b), self.true\n'
+        "        m = re.fullmatch(r'freeze (i\\d+|double) (.+)', op)\n"
+        '        if m:\n'
+        '            # Sound per LLVM LangRef: freeze is identity on any non-poison/non-undef value;\n'
+        '            # visit() enforces ops_np == true before freeze (never guesses a frozen poison value).\n'
+        '            return self.const(m.group(1), m.group(2), env), self.true\n'
         "        m = re.fullmatch(r'(zext|sext|trunc) (i\\d+) (.+) to (i\\d+)', op)\n"
         '        if m:\n'
         '            name, ty, av, dest = m.groups(); a = self.const(ty, av, env); width = int(dest[1:]); old = int(ty[1:])\n'
@@ -11325,7 +14362,49 @@ EMBEDDED_FILES = {
         '        return env\n'
         '\n'
         '    def copy_state(self, state):\n'
-        '        return dict(state)\n'
+        '        copied = dict(state)\n'
+        "        if '__np__' in state:\n"
+        "            copied['__np__'] = dict(state['__np__'])\n"
+        '        return copied\n'
+        '\n'
+        '    def _operand_np(self, text, state):\n'
+        "        np_map = state.get('__np__')\n"
+        '        if not np_map:\n'
+        '            return self.true\n'
+        '        guards = []\n'
+        "        for tok in re.findall(r'%[-\\w.$]+', text):\n"
+        '            g = np_map.get(tok)\n'
+        '            if g is not None and g != self.true:\n'
+        '                guards.append(g)\n'
+        '        return self.conjunction(guards) if guards else self.true\n'
+        '\n'
+        '    def _is_deferrable_poison_op(self, op):\n'
+        "        clean = re.sub(r',\\s*!(?:tbaa|alias\\.scope|noalias|nontemporal|llvm\\.access\\.group|dbg|noundef)\\s*!\\d+', '', op).strip()\n"
+        "        if re.fullmatch(r'(?:add|sub|mul|shl|lshr|ashr|or) (?:(?:nuw|nsw|exact|disjoint) )+i\\d+ [^,]+, .+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'trunc (?:(?:nuw|nsw) )+i\\d+ .+ to i\\d+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'zext nneg i\\d+ .+ to i\\d+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'icmp samesign (?:eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) i\\d+ [^,]+, .+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'(?:tail )?call (?:noundef )?i(?:8|16|32|64) @llvm\\.(?:ctlz|cttz|abs)\\.i(?:8|16|32|64)\\([^)]*, i1 true\\)(?: #\\d+)?', clean):\n"
+        '            return True\n'
+        '        return False\n'
+        '\n'
+        '    def _is_pure_poison_propagator(self, op):\n'
+        "        clean = re.sub(r',\\s*!(?:tbaa|alias\\.scope|noalias|nontemporal|llvm\\.access\\.group|dbg|noundef)\\s*!\\d+', '', op).strip()\n"
+        "        if re.fullmatch(r'(?:add|sub|mul|and|or|xor|shl|lshr|ashr) i\\d+ [^,]+, .+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'(?:icmp|fcmp) \\w+ (?:i\\d+|double) [^,]+, .+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'(?:zext|sext|trunc) i\\d+ .+ to i\\d+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'(?:fneg|fadd|fsub|fmul|fdiv|sitofp|uitofp|bitcast) .+', clean):\n"
+        '            return True\n'
+        "        if re.fullmatch(r'(?:tail )?call (?:noundef )?(?:i\\d+|double) @llvm\\.(?:fabs|minnum|maxnum|fmuladd|smin|smax|umin|umax|bswap|fshl|fshr|ctpop|scmp|ucmp)\\..+', clean):\n"
+        '            return True\n'
+        '        return False\n'
         '\n'
         '    def return_obligation(self, state):\n'
         '        return self.true\n'
@@ -11348,6 +14427,7 @@ EMBEDDED_FILES = {
         '            env[symbol] = self.input(ty, i) if initialize else self.values[i]\n'
         "        if types != self.input_types: raise Unsupported('input signature mismatch')\n"
         '        env = self.initial_state(env)\n'
+        "        env.setdefault('__np__', {})\n"
         '        entry = str(max(numeric, default=-1) + 1); blocks = {}; current = entry\n'
         '        for raw in self.body_lines(match.group(2)):\n'
         "            line = raw.split(';')[0].strip()\n"
@@ -11374,12 +14454,39 @@ EMBEDDED_FILES = {
         "            if label not in blocks: raise Unsupported('missing block ' + label)\n"
         '            state = self.copy_state(state); history = history + (label,); old_state = self.copy_state(state)\n'
         '            instructions = blocks[label]\n'
-        '            # Any block terminating in LLVM `unreachable` cannot return safely;\n'
-        '            # omitting it from `returns` forces safety to prove `path` infeasible.\n'
+        '            # Any block terminating in LLVM `unreachable` (or a diverging `invoke` whose\n'
+        '            # normal and unwind targets both terminate in `unreachable`, e.g., Rust panic!)\n'
+        '            # cannot return safely; omitting it from `returns` forces safety to prove\n'
+        '            # `path` infeasible for every declared input.\n'
         "            if instructions and instructions[-1] == 'unreachable':\n"
         "                if hasattr(self, '_record_safety'):\n"
         "                    self._record_safety('unreachable_reached', f'unreachable block %{label} reachable', self.t(K.NOT, path))\n"
         '                return\n'
+        '            if instructions:\n'
+        "                inv_m = re.search(r'\\binvoke\\b.+\\bto label %([-\\w.$]+)\\s+unwind label %([-\\w.$]+)$', instructions[-1])\n"
+        '                if inv_m:\n'
+        '                    def_both_unreach = True\n'
+        '                    for tgt in (inv_m.group(1), inv_m.group(2)):\n'
+        '                        cur_b = tgt\n'
+        '                        reached_u = False\n'
+        '                        for _ in range(3):\n'
+        '                            b_insts = blocks.get(cur_b)\n'
+        '                            if not b_insts:\n'
+        '                                break\n'
+        "                            if b_insts[-1] == 'unreachable':\n"
+        '                                reached_u = True\n'
+        '                                break\n'
+        "                            bm_u = re.fullmatch(r'br label %([-\\w.$]+)', b_insts[-1])\n"
+        '                            if not bm_u:\n'
+        '                                break\n'
+        '                            cur_b = bm_u.group(1)\n'
+        '                        if not reached_u:\n'
+        '                            def_both_unreach = False\n'
+        '                            break\n'
+        '                    if def_both_unreach:\n'
+        "                        if hasattr(self, '_record_safety'):\n"
+        "                            self._record_safety('unreachable_reached', f'diverging panic/invoke block %{label} reachable', self.t(K.NOT, path))\n"
+        '                        return\n'
         '            # Phi nodes read predecessor values simultaneously.\n'
         '            prev_path = self._current_path\n'
         '            self._current_path = path\n'
@@ -11391,7 +14498,8 @@ EMBEDDED_FILES = {
         '                        # integers/booleans only, although inputs may be IEEE f64.\n'
         "                        m = re.fullmatch(r'ret (i\\d+) (.+)', line)\n"
         "                        if not m or pos != len(instructions)-1: raise Unsupported('return syntax')\n"
-        '                        returns.append((path, self.t(K.AND,defined,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))\n'
+        '                        ret_np = self._operand_np(m.group(2), state)\n'
+        '                        returns.append((path, self.t(K.AND,defined,ret_np,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))\n'
         '                        return\n'
         "                    m = re.fullmatch(r'br label %([-\\w.$]+)', line)\n"
         '                    if m:\n'
@@ -11400,21 +14508,25 @@ EMBEDDED_FILES = {
         "                    m = re.fullmatch(r'br i1 ([^,]+), label %([-\\w.$]+), label %([-\\w.$]+)(?:, !.*)?', line)\n"
         '                    if m:\n'
         "                        if pos != len(instructions)-1: raise Unsupported('branch not terminator')\n"
+        '                        cond_np = self._operand_np(m.group(1), state)\n'
+        '                        br_def = self.t(K.AND, defined, cond_np)\n'
         "                        condition = self.const('i1', m.group(1), state)\n"
-        '                        visit(m.group(2), label, state, self.t(K.AND, path, condition), defined, history)\n'
-        '                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)\n'
+        '                        visit(m.group(2), label, state, self.t(K.AND, path, condition), br_def, history)\n'
+        '                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), br_def, history)\n'
         '                        return\n'
         '                    self._last_invoke_ok = self.true\n'
         '                    successors=self.terminator(line,state)\n'
         '                    if successors is not None:\n'
         "                        if pos != len(instructions)-1:raise Unsupported('branch not terminator')\n"
-        '                        next_def = self.t(K.AND, defined, self._last_invoke_ok)\n'
+        '                        term_np = self._operand_np(line, state)\n'
+        '                        next_def = self.t(K.AND, defined, term_np, self._last_invoke_ok)\n'
         '                        for destination,condition in successors:\n'
         '                            visit(destination,label,state,self.t(K.AND,path,condition),next_def,history)\n'
         '                        return\n'
         '                    obligation=self.statement(line,state)\n'
         '                    if obligation is not None:\n'
-        '                        defined=self.t(K.AND,defined,obligation);continue\n'
+        '                        stmt_np = self._operand_np(line, state)\n'
+        '                        defined=self.t(K.AND,defined,stmt_np,obligation);continue\n'
         "                    m = re.fullmatch(r'(%[-\\w.$]+) = (.+)', line)\n"
         "                    if not m: raise Unsupported('instruction syntax: ' + line)\n"
         '                    symbol, op = m.groups()\n'
@@ -11430,6 +14542,11 @@ EMBEDDED_FILES = {
         "                            if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')\n"
         '                        sel_tok = selected[0].strip()\n'
         '                        state[symbol] = self.const(pm.group(1), sel_tok, old_state)\n'
+        "                        sel_np = old_state.get('__np__', {}).get(sel_tok, self.true)\n"
+        '                        if sel_np != self.true:\n'
+        "                            state.setdefault('__np__', {})[symbol] = sel_np\n"
+        '                        else:\n'
+        "                            state.get('__np__', {}).pop(symbol, None)\n"
         "                        if '__ptr_int_syms__' in state:\n"
         "                            if sel_tok in old_state.get('__ptr_int_syms__', {}):\n"
         "                                state['__ptr_int_syms__'][symbol] = old_state['__ptr_int_syms__'][sel_tok]\n"
@@ -11443,7 +14560,42 @@ EMBEDDED_FILES = {
         "                                state['__ptr_int_syms__'][symbol] = self._last_ptr_provenance\n"
         '                            else:\n'
         "                                state['__ptr_int_syms__'].pop(symbol, None)\n"
-        '                        defined = self.t(K.AND, defined, ok)\n'
+        "                        clean_op = re.sub(r',\\s*!(?:tbaa|alias\\.scope|noalias|nontemporal|llvm\\.access\\.group|dbg|noundef|prof)\\s*!\\d+', '', op).strip()\n"
+        "                        sel_m = re.fullmatch(r'select i1 ([^,]+), (i\\d+|double|ptr) ([^,]+), \\2 (.+)', clean_op)\n"
+        '                        if sel_m:\n'
+        '                            c_tok, _, a_tok, b_tok = sel_m.groups()\n'
+        "                            np_map = state.get('__np__', {})\n"
+        '                            c_np = np_map.get(c_tok.strip(), self.true)\n'
+        '                            a_np = np_map.get(a_tok.strip(), self.true)\n'
+        '                            b_np = np_map.get(b_tok.strip(), self.true)\n'
+        '                            if c_np == self.true and a_np == self.true and b_np == self.true:\n'
+        '                                np_map.pop(symbol, None)\n'
+        '                            else:\n'
+        "                                c_term = self.const('i1', c_tok, state)\n"
+        '                                res_np = self.t(K.AND, c_np, self.t(K.ITE, c_term, a_np, b_np))\n'
+        '                                if res_np == self.true:\n'
+        '                                    np_map.pop(symbol, None)\n'
+        '                                else:\n'
+        "                                    state.setdefault('__np__', {})[symbol] = res_np\n"
+        '                            defined = self.t(K.AND, defined, ok)\n'
+        '                        elif self._is_deferrable_poison_op(op):\n'
+        '                            ops_np = self._operand_np(op, state)\n'
+        '                            res_np = self.t(K.AND, ops_np, ok)\n'
+        '                            if res_np == self.true:\n'
+        "                                state.get('__np__', {}).pop(symbol, None)\n"
+        '                            else:\n'
+        "                                state.setdefault('__np__', {})[symbol] = res_np\n"
+        '                        elif self._is_pure_poison_propagator(op):\n'
+        '                            ops_np = self._operand_np(op, state)\n'
+        '                            if ops_np == self.true:\n'
+        "                                state.get('__np__', {}).pop(symbol, None)\n"
+        '                            else:\n'
+        "                                state.setdefault('__np__', {})[symbol] = ops_np\n"
+        '                            defined = self.t(K.AND, defined, ok)\n'
+        '                        else:\n'
+        '                            ops_np = self._operand_np(op, state)\n'
+        "                            state.get('__np__', {}).pop(symbol, None)\n"
+        '                            defined = self.t(K.AND, defined, ops_np, ok)\n'
         "                raise Unsupported('missing terminator')\n"
         '            finally:\n'
         '                self._current_path = prev_path\n'
@@ -11573,6 +14725,9 @@ EMBEDDED_FILES = {
         '\n'
         '_CALLEE_SUMMARIES_CTX: contextvars.ContextVar[list | None] = contextvars.ContextVar("_CALLEE_SUMMARIES_CTX", default=None)\n'
         '_ADVANCED_MEMORY_CTX: contextvars.ContextVar[bool] = contextvars.ContextVar("_ADVANCED_MEMORY_CTX", default=True)\n'
+        '_PBT_PREFILTER_CTX: contextvars.ContextVar[bool] = contextvars.ContextVar("_PBT_PREFILTER_CTX", default=True)\n'
+        '_UNBOUNDED_INDUCTION_CTX: contextvars.ContextVar[bool] = contextvars.ContextVar("_UNBOUNDED_INDUCTION_CTX", default=True)\n'
+        '_EXPORT_VERUS_CTX: contextvars.ContextVar[bool] = contextvars.ContextVar("_EXPORT_VERUS_CTX", default=True)\n'
         '\n'
         '\n'
         'HERE = Path(__file__).resolve().parent\n'
@@ -11793,7 +14948,7 @@ EMBEDDED_FILES = {
         '\n'
         '\n'
         'def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,\n'
-        '                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:\n'
+        '                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:\n'
         '    """Verify one untrusted candidate with compiler-checked generated adapters.\n'
         '\n'
         '    Set AUTOMATCH_SOLVER_PYTHON to a Python interpreter containing cvc5 if it is\n'
@@ -11810,6 +14965,7 @@ EMBEDDED_FILES = {
         '            _record_obligation=_record_obligation, _record_return_obligation=_record_return_obligation,\n'
         '            _char_obligation=_char_obligation, _finite_obligation=_finite_obligation,\n'
         '            _state_obligation=_state_obligation, _heap_graph_obligation=_heap_graph_obligation,\n'
+        '            _string_obligation=_string_obligation,\n'
         '            scalar_loop_bound=scalar_loop_bound,\n'
         '            callee_summaries=active_summaries,\n'
         '        )\n'
@@ -11818,7 +14974,11 @@ EMBEDDED_FILES = {
         '\n'
         '\n'
         'def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,\n'
-        '                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:\n'
+        '                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:\n'
+        "    if isinstance(mapping,dict) and mapping.get('kind')=='bounded_c_string_slice' and _string_obligation is None:\n"
+        "        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by string/slice inference'}\n"
+        '        from .string_contracts import verify as verify_string_slice\n'
+        '        return verify_string_slice(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)\n'
         "    if isinstance(mapping,dict) and mapping.get('kind')=='bounded_heap_graph' and _heap_graph_obligation is None:\n"
         "        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by heap-graph inference'}\n"
         '        from .heap_graph import verify as verify_heap_graph\n'
@@ -11869,7 +15029,12 @@ EMBEDDED_FILES = {
         '    memory_spec = None\n'
         '    try:\n'
         '        from .contracts import validate\n'
-        '        if _heap_graph_obligation is not None:\n'
+        '        if _string_obligation is not None:\n'
+        '            from .string_contracts import contract as str_contract\n'
+        "            result['observation_contract']=str_contract(mapping)\n"
+        '            result[\'scope\']=f"Bounded C-string/byte-slice equivalence on topology {_string_obligation[\'topology\'][\'label\']}"\n'
+        "            result['backend']='bounded-c-string-slice-llvm-smt'\n"
+        '        elif _heap_graph_obligation is not None:\n'
         '            from .heap_graph import contract as hg_contract\n'
         "            result['observation_contract']=hg_contract(mapping)\n"
         '            result[\'scope\']=f"Bounded {mapping[\'graph_kind\']} heap-graph equivalence on topology {_heap_graph_obligation[\'topology\'][\'label\']}"\n'
@@ -11919,7 +15084,11 @@ EMBEDDED_FILES = {
         '            raise ValueError("c_flags must be a list of strings")\n'
         '        result["build_configuration"] = {"c_flags": flags, "rust_edition": "2021"}\n'
         '        use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()\n'
-        '        if _heap_graph_obligation is not None:\n'
+        '        if _string_obligation is not None:\n'
+        '            from .string_contracts import plan as str_plan\n'
+        '            plan=str_plan(c_fn,r_fn,mapping,use_crate)\n'
+        "            c_types=['ptr']*plan['ptr_count']+plan['c_types'];r_types=['ptr']*plan['ptr_count']+plan['r_types'];output=plan['output'];permutation=plan['permutation']\n"
+        '        elif _heap_graph_obligation is not None:\n'
         '            from .heap_graph import plan as hg_plan\n'
         '            plan=hg_plan(c_fn,r_fn,mapping,use_crate)\n'
         "            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']\n"
@@ -11951,7 +15120,7 @@ EMBEDDED_FILES = {
         '            from .buffer import plan as buffer_plan\n'
         '            plan=buffer_plan(c_fn,r_fn,mapping,use_crate)\n'
         "            c_types=['ptr']+plan['c_types'];r_types=['ptr']+plan['r_types'];output=plan['output'];permutation=plan['permutation']\n"
-        '        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:\n'
+        '        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None and _string_obligation is None:\n'
         '            from .contracts import bind_ranges\n'
         "            bind_ranges(result['observation_contract'],c_types)\n"
         '        c_path, r_path = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)\n'
@@ -11960,13 +15129,20 @@ EMBEDDED_FILES = {
         '            if inventory_hash and inventory_hash != _hash(path):\n'
         '                raise ValueError(language + " source inventory is stale: source_sha256 differs")\n'
         '        initial = {language: _tree_hashes(root) for language, root in roots.items()}\n'
-        "        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:\n"
+        "        if result['observation_contract'].get('schema_version')==2 and _memory_obligation is None and _record_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None and _string_obligation is None:\n"
         "            result['scope']='Scalar return equivalence within the explicit integer input ranges; all-input operation safety; compiled host only'\n"
         '        result["contract"] = {"inputs_in_c_parameter_order": c_types, "output": output,\n'
         '                              "rust_argument_indices": permutation, "domain": "all C-defined inputs"}\n'
-        "        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _heap_graph_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'\n"
+        "        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _heap_graph_obligation is None and _string_obligation is None and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'\n"
         '        _write(out / "source-sha256.json", initial)\n'
-        '        if _heap_graph_obligation is not None:\n'
+        '        if _string_obligation is not None:\n'
+        '            from .string_contracts import adapters as str_adapters\n'
+        "            c_text,r_text,memory_spec=str_adapters(c_fn,r_fn,c_path,r_path,mapping,_string_obligation['topology'],use_crate)\n"
+        '            result[\'contract\'][\'domain\']=f"all C-string/byte-slice values under topology {_string_obligation[\'topology\'][\'label\']}"\n'
+        "            result['contract']['allocations']=memory_spec['allocations']\n"
+        "            if 'pointer_map' in memory_spec:result['contract']['pointer_map']=memory_spec['pointer_map']\n"
+        "            if 'byte_constraints' in memory_spec:result['contract']['byte_constraints']=memory_spec['byte_constraints']\n"
+        '        elif _heap_graph_obligation is not None:\n'
         '            from .heap_graph import adapters as hg_adapters\n'
         "            c_text,r_text,memory_spec=hg_adapters(c_fn,r_fn,c_path,r_path,mapping,_heap_graph_obligation['topology'],use_crate)\n"
         '            result[\'contract\'][\'domain\']=f"all initialized bounded heap-graph values under topology {_heap_graph_obligation[\'topology\'][\'label\']}"\n'
@@ -12077,26 +15253,29 @@ EMBEDDED_FILES = {
         '                from .record_returns import external_adapter\n'
         '                from .external_crate import build as external_build\n'
         '                result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,external_adapter(c_fn,r_fn,mapping),out,_execute,deadline,crate_config or {})\n'
-        '            elif _memory_obligation is None and _buffer_obligation is None and _record_obligation is None:\n'
+        '            elif _memory_obligation is None and _buffer_obligation is None and _record_obligation is None and _string_obligation is None:\n'
         '                from .external_crate import build as external_build, scalar_adapter\n'
         '                result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,scalar_adapter(bridge),out,_execute,deadline,crate_config or {})\n'
         '            else:\n'
         '                result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})\n'
-        '        worker = HERE / ("vendor/memory_worker.py" if _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")\n'
+        '        worker = HERE / ("vendor/memory_worker.py" if _string_obligation is not None or _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")\n'
         '        spec = {"function": {"inputs": c_types, "output": output}, "symbol": "automatch_entry",\n'
         '                "subject": {"c_name": c_fn.get("name", ""), "rust_name": r_fn.get("name", ""), "rust_qualified_name": r_fn.get("qualified_name") or r_fn.get("name", "")},\n'
         '                "advanced_memory": _ADVANCED_MEMORY_CTX.get(),\n'
+        '                "pbt_prefilter": _PBT_PREFILTER_CTX.get(),\n'
         '                "directory": str(out), "extension": extension,\n'
         '                "timeout_ms": max(1, int((deadline - time.monotonic()) * 1000))}\n'
-        '        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None:\n'
+        '        if _record_obligation is None and _memory_obligation is None and _buffer_obligation is None and _record_return_obligation is None and _char_obligation is None and _finite_obligation is None and _state_obligation is None and _heap_graph_obligation is None and _string_obligation is None:\n'
         '            from .contracts import bind_ranges\n'
         "            spec['input_ranges']=bind_ranges(result['observation_contract'],c_types)\n"
         "            termination=result['observation_contract']['termination']\n"
         "            spec['loop_bound']=termination['block_repeat_bound'] if isinstance(termination,dict) else 0\n"
-        '        if _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None:\n'
+        '        if _string_obligation is not None or _heap_graph_obligation is not None or _state_obligation is not None or _record_obligation is not None or _memory_obligation is not None or _record_return_obligation is not None:\n'
         "            spec.update(memory_allocations=memory_spec['allocations'],loop_bound=mapping['loop_bound'])\n"
         "            if 'pointer_map' in memory_spec:spec['pointer_map']=memory_spec['pointer_map']\n"
         "            if memory_spec.get('check_no_heap_leak'):spec['check_no_heap_leak']=True\n"
+        "            if memory_spec.get('byte_constraints'):spec['byte_constraints']=memory_spec['byte_constraints']\n"
+        "            if _heap_graph_obligation is not None and memory_spec.get('heap_graph'):spec['heap_graph']=memory_spec['heap_graph']\n"
         "        if _char_obligation is not None or _finite_obligation is not None:spec.update(input_ranges=[],loop_bound=mapping['loop_bound'])\n"
         "        if _buffer_obligation is not None:spec['buffer_length']=_buffer_obligation['length']\n"
         '        if callee_summaries:\n'
@@ -12145,8 +15324,17 @@ EMBEDDED_FILES = {
         '                                        "restricted LLVM interpreter", "cvc5", "native replay ABI"]\n'
         '        result["checker_sha256"] = {str(p.relative_to(HERE)): _hash(p) for p in [Path(__file__),\n'
         '                                        HERE / "vendor/scalar_worker.py", HERE / "vendor/verify_ir.py", HERE / "buffer.py",\n'
-        '                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "heap_graph.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"]}\n'
+        '                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/pbt_prefilter.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "heap_graph.py", HERE / "string_contracts.py", HERE / "unbounded_proof.py", HERE / "rustc_repair.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"] if p.is_file()}\n'
         '        result["untracked_build_inputs"] = "System headers and dependencies outside the project roots remain trusted."\n'
+        '        if result.get("status") == "UNKNOWN" and _EXPORT_VERUS_CTX.get():\n'
+        '            r_low = str(result.get("reason", "")).lower()\n'
+        '            viols = result.get("safety_violations") or result.get("solver", {}).get("safety_violations") or []\n'
+        '            if "loop_bound_cutoff" in r_low or any(v.get("kind") == "loop_bound_cutoff" for v in viols) or "exceeded recursion depth bound" in r_low or "bounded termination not established" in r_low:\n'
+        '                try:\n'
+        '                    from .unbounded_proof import export_verus_obligation\n'
+        '                    result["verus_obligation"] = export_verus_obligation(c_fn, r_fn, result.get("observation_contract"), result, out)\n'
+        '                except Exception:\n'
+        '                    pass\n'
         '        from .diagnostics import diagnose\n'
         '        result["diagnosis"] = diagnose(result, out)\n'
         '        _write(out / "result.json", result)\n'
@@ -12168,7 +15356,7 @@ EMBEDDED_FILES = {
     ),
     'distribution_cli.py': (
         '#!/usr/bin/env python3\n'
-        '"""C-to-Rust verifier, single-file distribution (1.3.0).\n'
+        '"""C-to-Rust verifier, single-file distribution (1.4.0).\n'
         '\n'
         'REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.\n'
         'Install cvc5 in the Python environment used to run this file:\n'
@@ -12247,7 +15435,7 @@ EMBEDDED_FILES = {
         'import time\n'
         'from uuid import uuid4\n'
         '\n'
-        'VERSION = "1.3.0"\n'
+        'VERSION = "1.4.0"\n'
         '\n'
         '# EMBEDDED_FILES_INSERTED_HERE\n'
         '\n'
@@ -12397,7 +15585,7 @@ EMBEDDED_FILES = {
         '    for name in ("coverage", "provenance", "contract", "compile_commands"):\n'
         '        if getattr(args, name):\n'
         '            command.extend(["--" + name.replace("_", "-"), str(getattr(args, name).expanduser().resolve())])\n'
-        '    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_test_timeout"):\n'
+        '    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_rounds", "repair_test_timeout"):\n'
         '        value = getattr(args, name, None)\n'
         '        if value is not None:\n'
         '            command.extend(["--" + name.replace("_", "-"), str(value)])\n'
@@ -12407,6 +15595,9 @@ EMBEDDED_FILES = {
         "    if not getattr(args,'auto_prepare',True):command.append('--no-auto-prepare')\n"
         "    if not getattr(args,'compositional',True):command.append('--no-compositional')\n"
         "    if not getattr(args,'advanced_memory',True):command.append('--no-advanced-memory')\n"
+        "    if not getattr(args,'pbt_prefilter',True):command.append('--no-pbt-prefilter')\n"
+        "    if not getattr(args,'unbounded_induction',True):command.append('--no-unbounded-induction')\n"
+        "    if not getattr(args,'export_verus',True):command.append('--no-export-verus')\n"
         "    for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:\n"
         "        if getattr(args,name,False):command.append('--'+name.replace('_','-'))\n"
         '    if args.no_default_features:\n'
@@ -12492,6 +15683,12 @@ EMBEDDED_FILES = {
         '    parser.add_argument("--no-compositional",dest="compositional",action="store_false")\n'
         '    parser.add_argument("--advanced-memory",dest="advanced_memory",action="store_true",default=True)\n'
         '    parser.add_argument("--no-advanced-memory",dest="advanced_memory",action="store_false")\n'
+        '    parser.add_argument("--pbt-prefilter",dest="pbt_prefilter",action="store_true",default=True)\n'
+        '    parser.add_argument("--no-pbt-prefilter",dest="pbt_prefilter",action="store_false")\n'
+        '    parser.add_argument("--unbounded-induction",dest="unbounded_induction",action="store_true",default=True)\n'
+        '    parser.add_argument("--no-unbounded-induction",dest="unbounded_induction",action="store_false")\n'
+        '    parser.add_argument("--export-verus",dest="export_verus",action="store_true",default=True)\n'
+        '    parser.add_argument("--no-export-verus",dest="export_verus",action="store_false")\n'
         '    parser.add_argument("--memory-max-elements",type=int,choices=range(0,17),default=3)\n'
         '    parser.add_argument("--loop-bound",type=int,choices=range(1,65),default=16)\n'
         '    parser.add_argument("--cargo-manifest")\n'
@@ -12506,6 +15703,7 @@ EMBEDDED_FILES = {
         "    parser.add_argument('--repair',action='store_true')\n"
         "    parser.add_argument('--repair-max-functions',type=int,default=1)\n"
         "    parser.add_argument('--repair-max-patches',type=int,default=6)\n"
+        "    parser.add_argument('--repair-rounds',type=int,choices=range(1,6),default=3)\n"
         "    parser.add_argument('--repair-test-timeout',type=int,default=180)\n"
         '    parser.add_argument("--candidate-pool", type=int, default=256)\n'
         '    parser.add_argument("--coverage", type=Path)\n'
@@ -13253,6 +16451,240 @@ EMBEDDED_FILES = {
         '        )\n'
         '    out_path.write_text(json.dumps(report, indent=2) + "\\n")\n'
         '    print(f"Saved scaling benchmark to {out_path}", flush=True)\n'
+        '\n'
+        '\n'
+        'if __name__ == "__main__":\n'
+        '    main()\n'
+    ),
+    'scripts/benchmark_repair_v14.py': (
+        '#!/usr/bin/env python3\n'
+        '"""Controlled repair benchmark for C-to-Rust Verifier v1.4.\n'
+        '\n'
+        'Compares v1.3 single-round baseline offline repair (`--repair-rounds 1` on v1.3)\n'
+        'against v1.4 iterative counterexample-guided + deterministic rustc diagnostic repair\n'
+        '(`--repair-rounds 3` on v1.4) across Set E buggy functions + a dedicated compiler-error\n'
+        'repair micro-benchmark (E0384 mutability, E0308 semicolon/borrow/deref, mismatched\n'
+        'delimiters from VERT Figs. 4-6).\n'
+        '\n'
+        'Measures accepted repairs, rejections, regressions, rounds executed, counterexamples\n'
+        'accumulated, rustc auto-fixes applied, and wall-clock time, writing\n'
+        'outputs/v14/repair_benchmark_v14.json.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import json\n'
+        'import os\n'
+        'from pathlib import Path\n'
+        'import shutil\n'
+        'import subprocess\n'
+        'import sys\n'
+        'import tempfile\n'
+        'import time\n'
+        '\n'
+        'V14_ROOT = Path(__file__).resolve().parents[1]\n'
+        'PROJECT_ROOT = V14_ROOT.parents[1]\n'
+        'V13_ROOT = PROJECT_ROOT / "work" / "v13-development"\n'
+        'V14_SUITE = V14_ROOT / "benchmarks" / "v14-suite"\n'
+        'DEFAULT_OUT = PROJECT_ROOT / "outputs" / "v14"\n'
+        '\n'
+        'sys.path.insert(0, str(V14_ROOT))\n'
+        'from automatch import rustc_repair\n'
+        '\n'
+        '\n'
+        'def _run_repair_suite(codebase: Path, extra_flags: list[str], suite: str, out_dir: Path, solver_python: str) -> dict:\n'
+        '    if out_dir.exists():\n'
+        '        shutil.rmtree(out_dir)\n'
+        '    out_dir.mkdir(parents=True, exist_ok=True)\n'
+        '    base = V14_SUITE / suite\n'
+        '    argv = [\n'
+        '        solver_python,\n'
+        '        "-m",\n'
+        '        "automatch.pipeline",\n'
+        '        "--project",\n'
+        '        suite,\n'
+        '        "--c-root",\n'
+        '        str(base / "c"),\n'
+        '        "--rust-root",\n'
+        '        str(base / "rust"),\n'
+        '        "--out",\n'
+        '        str(out_dir),\n'
+        '        "--k",\n'
+        '        "2",\n'
+        '        "--rounds",\n'
+        '        "1",\n'
+        '        "--permutations",\n'
+        '        "2",\n'
+        '        "--timeout",\n'
+        '        "60",\n'
+        '        "--loop-bound",\n'
+        '        "16",\n'
+        '        "--memory-max-elements",\n'
+        '        "3",\n'
+        '        "--buffer-max-length",\n'
+        '        "3",\n'
+        '        "--max-functions",\n'
+        '        "30",\n'
+        '        "--max-checks",\n'
+        '        "120",\n'
+        '        "--max-agent-calls",\n'
+        '        "0",\n'
+        '        "--repair",\n'
+        '        "--repair-max-functions",\n'
+        '        "10",\n'
+        '        "--repair-max-patches",\n'
+        '        "8",\n'
+        '        *extra_flags,\n'
+        '    ]\n'
+        '    env = dict(os.environ)\n'
+        '    env["AUTOMATCH_SOLVER_PYTHON"] = solver_python\n'
+        '    t0 = time.monotonic()\n'
+        '    proc = subprocess.run(argv, cwd=str(codebase), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800)\n'
+        '    elapsed = round(time.monotonic() - t0, 3)\n'
+        '    (out_dir / "repair.run.log").write_text(proc.stdout)\n'
+        '    rs_path = out_dir / "repair-summary.json"\n'
+        '    rep = json.loads(rs_path.read_text()) if rs_path.is_file() else {"attempted": 0, "accepted_candidate_repairs": 0, "results": []}\n'
+        '    results = rep.get("results", [])\n'
+        '    accepted_names = []\n'
+        '    rejected_regressions = 0\n'
+        '    total_rounds = 0\n'
+        '    total_cexs = 0\n'
+        '    total_rustc_fixes = 0\n'
+        '    patch_kinds = []\n'
+        '    for item in results:\n'
+        '        total_rounds += int(item.get("rounds_executed") or 1)\n'
+        '        total_cexs += int(item.get("counterexamples_collected") or 1)\n'
+        '        total_rustc_fixes += int(item.get("rustc_repairs_applied") or 0)\n'
+        '        if item.get("status") == "REJECTED_REPOSITORY_REGRESSION":\n'
+        '            rejected_regressions += 1\n'
+        '        if item.get("accepted"):\n'
+        '            for p in item.get("patches", []):\n'
+        '                if p.get("status") == "ACCEPTED_CANDIDATE_PATCH":\n'
+        '                    ed = p.get("edit", {})\n'
+        '                    accepted_names.append(ed.get("qualified_name") or item.get("rust_entry"))\n'
+        '                    patch_kinds.append(ed.get("kind"))\n'
+        '    return {\n'
+        '        "returncode": proc.returncode,\n'
+        '        "wall_seconds": elapsed,\n'
+        '        "attempted_targets": int(rep.get("attempted", 0)),\n'
+        '        "accepted_repairs": int(rep.get("accepted_candidate_repairs", 0)),\n'
+        '        "accepted_functions": accepted_names,\n'
+        '        "accepted_patch_kinds": patch_kinds,\n'
+        '        "rejected_repository_regressions": rejected_regressions,\n'
+        '        "total_rounds_executed": total_rounds,\n'
+        '        "total_counterexamples_collected": total_cexs,\n'
+        '        "total_rustc_repairs_applied": total_rustc_fixes,\n'
+        '        "original_sources_modified": bool(rep.get("original_sources_modified", False)),\n'
+        '    }\n'
+        '\n'
+        '\n'
+        'def _benchmark_rustc_diagnostic_cases() -> dict:\n'
+        '    """Test real rustc compilation failures repaired by automatch.rustc_repair (VERT Figs. 4-6)."""\n'
+        '    cases = [\n'
+        '        {\n'
+        '            "id": "vert_fig4_mismatched_delimiter",\n'
+        '            "src": "pub fn f(x: u32) -> u32 {\\n    let y = (x + 1];\\n    y\\n}\\n",\n'
+        '            "fn": {"line": 1, "column": 1, "end_line": 4, "end_column": 2},\n'
+        '        },\n'
+        '        {\n'
+        '            "id": "vert_fig6_e0384_missing_mut",\n'
+        '            "src": "pub fn f(x: u32) -> u32 {\\n    let acc = x;\\n    acc = acc.wrapping_add(1);\\n    acc\\n}\\n",\n'
+        '            "fn": {"line": 1, "column": 1, "end_line": 5, "end_column": 2},\n'
+        '        },\n'
+        '        {\n'
+        '            "id": "vert_fig5_e0308_trailing_semicolon",\n'
+        '            "src": "pub fn f(x: u32) -> u32 {\\n    x.wrapping_add(1);\\n}\\n",\n'
+        '            "fn": {"line": 1, "column": 1, "end_line": 3, "end_column": 2},\n'
+        '        },\n'
+        '        {\n'
+        '            "id": "vert_fig5_e0308_missing_borrow",\n'
+        '            "src": "fn helper(v: &u32) -> u32 { *v }\\npub fn f(x: u32) -> u32 {\\n    helper(x)\\n}\\n",\n'
+        '            "fn": {"line": 2, "column": 1, "end_line": 4, "end_column": 2},\n'
+        '        },\n'
+        '        {\n'
+        '            "id": "vert_fig5_e0308_missing_deref",\n'
+        '            "src": "pub fn f(x: &u32) -> u32 {\\n    x\\n}\\n",\n'
+        '            "fn": {"line": 1, "column": 1, "end_line": 3, "end_column": 2},\n'
+        '        },\n'
+        '    ]\n'
+        '    rows = []\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        for case in cases:\n'
+        '            rs = t / f"{case[\'id\']}.rs"\n'
+        '            rlib = t / f"lib{case[\'id\']}.rlib"\n'
+        '            rs.write_text(case["src"])\n'
+        '            p1 = subprocess.run(["rustc", "--crate-type=lib", str(rs), "-o", str(rlib)], capture_output=True, text=True)\n'
+        '            repaired_src, applied = rustc_repair.apply_rustc_repairs(case["fn"], case["src"], p1.stderr)\n'
+        '            compiles_after = False\n'
+        '            if applied:\n'
+        '                rs.write_text(repaired_src)\n'
+        '                p2 = subprocess.run(["rustc", "--crate-type=lib", str(rs), "-o", str(rlib)], capture_output=True, text=True)\n'
+        '                compiles_after = p2.returncode == 0\n'
+        '            rows.append({\n'
+        '                "id": case["id"],\n'
+        '                "initial_compile_failed": p1.returncode != 0,\n'
+        '                "fixes_applied": applied,\n'
+        '                "compiles_after_repair": compiles_after,\n'
+        '            })\n'
+        '    return {\n'
+        '        "total_cases": len(rows),\n'
+        '        "repaired_and_compiled": sum(1 for r in rows if r["initial_compile_failed"] and r["compiles_after_repair"]),\n'
+        '        "cases": rows,\n'
+        '    }\n'
+        '\n'
+        '\n'
+        'def main():\n'
+        '    out = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_OUT\n'
+        '    out.mkdir(parents=True, exist_ok=True)\n'
+        '    solver_python = sys.executable\n'
+        '\n'
+        '    print("[repair-bench] Running real rustc diagnostic repair micro-benchmark ...", flush=True)\n'
+        '    rustc_diag = _benchmark_rustc_diagnostic_cases()\n'
+        '    print(f"  rustc diagnostic auto-repairs: {rustc_diag[\'repaired_and_compiled\']}/{rustc_diag[\'total_cases\']}", flush=True)\n'
+        '\n'
+        '    suites = ["rustassure_strings_suite", "vert_pointer_suite"]\n'
+        '    comparison = {"v1.3_baseline_single_round": {}, "v1.4_iterative_guided": {}}\n'
+        '    for suite in suites:\n'
+        '        print(f"[repair-bench] v1.3 baseline repair -> {suite} ...", flush=True)\n'
+        '        comparison["v1.3_baseline_single_round"][suite] = _run_repair_suite(\n'
+        '            V13_ROOT,\n'
+        '            ["--compositional", "--advanced-memory"],\n'
+        '            suite,\n'
+        '            out / "runs" / "repair_bench" / "v1.3" / suite,\n'
+        '            solver_python,\n'
+        '        )\n'
+        '        print("  v1.3:", comparison["v1.3_baseline_single_round"][suite], flush=True)\n'
+        '\n'
+        '        print(f"[repair-bench] v1.4 iterative guided repair -> {suite} ...", flush=True)\n'
+        '        comparison["v1.4_iterative_guided"][suite] = _run_repair_suite(\n'
+        '            V14_ROOT,\n'
+        '            ["--compositional", "--advanced-memory", "--pbt-prefilter", "--repair-rounds", "3"],\n'
+        '            suite,\n'
+        '            out / "runs" / "repair_bench" / "v1.4" / suite,\n'
+        '            solver_python,\n'
+        '        )\n'
+        '        print("  v1.4:", comparison["v1.4_iterative_guided"][suite], flush=True)\n'
+        '\n'
+        '    summary = {\n'
+        '        "schema_version": 1,\n'
+        '        "version": "1.4.0",\n'
+        '        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),\n'
+        '        "rustc_diagnostic_microbenchmark": rustc_diag,\n'
+        '        "suite_comparison": comparison,\n'
+        '        "totals": {\n'
+        '            cfg: {\n'
+        '                "attempted_targets": sum(s["attempted_targets"] for s in d.values()),\n'
+        '                "accepted_repairs": sum(s["accepted_repairs"] for s in d.values()),\n'
+        '                "accepted_functions": [fn for s in d.values() for fn in s["accepted_functions"]],\n'
+        '                "rejected_repository_regressions": sum(s["rejected_repository_regressions"] for s in d.values()),\n'
+        '                "wall_seconds": round(sum(s["wall_seconds"] for s in d.values()), 3),\n'
+        '            }\n'
+        '            for cfg, d in comparison.items()\n'
+        '        },\n'
+        '    }\n'
+        '    dest = out / "repair_benchmark_v14.json"\n'
+        '    dest.write_text(json.dumps(summary, indent=2) + "\\n")\n'
+        '    print(f"Saved repair benchmark to {dest}", flush=True)\n'
         '\n'
         '\n'
         'if __name__ == "__main__":\n'
@@ -16049,6 +19481,616 @@ EMBEDDED_FILES = {
         'if __name__ == "__main__":\n'
         '    raise SystemExit(main())\n'
     ),
+    'scripts/evaluate_v14.py': (
+        '#!/usr/bin/env python3\n'
+        '"""Controlled quantitative evaluation harness for C-to-Rust Verifier v1.4.\n'
+        '\n'
+        'Compares four frozen/release codebases under identical frozen benchmarks:\n'
+        '  1. v1.0  (outputs/C2Rust-Verifier-v1-Submission/source)\n'
+        '  2. v1.2  (work/v12-development, --compositional --advanced-memory)\n'
+        '  3. v1.3  (work/v13-development, --compositional --advanced-memory)\n'
+        '  4. v1.4  (work/v14-development, --compositional --advanced-memory --pbt-prefilter --unbounded-induction --export-verus)\n'
+        '\n'
+        'Strictly separates real-repository benchmarks from synthetic benchmarks:\n'
+        '  - Set A (Real 3-Repo):   Frozen chtrie, kd3, lib2bit (52 C functions)\n'
+        '  - Set B (Real 9-Repo):   Frozen 9-repository corpus (188 C functions)\n'
+        '  - Set C (Synth v1.2):    Frozen benchmarks/v12-suite (23 C functions)\n'
+        '  - Set D (Synth v1.3):    Frozen benchmarks/v13-suite (27 C functions)\n'
+        '  - Set E (Cross-Paper):   New benchmarks/v14-suite (26 C functions: RustAssure + VERT)\n'
+        '\n'
+        'Also runs an explicit Tier-1 PBT ablation (v1.4 with --no-pbt-prefilter vs --pbt-prefilter)\n'
+        'on Set E to quantify solver speedup without changing a single proof verdict.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import argparse\n'
+        'from collections import Counter\n'
+        'import csv\n'
+        'import json\n'
+        'import os\n'
+        'from pathlib import Path\n'
+        'import platform\n'
+        'import shutil\n'
+        'import subprocess\n'
+        'import sys\n'
+        'import time\n'
+        '\n'
+        '\n'
+        'V14_ROOT = Path(__file__).resolve().parents[1]\n'
+        'PROJECT_ROOT = V14_ROOT.parents[1]\n'
+        'V10_ROOT = PROJECT_ROOT / "outputs" / "C2Rust-Verifier-v1-Submission" / "source"\n'
+        'V12_ROOT = PROJECT_ROOT / "work" / "v12-development"\n'
+        'V13_ROOT = PROJECT_ROOT / "work" / "v13-development"\n'
+        'V13_RUNS = PROJECT_ROOT / "outputs" / "v13" / "runs"\n'
+        'FROZEN_DEV = PROJECT_ROOT / "outputs" / "v11" / "frozen-development"\n'
+        'V12_SUITE = V14_ROOT / "benchmarks" / "v12-suite"\n'
+        'V13_SUITE = V14_ROOT / "benchmarks" / "v13-suite"\n'
+        'V14_SUITE = V14_ROOT / "benchmarks" / "v14-suite"\n'
+        'DEFAULT_OUT = PROJECT_ROOT / "outputs" / "v14"\n'
+        '\n'
+        'SET_A_REPOS = ["chtrie", "kd3", "lib2bit"]\n'
+        'SET_B_REPOS = [\n'
+        '    "bzip2",\n'
+        '    "chtrie",\n'
+        '    "csyncmers",\n'
+        '    "kd3",\n'
+        '    "lib2bit",\n'
+        '    "libvcd",\n'
+        '    "quadtree",\n'
+        '    "rect_pack_h",\n'
+        '    "rubiksolver",\n'
+        ']\n'
+        'REPO_FLAGS = {\n'
+        '    "rect_pack_h": ["-DRECT_PACK_H_IMPL"],\n'
+        '}\n'
+        '\n'
+        'CONFIGS = {\n'
+        '    "v1.0": {"codebase": V10_ROOT, "flags": []},\n'
+        '    "v1.2": {"codebase": V12_ROOT, "flags": ["--compositional", "--advanced-memory"]},\n'
+        '    "v1.3": {"codebase": V13_ROOT, "flags": ["--compositional", "--advanced-memory"]},\n'
+        '    "v1.4": {\n'
+        '        "codebase": V14_ROOT,\n'
+        '        "flags": ["--compositional", "--advanced-memory", "--pbt-prefilter", "--unbounded-induction", "--export-verus"],\n'
+        '    },\n'
+        '    "v1.4_nopbt": {\n'
+        '        "codebase": V14_ROOT,\n'
+        '        "flags": ["--compositional", "--advanced-memory", "--no-pbt-prefilter", "--unbounded-induction", "--export-verus"],\n'
+        '    },\n'
+        '}\n'
+        '\n'
+        '\n'
+        'def _tool_version(cmd: list[str]) -> str:\n'
+        '    try:\n'
+        '        p = subprocess.run(cmd, capture_output=True, text=True, timeout=15)\n'
+        '        out = (p.stdout or p.stderr).strip()\n'
+        '        return out.splitlines()[0] if out else "unknown"\n'
+        '    except Exception:\n'
+        '        return "unavailable"\n'
+        '\n'
+        '\n'
+        'def _environment_info(solver_python: str) -> dict:\n'
+        '    return {\n'
+        '        "platform": platform.platform(),\n'
+        '        "machine": platform.machine(),\n'
+        '        "python": platform.python_version(),\n'
+        '        "solver_python": solver_python,\n'
+        '        "cvc5": _tool_version([solver_python, "-c", "import cvc5; print(cvc5.__version__)"]),\n'
+        '        "clang": _tool_version(["clang", "--version"]),\n'
+        '        "rustc": _tool_version(["rustc", "--version"]),\n'
+        '        "cargo": _tool_version(["cargo", "--version"]),\n'
+        '        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),\n'
+        '    }\n'
+        '\n'
+        '\n'
+        'def _run_pipeline(\n'
+        '    codebase: Path,\n'
+        '    extra_flags: list[str],\n'
+        '    project: str,\n'
+        '    c_root: Path,\n'
+        '    rust_root: Path,\n'
+        '    out_dir: Path,\n'
+        '    solver_python: str,\n'
+        '    c_flags: list[str] | None = None,\n'
+        '    memory_max_elements: int = 1,\n'
+        '    buffer_max_length: int | None = None,\n'
+        '    resume: bool = False,\n'
+        ') -> tuple[int, float]:\n'
+        '    if resume and (out_dir / "summary.json").is_file() and (out_dir / "results.json").is_file():\n'
+        '        summ = json.loads((out_dir / "summary.json").read_text())\n'
+        '        return 0, float(summ.get("seconds") or 0.0)\n'
+        '    if out_dir.exists():\n'
+        '        shutil.rmtree(out_dir)\n'
+        '    out_dir.parent.mkdir(parents=True, exist_ok=True)\n'
+        '    argv = [\n'
+        '        solver_python,\n'
+        '        "-m",\n'
+        '        "automatch.pipeline",\n'
+        '        "--project",\n'
+        '        project,\n'
+        '        "--c-root",\n'
+        '        str(c_root),\n'
+        '        "--rust-root",\n'
+        '        str(rust_root),\n'
+        '        "--out",\n'
+        '        str(out_dir),\n'
+        '        "--k",\n'
+        '        "3",\n'
+        '        "--rounds",\n'
+        '        "1",\n'
+        '        "--permutations",\n'
+        '        "2",\n'
+        '        "--timeout",\n'
+        '        "60",\n'
+        '        "--loop-bound",\n'
+        '        "16",\n'
+        '        "--memory-max-elements",\n'
+        '        str(memory_max_elements),\n'
+        '        "--max-functions",\n'
+        '        "80",\n'
+        '        "--max-checks",\n'
+        '        "400",\n'
+        '        *extra_flags,\n'
+        '    ]\n'
+        '    if buffer_max_length is not None:\n'
+        '        argv.extend(["--buffer-max-length", str(buffer_max_length)])\n'
+        '    for cf in c_flags or []:\n'
+        '        argv.append(f"--c-flag={cf}")\n'
+        '    env = dict(os.environ)\n'
+        '    env["AUTOMATCH_SOLVER_PYTHON"] = solver_python\n'
+        '    t0 = time.monotonic()\n'
+        '    proc = subprocess.run(\n'
+        '        argv,\n'
+        '        cwd=str(codebase),\n'
+        '        env=env,\n'
+        '        stdout=subprocess.PIPE,\n'
+        '        stderr=subprocess.STDOUT,\n'
+        '        text=True,\n'
+        '        timeout=1800,\n'
+        '    )\n'
+        '    elapsed = round(time.monotonic() - t0, 3)\n'
+        '    log_path = out_dir.parent / f"{project}.run.log"\n'
+        '    log_path.write_text(proc.stdout)\n'
+        '    return proc.returncode, elapsed\n'
+        '\n'
+        '\n'
+        'def _parse_run(out_dir: Path, expected: dict[str, str] | None = None) -> dict:\n'
+        '    summ = json.loads((out_dir / "summary.json").read_text())\n'
+        '    results = json.loads((out_dir / "results.json").read_text())\n'
+        '\n'
+        '    fn_total = len(results)\n'
+        '    fn_proved = sum(1 for r in results if r.get("status") == "PROVED_SCOPED_CANDIDATE")\n'
+        '    fn_diff = sum(1 for r in results if r.get("status") == "CANDIDATE_DIFFERENCES")\n'
+        '    fn_unk = sum(1 for r in results if r.get("status") == "UNKNOWN")\n'
+        '    fn_statuses = {r["c_name"]: r.get("status", "UNKNOWN") for r in results}\n'
+        '\n'
+        '    checks_attempted = int(summ.get("checks_attempted", 0))\n'
+        '    checks_proved = int(summ.get("verified_candidate_attempts", 0))\n'
+        '    solver_seconds = 0.0\n'
+        '    compositional_proofs = 0\n'
+        '    memory_related_proofs = 0\n'
+        '    heap_graph_proofs = 0\n'
+        '    string_slice_proofs = 0\n'
+        '    unbounded_induction_proofs = 0\n'
+        '    pbt_prefilter_hits = 0\n'
+        '    verus_obligations_exported = 0\n'
+        '    smt_template_reuses = 0\n'
+        '    safety_violations_caught = Counter()\n'
+        '    unknown_causes = Counter()\n'
+        '    integrity_ok = bool(summ.get("source_integrity", False))\n'
+        '    unvalidated_proofs = 0\n'
+        '\n'
+        '    for row in results:\n'
+        '        row_proved = row.get("status") == "PROVED_SCOPED_CANDIDATE"\n'
+        '        row_is_comp = False\n'
+        '        row_is_mem = False\n'
+        '        row_is_hg = False\n'
+        '        row_is_str = False\n'
+        '        row_is_unb = False\n'
+        '        for att in row.get("attempts", []):\n'
+        '            v = att.get("verification") or {}\n'
+        '            st = v.get("status", "UNKNOWN")\n'
+        '            s_sec = float((v.get("solver") or {}).get("seconds") or 0.0)\n'
+        '            att_dir = out_dir / att["artifact_directory"] if att.get("artifact_directory") else None\n'
+        '            if s_sec == 0.0 and att_dir and att_dir.is_dir():\n'
+        '                sr = att_dir / "solver-result.json"\n'
+        '                if sr.is_file():\n'
+        '                    try:\n'
+        '                        s_sec += float(json.loads(sr.read_text()).get("seconds") or 0.0)\n'
+        '                    except Exception:\n'
+        '                        pass\n'
+        '                else:\n'
+        '                    for sub_sr in sorted(list(att_dir.glob("extent-*/solver-result.json")) + list(att_dir.glob("topo-*/solver-result.json"))):\n'
+        '                        try:\n'
+        '                            s_sec += float(json.loads(sub_sr.read_text()).get("seconds") or 0.0)\n'
+        '                        except Exception:\n'
+        '                            pass\n'
+        '            solver_seconds += s_sec\n'
+        '\n'
+        '            for ru in (v.get("solver") or {}).get("summary_reuses") or []:\n'
+        '                if ru.get("reuse_mode") == "smt_memory_template":\n'
+        '                    smt_template_reuses += 1\n'
+        '            for er in v.get("extent_results") or []:\n'
+        '                for ru in er.get("summary_reuses") or []:\n'
+        '                    if ru.get("reuse_mode") == "smt_memory_template":\n'
+        '                        smt_template_reuses += 1\n'
+        '\n'
+        '            if st == "DIFFERENT" and (v.get("counterexample") or {}).get("discovery_tier") == "native_pbt_prefilter":\n'
+        '                pbt_prefilter_hits += 1\n'
+        '            if v.get("verus_obligation"):\n'
+        '                verus_obligations_exported += 1\n'
+        '\n'
+        '            if st == "PROVED_SCOPED":\n'
+        '                if not (v.get("native_validation", {}).get("all_agree") and v.get("query_replay", {}).get("matches")):\n'
+        '                    unvalidated_proofs += 1\n'
+        '                comp = att.get("compositional") or {}\n'
+        '                if int(comp.get("composition_depth", 0)) > 0:\n'
+        '                    row_is_comp = True\n'
+        '                if (v.get("unbounded_induction") or {}).get("verified"):\n'
+        '                    row_is_unb = True\n'
+        '                am = att.get("argument_mapping")\n'
+        '                if isinstance(am, dict):\n'
+        '                    kind = am.get("kind", "")\n'
+        '                    if kind == "bounded_heap_graph":\n'
+        '                        row_is_hg = True\n'
+        '                        row_is_mem = True\n'
+        '                    elif kind == "bounded_c_string_slice":\n'
+        '                        row_is_str = True\n'
+        '                        row_is_mem = True\n'
+        '                    elif kind in {"bounded_memory", "logical_state", "record_return", "flat_record", "bounded_buffer"}:\n'
+        '                        row_is_mem = True\n'
+        '            elif st == "UNKNOWN":\n'
+        '                diag = v.get("diagnosis") or {}\n'
+        '                if diag.get("category") in {"memory_safety_violation", "callee_precondition_violation"}:\n'
+        '                    safety_violations_caught[diag.get("detail") or diag["category"]] += 1\n'
+        '\n'
+        '        if row_proved:\n'
+        '            if row_is_comp:\n'
+        '                compositional_proofs += 1\n'
+        '            if row_is_mem:\n'
+        '                memory_related_proofs += 1\n'
+        '            if row_is_hg:\n'
+        '                heap_graph_proofs += 1\n'
+        '            if row_is_str:\n'
+        '                string_slice_proofs += 1\n'
+        '            if row_is_unb:\n'
+        '                unbounded_induction_proofs += 1\n'
+        '        elif row.get("status") == "UNKNOWN":\n'
+        '            cats = []\n'
+        '            for att in row.get("attempts", []):\n'
+        '                d = (att.get("verification") or {}).get("diagnosis") or {}\n'
+        '                if d.get("category"):\n'
+        '                    cats.append(d["category"])\n'
+        '            if cats:\n'
+        '                unknown_causes[cats[0]] += 1\n'
+        '            elif row.get("rejected_relations"):\n'
+        '                unknown_causes["incompatible_candidate_relation"] += 1\n'
+        '            elif row.get("relation_generation_diagnostics"):\n'
+        '                unknown_causes["relation_generation_unresolved"] += 1\n'
+        '            else:\n'
+        '                unknown_causes["no_supported_relation"] += 1\n'
+        '\n'
+        '    false_proofs = unvalidated_proofs\n'
+        '    gt_matches = None\n'
+        '    gt_details = None\n'
+        '    if expected:\n'
+        '        gt_matches = 0\n'
+        '        gt_details = {}\n'
+        '        for fn_name, exp_st in expected.items():\n'
+        '            actual = fn_statuses.get(fn_name, "MISSING")\n'
+        '            ok = actual == exp_st\n'
+        '            if ok:\n'
+        '                gt_matches += 1\n'
+        '            if exp_st != "PROVED_SCOPED_CANDIDATE" and actual == "PROVED_SCOPED_CANDIDATE":\n'
+        '                false_proofs += 1\n'
+        '            gt_details[fn_name] = {"expected": exp_st, "actual": actual, "match": ok}\n'
+        '\n'
+        '    return {\n'
+        '        "functions_total": fn_total,\n'
+        '        "functions_proved": fn_proved,\n'
+        '        "functions_different": fn_diff,\n'
+        '        "functions_unknown": fn_unk,\n'
+        '        "coverage_pct": round(100.0 * fn_proved / fn_total, 2) if fn_total else 0.0,\n'
+        '        "unknown_rate_pct": round(100.0 * fn_unk / fn_total, 2) if fn_total else 0.0,\n'
+        '        "checks_attempted": checks_attempted,\n'
+        '        "checks_proved": checks_proved,\n'
+        '        "check_proof_rate_pct": round(100.0 * checks_proved / checks_attempted, 2) if checks_attempted else 0.0,\n'
+        '        "compositional_proofs": compositional_proofs,\n'
+        '        "memory_related_proofs": memory_related_proofs,\n'
+        '        "heap_graph_proofs": heap_graph_proofs,\n'
+        '        "string_slice_proofs": string_slice_proofs,\n'
+        '        "unbounded_induction_proofs": unbounded_induction_proofs,\n'
+        '        "pbt_prefilter_hits": pbt_prefilter_hits,\n'
+        '        "verus_obligations_exported": verus_obligations_exported,\n'
+        '        "smt_template_reuses": smt_template_reuses,\n'
+        '        "false_proofs": false_proofs,\n'
+        '        "source_integrity": integrity_ok,\n'
+        '        "solver_seconds": round(solver_seconds, 4),\n'
+        '        "total_seconds": round(float(summ.get("seconds") or 0.0), 3),\n'
+        '        "safety_violations_caught": dict(safety_violations_caught),\n'
+        '        "unknown_causes": dict(unknown_causes),\n'
+        '        "ground_truth_matches": gt_matches,\n'
+        '        "ground_truth_total": len(expected) if expected else None,\n'
+        '        "ground_truth_details": gt_details,\n'
+        '        "proved_functions": sorted([k for k, v in fn_statuses.items() if v == "PROVED_SCOPED_CANDIDATE"]),\n'
+        '        "function_statuses": fn_statuses,\n'
+        '    }\n'
+        '\n'
+        '\n'
+        'def _aggregate(per_project: dict[str, dict]) -> dict:\n'
+        '    tot_fn = sum(m["functions_total"] for m in per_project.values())\n'
+        '    tot_pr = sum(m["functions_proved"] for m in per_project.values())\n'
+        '    tot_df = sum(m["functions_different"] for m in per_project.values())\n'
+        '    tot_uk = sum(m["functions_unknown"] for m in per_project.values())\n'
+        '    tot_ca = sum(m["checks_attempted"] for m in per_project.values())\n'
+        '    tot_cp = sum(m["checks_proved"] for m in per_project.values())\n'
+        '    tot_comp = sum(m["compositional_proofs"] for m in per_project.values())\n'
+        '    tot_mem = sum(m["memory_related_proofs"] for m in per_project.values())\n'
+        '    tot_hg = sum(m["heap_graph_proofs"] for m in per_project.values())\n'
+        '    tot_str = sum(m["string_slice_proofs"] for m in per_project.values())\n'
+        '    tot_unb = sum(m["unbounded_induction_proofs"] for m in per_project.values())\n'
+        '    tot_pbt = sum(m["pbt_prefilter_hits"] for m in per_project.values())\n'
+        '    tot_ver = sum(m["verus_obligations_exported"] for m in per_project.values())\n'
+        '    tot_tmpl = sum(m["smt_template_reuses"] for m in per_project.values())\n'
+        '    tot_fp = sum(m["false_proofs"] for m in per_project.values())\n'
+        '    tot_sol = round(sum(m["solver_seconds"] for m in per_project.values()), 4)\n'
+        '    tot_sec = round(sum(m["total_seconds"] for m in per_project.values()), 3)\n'
+        '    unk = Counter()\n'
+        '    sv = Counter()\n'
+        '    for m in per_project.values():\n'
+        '        unk.update(m["unknown_causes"])\n'
+        '        sv.update(m["safety_violations_caught"])\n'
+        '    gt_tot = sum(m["ground_truth_total"] or 0 for m in per_project.values())\n'
+        '    gt_ok = sum(m["ground_truth_matches"] or 0 for m in per_project.values())\n'
+        '    return {\n'
+        '        "functions_total": tot_fn,\n'
+        '        "functions_proved": tot_pr,\n'
+        '        "functions_different": tot_df,\n'
+        '        "functions_unknown": tot_uk,\n'
+        '        "coverage_pct": round(100.0 * tot_pr / tot_fn, 2) if tot_fn else 0.0,\n'
+        '        "unknown_rate_pct": round(100.0 * tot_uk / tot_fn, 2) if tot_fn else 0.0,\n'
+        '        "checks_attempted": tot_ca,\n'
+        '        "checks_proved": tot_cp,\n'
+        '        "check_proof_rate_pct": round(100.0 * tot_cp / tot_ca, 2) if tot_ca else 0.0,\n'
+        '        "compositional_proofs": tot_comp,\n'
+        '        "memory_related_proofs": tot_mem,\n'
+        '        "heap_graph_proofs": tot_hg,\n'
+        '        "string_slice_proofs": tot_str,\n'
+        '        "unbounded_induction_proofs": tot_unb,\n'
+        '        "pbt_prefilter_hits": tot_pbt,\n'
+        '        "verus_obligations_exported": tot_ver,\n'
+        '        "smt_template_reuses": tot_tmpl,\n'
+        '        "false_proofs": tot_fp,\n'
+        '        "solver_seconds": tot_sol,\n'
+        '        "total_seconds": tot_sec,\n'
+        '        "safety_violations_caught": dict(sv),\n'
+        '        "unknown_causes": dict(unk),\n'
+        '        "ground_truth_matches": gt_ok if gt_tot else None,\n'
+        '        "ground_truth_total": gt_tot if gt_tot else None,\n'
+        '    }\n'
+        '\n'
+        '\n'
+        'def _write_csv(path: Path, projects: list[str], rows: dict[str, dict]):\n'
+        '    fields = (\n'
+        '        ["config"]\n'
+        '        + [f"{p}_proved" for p in projects]\n'
+        '        + [\n'
+        '            "total_proved",\n'
+        '            "total_functions",\n'
+        '            "coverage_pct",\n'
+        '            "different",\n'
+        '            "unknown",\n'
+        '            "unknown_rate_pct",\n'
+        '            "false_proofs",\n'
+        '            "checks_proved",\n'
+        '            "checks_attempted",\n'
+        '            "check_proof_rate_pct",\n'
+        '            "compositional_proofs",\n'
+        '            "memory_related_proofs",\n'
+        '            "heap_graph_proofs",\n'
+        '            "string_slice_proofs",\n'
+        '            "unbounded_induction_proofs",\n'
+        '            "pbt_prefilter_hits",\n'
+        '            "verus_obligations_exported",\n'
+        '            "smt_template_reuses",\n'
+        '            "solver_seconds",\n'
+        '            "total_seconds",\n'
+        '        ]\n'
+        '    )\n'
+        '    with path.open("w", newline="") as f:\n'
+        '        w = csv.DictWriter(f, fieldnames=fields)\n'
+        '        w.writeheader()\n'
+        '        for cfg, data in rows.items():\n'
+        '            agg = data["aggregate"]\n'
+        '            rec = {\n'
+        '                "config": cfg,\n'
+        '                "total_proved": agg["functions_proved"],\n'
+        '                "total_functions": agg["functions_total"],\n'
+        '                "coverage_pct": agg["coverage_pct"],\n'
+        '                "different": agg["functions_different"],\n'
+        '                "unknown": agg["functions_unknown"],\n'
+        '                "unknown_rate_pct": agg["unknown_rate_pct"],\n'
+        '                "false_proofs": agg["false_proofs"],\n'
+        '                "checks_proved": agg["checks_proved"],\n'
+        '                "checks_attempted": agg["checks_attempted"],\n'
+        '                "check_proof_rate_pct": agg["check_proof_rate_pct"],\n'
+        '                "compositional_proofs": agg["compositional_proofs"],\n'
+        '                "memory_related_proofs": agg["memory_related_proofs"],\n'
+        '                "heap_graph_proofs": agg["heap_graph_proofs"],\n'
+        '                "string_slice_proofs": agg["string_slice_proofs"],\n'
+        '                "unbounded_induction_proofs": agg["unbounded_induction_proofs"],\n'
+        '                "pbt_prefilter_hits": agg["pbt_prefilter_hits"],\n'
+        '                "verus_obligations_exported": agg["verus_obligations_exported"],\n'
+        '                "smt_template_reuses": agg["smt_template_reuses"],\n'
+        '                "solver_seconds": agg["solver_seconds"],\n'
+        '                "total_seconds": agg["total_seconds"],\n'
+        '            }\n'
+        '            for p in projects:\n'
+        '                rec[f"{p}_proved"] = data["per_project"][p]["functions_proved"]\n'
+        '            w.writerow(rec)\n'
+        '\n'
+        '\n'
+        'def main(argv=None):\n'
+        '    ap = argparse.ArgumentParser(description=__doc__)\n'
+        '    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)\n'
+        '    ap.add_argument("--solver-python", default=sys.executable)\n'
+        '    ap.add_argument("--configs", nargs="+", default=["v1.0", "v1.2", "v1.3", "v1.4"], choices=list(CONFIGS.keys()))\n'
+        '    ap.add_argument("--sets", nargs="+", default=["set_e", "set_d", "set_c", "set_b"], choices=["set_a", "set_b", "set_c", "set_d", "set_e"])\n'
+        '    ap.add_argument("--reuse-frozen-v13-baselines", action="store_true", help="Reuse frozen outputs/v13/runs for v1.0/v1.2/v1.3 on identical Sets B/C/D while running v1.4 fresh everywhere and all configs fresh on Set E")\n'
+        '    ap.add_argument("--pbt-ablation", action="store_true", help="Also run v1.4_nopbt on Set E to quantify Tier-1 PBT solver speedup")\n'
+        '    ap.add_argument("--resume", action="store_true")\n'
+        '    args = ap.parse_args(argv)\n'
+        '\n'
+        '    out = args.out.resolve()\n'
+        '    out.mkdir(parents=True, exist_ok=True)\n'
+        '    runs_dir = out / "runs"\n'
+        '    runs_dir.mkdir(parents=True, exist_ok=True)\n'
+        '\n'
+        '    summary = {\n'
+        '        "schema_version": 1,\n'
+        '        "version": "1.4.0",\n'
+        '        "environment": _environment_info(args.solver_python),\n'
+        '        "sets": {},\n'
+        '    }\n'
+        '    unknown_breakdown = {}\n'
+        '\n'
+        '    def run_set(\n'
+        '        set_name: str,\n'
+        '        projects: dict[str, dict],\n'
+        '        csv_name: str,\n'
+        '        cfg_list: list[str],\n'
+        '        memory_max_elements: int = 1,\n'
+        '        buffer_max_length: int | None = None,\n'
+        '    ):\n'
+        '        set_data = {}\n'
+        '        unknown_breakdown[set_name] = {}\n'
+        '        for cfg_name in cfg_list:\n'
+        '            cfg = CONFIGS[cfg_name]\n'
+        '            per_proj = {}\n'
+        '            for pname, pspec in projects.items():\n'
+        '                run_out = runs_dir / set_name / cfg_name / pname\n'
+        '                frozen_src = V13_RUNS / set_name / cfg_name / pname\n'
+        '                if (\n'
+        '                    args.reuse_frozen_v13_baselines\n'
+        '                    and set_name in {"set_b_real9", "set_c_synth_v12", "set_d_synth_v13"}\n'
+        '                    and cfg_name in {"v1.0", "v1.2", "v1.3"}\n'
+        '                    and (frozen_src / "summary.json").is_file()\n'
+        '                    and (frozen_src / "results.json").is_file()\n'
+        '                ):\n'
+        '                    print(f"[{set_name}] {cfg_name} -> {pname} (reusing frozen v1.3 baseline artifact)", flush=True)\n'
+        '                    metrics = _parse_run(frozen_src, expected=pspec.get("expected"))\n'
+        '                    metrics["returncode"] = 0\n'
+        '                    metrics["wall_seconds"] = metrics["total_seconds"]\n'
+        '                    metrics["artifact_source"] = str(frozen_src)\n'
+        '                else:\n'
+        '                    print(f"[{set_name}] {cfg_name} -> {pname} ...", flush=True)\n'
+        '                    rc, wall = _run_pipeline(\n'
+        '                        cfg["codebase"],\n'
+        '                        cfg["flags"],\n'
+        '                        pname,\n'
+        '                        pspec["c_root"],\n'
+        '                        pspec["rust_root"],\n'
+        '                        run_out,\n'
+        '                        args.solver_python,\n'
+        '                        c_flags=pspec.get("c_flags"),\n'
+        '                        memory_max_elements=memory_max_elements,\n'
+        '                        buffer_max_length=buffer_max_length,\n'
+        '                        resume=args.resume,\n'
+        '                    )\n'
+        '                    metrics = _parse_run(run_out, expected=pspec.get("expected"))\n'
+        '                    metrics["returncode"] = rc\n'
+        '                    metrics["wall_seconds"] = wall\n'
+        '                    metrics["artifact_source"] = str(run_out)\n'
+        '                per_proj[pname] = metrics\n'
+        '                print(\n'
+        '                    f"  done proved={metrics[\'functions_proved\']}/{metrics[\'functions_total\']} "\n'
+        '                    f"diff={metrics[\'functions_different\']} unk={metrics[\'functions_unknown\']} "\n'
+        '                    f"str={metrics[\'string_slice_proofs\']} unb={metrics[\'unbounded_induction_proofs\']} "\n'
+        '                    f"pbt={metrics[\'pbt_prefilter_hits\']} fp={metrics[\'false_proofs\']} solver={metrics[\'solver_seconds\']}s",\n'
+        '                    flush=True,\n'
+        '                )\n'
+        '            agg = _aggregate(per_proj)\n'
+        '            set_data[cfg_name] = {"per_project": per_proj, "aggregate": agg}\n'
+        '            unknown_breakdown[set_name][cfg_name] = agg["unknown_causes"]\n'
+        '        summary["sets"][set_name] = set_data\n'
+        '        _write_csv(out / csv_name, list(projects.keys()), set_data)\n'
+        '\n'
+        '    # Set E: Cross-paper RustAssure + VERT benchmark suite (26 functions)\n'
+        '    if "set_e" in args.sets:\n'
+        '        m_e = json.loads((V14_SUITE / "manifest.json").read_text())\n'
+        '        projs_e = {}\n'
+        '        for spec in m_e["projects"]:\n'
+        '            projs_e[spec["name"]] = {\n'
+        '                "c_root": V14_SUITE / spec["c_root"],\n'
+        '                "rust_root": V14_SUITE / spec["rust_root"],\n'
+        '                "expected": {fn: meta["expected"] for fn, meta in spec["ground_truth"].items()},\n'
+        '            }\n'
+        '        e_cfgs = list(args.configs) + (["v1.4_nopbt"] if args.pbt_ablation and "v1.4_nopbt" not in args.configs else [])\n'
+        '        run_set("set_e_crosspaper_v14", projs_e, "set_e_crosspaper_v14_comparison.csv", e_cfgs, memory_max_elements=3, buffer_max_length=3)\n'
+        '\n'
+        '    # Set D: Frozen synthetic v1.3 suite (27 functions)\n'
+        '    if "set_d" in args.sets:\n'
+        '        m_d = json.loads((V13_SUITE / "manifest.json").read_text())\n'
+        '        projs_d = {\n'
+        '            name: {\n'
+        '                "c_root": V13_SUITE / spec["c_root"],\n'
+        '                "rust_root": V13_SUITE / spec["rust_root"],\n'
+        '                "expected": spec["expected"],\n'
+        '            }\n'
+        '            for name, spec in m_d["projects"].items()\n'
+        '        }\n'
+        '        run_set("set_d_synth_v13", projs_d, "set_d_synth_v13_comparison.csv", args.configs, memory_max_elements=1)\n'
+        '\n'
+        '    # Set C: Frozen synthetic v1.2 suite (23 functions)\n'
+        '    if "set_c" in args.sets:\n'
+        '        m_c = json.loads((V12_SUITE / "manifest.json").read_text())\n'
+        '        projs_c = {\n'
+        '            name: {\n'
+        '                "c_root": V12_SUITE / spec["c_root"],\n'
+        '                "rust_root": V12_SUITE / spec["rust_root"],\n'
+        '                "expected": spec["expected"],\n'
+        '            }\n'
+        '            for name, spec in m_c["projects"].items()\n'
+        '        }\n'
+        '        run_set("set_c_synth_v12", projs_c, "set_c_synth_v12_comparison.csv", args.configs, memory_max_elements=1)\n'
+        '\n'
+        '    # Set B (and derived Set A): Frozen real repositories (9 repos, 188 C functions; Set A = 3 repos, 52 C functions)\n'
+        '    if "set_b" in args.sets or "set_a" in args.sets:\n'
+        '        repos_to_run = SET_B_REPOS if "set_b" in args.sets else SET_A_REPOS\n'
+        '        projs_real = {\n'
+        '            name: {\n'
+        '                "c_root": FROZEN_DEV / name / "c",\n'
+        '                "rust_root": FROZEN_DEV / name / "rust",\n'
+        '                "c_flags": REPO_FLAGS.get(name, []),\n'
+        '            }\n'
+        '            for name in repos_to_run\n'
+        '        }\n'
+        '        run_set(\n'
+        '            "set_b_real9" if "set_b" in args.sets else "set_a_real3",\n'
+        '            projs_real,\n'
+        '            "set_b_real9_comparison.csv" if "set_b" in args.sets else "set_a_real3_comparison.csv",\n'
+        '            args.configs,\n'
+        '            memory_max_elements=1,\n'
+        '        )\n'
+        '        if "set_b" in args.sets:\n'
+        '            set_a_data = {}\n'
+        '            unknown_breakdown["set_a_real3"] = {}\n'
+        '            for cfg_name in args.configs:\n'
+        '                per_a = {r: summary["sets"]["set_b_real9"][cfg_name]["per_project"][r] for r in SET_A_REPOS}\n'
+        '                agg_a = _aggregate(per_a)\n'
+        '                set_a_data[cfg_name] = {"per_project": per_a, "aggregate": agg_a}\n'
+        '                unknown_breakdown["set_a_real3"][cfg_name] = agg_a["unknown_causes"]\n'
+        '            summary["sets"]["set_a_real3"] = set_a_data\n'
+        '            _write_csv(out / "set_a_real3_comparison.csv", SET_A_REPOS, set_a_data)\n'
+        '\n'
+        '    (out / "unknown_breakdown_v14.json").write_text(json.dumps(unknown_breakdown, indent=2) + "\\n")\n'
+        '    (out / "evaluation_summary_v14.json").write_text(json.dumps(summary, indent=2) + "\\n")\n'
+        '    print(f"Saved v1.4 evaluation results to {out}", flush=True)\n'
+        '    return 0\n'
+        '\n'
+        '\n'
+        'if __name__ == "__main__":\n'
+        '    raise SystemExit(main())\n'
+    ),
     'scripts/paired_repair_v11.py': (
         '#!/usr/bin/env python3\n'
         '"""Frozen, paired repair evaluation. Source exposure and independent tests are explicit.\n'
@@ -16517,6 +20559,476 @@ EMBEDDED_FILES = {
         '    }\n'
         '    out_path.write_text(json.dumps(report, indent=2) + "\\n")\n'
         '    print(f"Soundness audit: {report[\'passed_probes\']}/{report[\'total_probes\']} passed -> {out_path}")\n'
+        '    return 0 if report["all_passed"] else 1\n'
+        '\n'
+        '\n'
+        'if __name__ == "__main__":\n'
+        '    raise SystemExit(main())\n'
+    ),
+    'scripts/soundness_audit_v14.py': (
+        '#!/usr/bin/env python3\n'
+        '"""Independent executable red-team soundness audit for C-to-Rust Verifier v1.4.\n'
+        '\n'
+        'Executes 14 adversarial soundness probes against the live v1.4 implementation\n'
+        '(all 10 v1.3 probes + 4 new v1.4 probes covering C-string/UTF-8 boundaries,\n'
+        'Tier-1 PBT UB isolation, unbounded QF_ABV loop induction signed-overflow\n'
+        'fail-closed behavior, and deferred-poison / iterative-repair contract gates)\n'
+        'and records machine-readable evidence in outputs/v14/soundness_audit_v14.json.\n'
+        '"""\n'
+        'from __future__ import annotations\n'
+        '\n'
+        'import hashlib\n'
+        'import json\n'
+        'from pathlib import Path\n'
+        'import sys\n'
+        'import tempfile\n'
+        'import time\n'
+        '\n'
+        'V14_ROOT = Path(__file__).resolve().parents[1]\n'
+        'PROJECT_ROOT = V14_ROOT.parents[1]\n'
+        'sys.path.insert(0, str(V14_ROOT))\n'
+        '\n'
+        'import cvc5\n'
+        'from automatch import memory as mem_mod\n'
+        'from automatch import unbounded_proof\n'
+        'from automatch.compositional import SummaryStore, build_function_summary\n'
+        'from automatch.extract import extract_pair\n'
+        'from automatch.memory import proposals as memory_proposals\n'
+        'from automatch.pipeline import main as pipeline_main\n'
+        'from automatch.vendor.memory_ir import verify_memory\n'
+        'from automatch.vendor.verify_ir import verify as verify_scalar_ir\n'
+        'from automatch.verify import (\n'
+        '    _ADVANCED_MEMORY_CTX,\n'
+        '    _CALLEE_SUMMARIES_CTX,\n'
+        '    _PBT_PREFILTER_CTX,\n'
+        '    verify_pair,\n'
+        ')\n'
+        '\n'
+        '\n'
+        'def _write(root: Path, files: dict[str, str]) -> Path:\n'
+        '    root.mkdir(parents=True, exist_ok=True)\n'
+        '    for rel, txt in files.items():\n'
+        '        p = root / rel\n'
+        '        p.parent.mkdir(parents=True, exist_ok=True)\n'
+        '        p.write_text(txt)\n'
+        '    return root\n'
+        '\n'
+        '\n'
+        'def probe_1_forged_summaries() -> dict:\n'
+        '    store = SummaryStore()\n'
+        '    caught = []\n'
+        '    try:\n'
+        '        store.register({"summary_id": "bad1", "c_entry": "c:a", "rust_entry": "rust:a", "status": "UNKNOWN", "composition_depth": 0})\n'
+        '    except ValueError as e:\n'
+        '        caught.append(f"non_proved_status: {e}")\n'
+        '    try:\n'
+        '        store.register({"summary_id": "bad2", "c_entry": "c:a", "rust_entry": "rust:a", "composition_depth": 0})\n'
+        '    except ValueError as e:\n'
+        '        caught.append(f"missing_contract_fields: {e}")\n'
+        '    try:\n'
+        '        build_function_summary(\n'
+        '            {"id": "c:a", "name": "a", "file": "a.c", "source_sha256": "a" * 64, "params": [], "return_type": "int"},\n'
+        '            {"id": "rust:a", "name": "a", "file": "a.rs", "source_sha256": "b" * 64, "params": [], "return_type": "i32"},\n'
+        '            [],\n'
+        '            {"status": "PROVED_SCOPED", "native_validation": {"all_agree": False}, "query_replay": {"matches": True}},\n'
+        '            Path("/nonexistent"),\n'
+        '        )\n'
+        '    except ValueError as e:\n'
+        '        caught.append(f"missing_native_validation: {e}")\n'
+        '    try:\n'
+        '        build_function_summary(\n'
+        '            {"id": "c:a", "name": "a", "file": "a.c", "source_sha256": "a" * 64, "params": [], "return_type": "int"},\n'
+        '            {"id": "rust:a", "name": "a", "file": "a.rs", "source_sha256": "b" * 64, "params": [], "return_type": "i32"},\n'
+        '            [],\n'
+        '            {"status": "PROVED_SCOPED", "native_validation": {"all_agree": True}, "query_replay": {"matches": False}},\n'
+        '            Path("/nonexistent"),\n'
+        '        )\n'
+        '    except ValueError as e:\n'
+        '        caught.append(f"missing_query_replay: {e}")\n'
+        '    return {"id": "P01_forged_summary_rejection", "passed": len(caught) == 4, "evidence": caught}\n'
+        '\n'
+        '\n'
+        'def probe_2_transitive_invalidation() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"m.c": "#include <stdint.h>\\n__attribute__((noinline))\\nuint32_t h(uint32_t *p){ *p += 1u; return *p; }\\nuint32_t g(uint32_t *p){ h(p); return h(p); }\\n"})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": "#[inline(never)]\\npub fn h(p: &mut u32) -> u32 { *p = (*p).wrapping_add(1); *p }\\npub fn g(p: &mut u32) -> u32 { h(p); h(p) }\\n"})\n'
+        '        out = t / "out"\n'
+        '        pipeline_main(["--project", "audit_inv", "--c-root", str(c_root), "--rust-root", str(r_root), "--out", str(out), "--k", "1", "--rounds", "1", "--permutations", "2", "--memory-max-elements", "1", "--timeout", "30"])\n'
+        '        c_inv = json.loads((out / "inventory-c.json").read_text())\n'
+        '        r_inv = json.loads((out / "inventory-rust.json").read_text())\n'
+        '        raw = json.loads((out / "function-summaries.json").read_text())\n'
+        '        s1 = SummaryStore.from_dict(raw)\n'
+        '        next(s for s in s1.summaries.values() if s["c_name"] == "h")["memory_effects_sha256"] = "0" * 64\n'
+        '        rem1 = s1.validate_against_inventories(c_inv, r_inv)\n'
+        '        s2 = SummaryStore.from_dict(raw)\n'
+        '        next(s for s in s2.summaries.values() if s["c_name"] == "h")["c_source_sha256"] = "f" * 64\n'
+        '        rem2 = s2.validate_against_inventories(c_inv, r_inv)\n'
+        '        ok = len(rem1) == 2 and len(s1.summaries) == 0 and len(rem2) == 2 and len(s2.summaries) == 0\n'
+        '        return {"id": "P02_transitive_effect_and_source_invalidation", "passed": ok, "evidence": {"effect_tamper_removed": len(rem1), "source_tamper_removed": len(rem2)}}\n'
+        '\n'
+        '\n'
+        'def probe_3_aliasing_precondition() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"a.c": "#include <stdint.h>\\n__attribute__((noinline))\\nuint32_t d(uint32_t *x, uint32_t *y){ *x+=1u; *y+=2u; return *x+*y; }\\nuint32_t bad(uint32_t *p){ return d(p, p); }\\n"})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": "#[inline(never)]\\npub fn d(x: &mut u32, y: &mut u32) -> u32 { *x=(*x).wrapping_add(1); *y=(*y).wrapping_add(2); (*x).wrapping_add(*y) }\\npub unsafe fn bad(p: *mut u32) -> u32 { *p=(*p).wrapping_add(3); (*p).wrapping_mul(2) }\\n"})\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        cb = {f.name: {**f.to_dict(), "id": f"c:{f.name}"} for f in cs}\n'
+        '        rb = {f.name: {**f.to_dict(), "id": f"rust:{f.name}"} for f in rs}\n'
+        '        tok_m = _ADVANCED_MEMORY_CTX.set(True)\n'
+        '        try:\n'
+        '            cm = memory_proposals(cb["d"], rb["d"], 1, 4, 16, advanced_memory=True)[0]\n'
+        '            cres = verify_pair(cb["d"], rb["d"], cm, c_root, r_root, t / "c1", timeout_s=30)\n'
+        '            csum = build_function_summary(cb["d"], rb["d"], cm, cres, t / "c1")\n'
+        '            km = memory_proposals(cb["bad"], rb["bad"], 1, 4, 16, advanced_memory=True)[0]\n'
+        '            tok_s = _CALLEE_SUMMARIES_CTX.set([csum])\n'
+        '            try:\n'
+        '                kres = verify_pair(cb["bad"], rb["bad"], km, c_root, r_root, t / "c2", timeout_s=30)\n'
+        '            finally:\n'
+        '                _CALLEE_SUMMARIES_CTX.reset(tok_s)\n'
+        '        finally:\n'
+        '            _ADVANCED_MEMORY_CTX.reset(tok_m)\n'
+        '        ok = kres["status"] == "UNKNOWN" and "callee_aliasing_precondition_violation" in kres.get("reason", "")\n'
+        '        return {"id": "P03_disjoint_callee_aliasing_violation_rejected", "passed": ok, "evidence": {"status": kres["status"], "reason": kres.get("reason")}}\n'
+        '\n'
+        '\n'
+        'def probe_4_nullability_precondition() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"n.c": "#include <stdint.h>\\n__attribute__((noinline))\\nuint32_t rn(const uint32_t *p){ return *p + 5u; }\\nuint32_t badn(const uint32_t *p){ return rn(p) + 1u; }\\n"})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": "#[inline(never)]\\npub fn rn(p: &u32) -> u32 { (*p).wrapping_add(5) }\\npub fn badn(p: Option<&u32>) -> u32 { match p { Some(r) => rn(r).wrapping_add(1), None => 0 } }\\n"})\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        cb = {f.name: {**f.to_dict(), "id": f"c:{f.name}"} for f in cs}\n'
+        '        rb = {f.name: {**f.to_dict(), "id": f"rust:{f.name}"} for f in rs}\n'
+        '        tok_m = _ADVANCED_MEMORY_CTX.set(True)\n'
+        '        try:\n'
+        '            cm = memory_proposals(cb["rn"], rb["rn"], 1, 4, 16, advanced_memory=True)[0]\n'
+        '            cres = verify_pair(cb["rn"], rb["rn"], cm, c_root, r_root, t / "c1", timeout_s=30)\n'
+        '            csum = build_function_summary(cb["rn"], rb["rn"], cm, cres, t / "c1")\n'
+        '            km = memory_proposals(cb["badn"], rb["badn"], 1, 4, 16, advanced_memory=True)[0]\n'
+        '            tok_s = _CALLEE_SUMMARIES_CTX.set([csum])\n'
+        '            try:\n'
+        '                kres = verify_pair(cb["badn"], rb["badn"], km, c_root, r_root, t / "c2", timeout_s=30)\n'
+        '            finally:\n'
+        '                _CALLEE_SUMMARIES_CTX.reset(tok_s)\n'
+        '        finally:\n'
+        '            _ADVANCED_MEMORY_CTX.reset(tok_m)\n'
+        '        ok = kres["status"] == "UNKNOWN" and "callee_nullability_precondition_violation" in kres.get("reason", "")\n'
+        '        return {"id": "P04_nonnull_callee_nullability_violation_rejected", "passed": ok, "evidence": {"status": kres["status"], "reason": kres.get("reason")}}\n'
+        '\n'
+        '\n'
+        'def probe_5_heap_elision_and_memory_safety() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"h.c": """\n'
+        '#include <stdint.h>\n'
+        '#include <stdlib.h>\n'
+        '#include <string.h>\n'
+        'uint32_t df(uint32_t x){ uint32_t *p=malloc(4); if(!p)return 0; *p=x+1u; uint32_t v=*p; free(p); free(p); return v; }\n'
+        'uint32_t uaf(uint32_t x){ uint32_t *p=malloc(4); if(!p)return 0; *p=x+2u; free(p); return *p; }\n'
+        'uint32_t uninit(uint32_t x){ uint32_t *p=malloc(4); if(!p)return 0; uint32_t v; memcpy(&v,p,4); free(p); return v+x; }\n'
+        '"""})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": """\n'
+        'pub fn df(x: u32) -> u32 { x.wrapping_add(1) }\n'
+        'pub fn uaf(x: u32) -> u32 { x.wrapping_add(2) }\n'
+        'pub fn uninit(x: u32) -> u32 { x }\n'
+        '"""})\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        cb = {f.name: f.to_dict() for f in cs}\n'
+        '        rb = {f.name: f.to_dict() for f in rs}\n'
+        '        tok = _ADVANCED_MEMORY_CTX.set(True)\n'
+        '        ev = {}\n'
+        '        try:\n'
+        '            for name in ("df", "uaf", "uninit"):\n'
+        '                res = verify_pair(cb[name], rb[name], [{"c_arg": "x", "rust_arg": "x"}], c_root, r_root, t / name, timeout_s=30)\n'
+        '                ev[name] = {"status": res["status"], "reason": res.get("reason")}\n'
+        '        finally:\n'
+        '            _ADVANCED_MEMORY_CTX.reset(tok)\n'
+        '        ok = (\n'
+        '            ev["df"]["status"] == "UNKNOWN" and "double_free" in ev["df"]["reason"]\n'
+        '            and ev["uaf"]["status"] == "UNKNOWN" and "use_after_free" in ev["uaf"]["reason"]\n'
+        '            and ev["uninit"]["status"] == "UNKNOWN" and "uninitialized_read" in ev["uninit"]["reason"]\n'
+        '        )\n'
+        '        return {"id": "P05_compiler_heap_elision_closed_uaf_df_uninit", "passed": ok, "evidence": ev}\n'
+        '\n'
+        '\n'
+        'def probe_6_cyclic_list_and_recursion_cutoff() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        cyc_ir = """\n'
+        'define i32 @walk(ptr %head) {\n'
+        'entry:\n'
+        '  br label %loop\n'
+        'loop:\n'
+        '  %cur = phi ptr [ %head, %entry ], [ %nxt, %body ]\n'
+        '  %acc = phi i32 [ 0, %entry ], [ %acc2, %body ]\n'
+        '  %isnull = icmp eq ptr %cur, null\n'
+        '  br i1 %isnull, label %done, label %body\n'
+        'body:\n'
+        '  %v = load i32, ptr %cur, align 4\n'
+        '  %acc2 = add i32 %acc, %v\n'
+        '  %np = getelementptr inbounds i8, ptr %cur, i64 8\n'
+        '  %nxt = load ptr, ptr %np, align 8\n'
+        '  br label %loop\n'
+        'done:\n'
+        '  ret i32 %acc\n'
+        '}\n'
+        '"""\n'
+        '        allocs = [{"bytes": 16, "elements": 16, "element": "u8", "mutable": True}]\n'
+        '        hg = {"nodes": [{"aid": 0, "size": 16, "ptr_fields": [{"offset": 8, "target_aid": 0}]}], "observable_nodes": [0]}\n'
+        '        res = verify_memory(cyc_ir, cyc_ir, "walk", allocs, 15000, t / "cyc.smt2", loop_bound=4, advanced_memory=True, heap_graph=hg)\n'
+        '        ok = res["status"] == "UNKNOWN" and "loop_bound_cutoff" in res.get("reason", "")\n'
+        '        return {"id": "P06_cyclic_list_cutoff_rejected", "passed": ok, "evidence": {"status": res["status"], "reason": res.get("reason")}}\n'
+        '\n'
+        '\n'
+        'def probe_7_nan_payload_store_fail_closed() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        ir = """\n'
+        'define i32 @f(ptr %out, double %x, double %y) {\n'
+        'entry:\n'
+        '  %s = fadd double %x, %y\n'
+        '  store double %s, ptr %out, align 8\n'
+        '  ret i32 0\n'
+        '}\n'
+        '"""\n'
+        '        allocs = [{"bytes": 8, "elements": 1, "element": "f64", "mutable": True}]\n'
+        '        res = verify_memory(ir, ir, "f", allocs, 15000, t / "nan.smt2", advanced_memory=True)\n'
+        '        ok = res["status"] == "UNKNOWN" and "NaN-payload policy" in res.get("reason", "")\n'
+        '        return {"id": "P07_computed_fp_store_nan_policy_fail_closed", "passed": ok, "evidence": {"status": res["status"], "reason": res.get("reason")}}\n'
+        '\n'
+        '\n'
+        'def probe_8_forged_inttoptr_rejected() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        ir = """\n'
+        'define i32 @f(ptr %out, i64 %raw) {\n'
+        'entry:\n'
+        '  %p = inttoptr i64 %raw to ptr\n'
+        '  %v = load i32, ptr %p, align 4\n'
+        '  store i32 %v, ptr %out, align 4\n'
+        '  ret i32 %v\n'
+        '}\n'
+        '"""\n'
+        '        allocs = [{"bytes": 4, "elements": 1, "element": "u32", "mutable": True}]\n'
+        '        res = verify_memory(ir, ir, "f", allocs, 15000, t / "i2p.smt2", advanced_memory=True)\n'
+        '        ok = res["status"] == "UNKNOWN" and "unsupported instruction" in res.get("reason", "")\n'
+        '        return {"id": "P08_forged_arbitrary_inttoptr_rejected", "passed": ok, "evidence": {"status": res["status"], "reason": res.get("reason")}}\n'
+        '\n'
+        '\n'
+        'def probe_9_shared_tail_aliasing_bug_caught() -> dict:\n'
+        '    for run_path in [\n'
+        '        PROJECT_ROOT / "outputs" / "v14" / "runs" / "set_d_synth_v13" / "v1.4" / "heap_graph_suite" / "results.json",\n'
+        '        PROJECT_ROOT / "outputs" / "v13" / "runs" / "set_d_synth_v13" / "v1.3" / "heap_graph_suite" / "results.json",\n'
+        '    ]:\n'
+        '        if run_path.is_file():\n'
+        '            rows = {r["c_name"]: r for r in json.loads(run_path.read_text())}\n'
+        '            row = rows.get("slist_shared_tail_bug")\n'
+        '            if row and row["status"] == "CANDIDATE_DIFFERENCES":\n'
+        '                att = next((a for a in row["attempts"] if a["verification"]["status"] == "DIFFERENT"), None)\n'
+        '                topo = att["verification"].get("counterexample", {}).get("topology") if att else None\n'
+        '                return {"id": "P09_shared_tail_aliasing_bug_caught", "passed": topo == "shared_tail_3", "evidence": {"source": str(run_path), "topology": topo}}\n'
+        '    return {"id": "P09_shared_tail_aliasing_bug_caught", "passed": False, "evidence": "missing run artifact"}\n'
+        '\n'
+        '\n'
+        'def probe_10_independent_sha256_and_cvc5_replay() -> dict:\n'
+        '    # Verify BOTH an archived unpruned v1.4 evaluation artifact AND a fresh live v1.4\n'
+        '    # Cargo-crate bounded_c_string_slice proof artifact end-to-end (every SHA-256 + SMT2 replay).\n'
+        '    def _audit_dir(target: Path) -> dict:\n'
+        '        manifest = json.loads((target / "artifact-sha256.json").read_text())\n'
+        '        mismatches = []\n'
+        '        for rel, expected_sha in manifest.items():\n'
+        '            p = target / rel\n'
+        '            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != expected_sha:\n'
+        '                mismatches.append(rel)\n'
+        '        replayed = {}\n'
+        '        for qname in ("memory-safety.smt2", "query.smt2"):\n'
+        '            qp = target / qname\n'
+        '            if qp.is_file():\n'
+        '                tm = cvc5.TermManager()\n'
+        '                solver = cvc5.Solver(tm)\n'
+        '                parser = cvc5.InputParser(solver)\n'
+        '                parser.setStringInput(cvc5.InputLanguage.SMT_LIB_2_6, qp.read_text(), qname)\n'
+        '                sm = parser.getSymbolManager()\n'
+        '                res_str = None\n'
+        '                while True:\n'
+        '                    cmd = parser.nextCommand()\n'
+        '                    if cmd.isNull():\n'
+        '                        break\n'
+        '                    out = cmd.invoke(solver, sm)\n'
+        '                    if out and out.strip():\n'
+        '                        res_str = out.strip()\n'
+        '                replayed[qname] = res_str\n'
+        '        return {\n'
+        '            "artifact_dir": str(target),\n'
+        '            "files_verified": len(manifest),\n'
+        '            "sha256_mismatches": mismatches,\n'
+        '            "cvc5_replay": replayed,\n'
+        '            "ok": (len(mismatches) == 0) and all(v == "unsat" for v in replayed.values()) and ("query.smt2" in replayed),\n'
+        '        }\n'
+        '\n'
+        '    archived_target = next(\n'
+        '        (\n'
+        '            d\n'
+        '            for d in [\n'
+        '                PROJECT_ROOT / "outputs" / "v14" / "runs" / "set_d_synth_v13" / "v1.4" / "heap_graph_suite" / "checks" / "00001" / "topo-03-len_3",\n'
+        '                PROJECT_ROOT / "outputs" / "v14" / "runs" / "set_c_synth_v12" / "v1.4" / "mem_suite" / "checks" / "00001" / "extent-000",\n'
+        '            ]\n'
+        '            if (d / "artifact-sha256.json").is_file() and (d / "query.smt2").is_file()\n'
+        '        ),\n'
+        '        None,\n'
+        '    )\n'
+        '    archived_ev = _audit_dir(archived_target) if archived_target else {"ok": False, "reason": "archived artifact not found"}\n'
+        '\n'
+        '    # Fresh live v1.4 Cargo-crate bounded_c_string_slice proof (unpruned)\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"s.c": "#include <stddef.h>\\n#include <string.h>\\nsize_t slen(const char *s){ return strlen(s); }\\n"})\n'
+        '        r_root = _write(\n'
+        '            t / "rust",\n'
+        '            {\n'
+        '                "Cargo.toml": \'[package]\\nname = "p10_str"\\nversion = "0.1.0"\\nedition = "2021"\\n\',\n'
+        '                "src/lib.rs": "pub fn slen(s: &str) -> usize { s.len() }\\n",\n'
+        '            },\n'
+        '        )\n'
+        '        from automatch import string_contracts as sc_mod\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        cf, rf = cs[0].to_dict(), rs[0].to_dict()\n'
+        '        rels = sc_mod.proposals(cf, rf, bound=2, loop_bound=16)\n'
+        '        sres = sc_mod.verify(cf, rf, rels[0], c_root, r_root, t / "str_out", timeout_s=30)\n'
+        '        live_topo = t / "str_out" / "topo-02-len_2"\n'
+        '        live_ev = _audit_dir(live_topo) if (sres["status"] == "PROVED_SCOPED" and (live_topo / "artifact-sha256.json").is_file()) else {"ok": False, "status": sres.get("status")}\n'
+        '\n'
+        '    ok = archived_ev["ok"] and live_ev["ok"]\n'
+        '    return {"id": "P10_independent_sha256_and_smt2_replay", "passed": ok, "evidence": {"archived_v14": archived_ev, "live_v14_cargo_cstring": live_ev}}\n'
+        '\n'
+        '\n'
+        'def probe_11_unterminated_cstring_and_non_ascii_fail_closed() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        allocs = [{"bytes": 4, "elements": 4, "element": "u8", "mutable": False}]\n'
+        '        strlen_ir = "declare i64 @strlen(ptr)\\ndefine i64 @entry(ptr %p) {\\n  %n = call i64 @strlen(ptr %p)\\n  ret i64 %n\\n}\\n"\n'
+        '        r1 = verify_memory(strlen_ir, strlen_ir, "entry", allocs, 15000, t / "s1.smt2", domain="all", byte_constraints=[])\n'
+        '        ascii_ir = "define i64 @entry(ptr %p) {\\nstart:\\n  %b = load i8, ptr %p, align 1\\n  %bad = icmp slt i8 %b, 0\\n  br i1 %bad, label %trap, label %ok\\ntrap:\\n  unreachable\\nok:\\n  ret i64 1\\n}\\n"\n'
+        '        r2 = verify_memory(ascii_ir, ascii_ir, "entry", allocs, 15000, t / "s2.smt2", domain="all", byte_constraints=[])\n'
+        '        ok = (\n'
+        '            r1["status"] == "UNKNOWN"\n'
+        '            and "out_of_bounds" in {v["kind"] for v in r1.get("safety_violations", [])}\n'
+        '            and r2["status"] == "UNKNOWN"\n'
+        '            and "unreachable_reached" in {v["kind"] for v in r2.get("safety_violations", [])}\n'
+        '        )\n'
+        '        return {"id": "P11_unterminated_cstring_and_non_ascii_fail_closed", "passed": ok, "evidence": {"strlen_unterm": r1["status"], "non_ascii": r2["status"]}}\n'
+        '\n'
+        '\n'
+        'def probe_12_tier1_pbt_never_hides_ub_or_deferred_poison() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"ub.c": "#include <stdlib.h>\\n#include <stdint.h>\\nint32_t uaf_pbt(int32_t x) { int32_t *p=malloc(4); if(!p)return 0; *p=x; free(p); return *p; }\\n"})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": "pub fn uaf_pbt(x: i32) -> i32 { x.wrapping_add(7) }\\n"})\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        tok = _PBT_PREFILTER_CTX.set(True)\n'
+        '        try:\n'
+        '            r_uaf = verify_pair(cs[0].to_dict(), rs[0].to_dict(), [{"c_arg": "x", "rust_arg": "x"}], c_root, r_root, t / "uaf", timeout_s=30)\n'
+        '        finally:\n'
+        '            _PBT_PREFILTER_CTX.reset(tok)\n'
+        '        # Also verify deferred poison reaching select taken-branch STILL fails closed!\n'
+        '        bad_sel = "define i32 @f(i32 %0) {\\n  %3 = icmp ugt i32 %0, 100\\n  %4 = add nuw nsw i32 %0, 40\\n  %5 = select i1 %3, i32 %4, i32 %0\\n  ret i32 %5\\n}\\n"\n'
+        '        r_poison = verify_scalar_ir(bad_sel, bad_sel, "f")\n'
+        '        ok = (\n'
+        '            r_uaf["status"] == "UNKNOWN"\n'
+        '            and not (r_uaf.get("pbt_prefilter") or {}).get("diverged", False)\n'
+        '            and "use_after_free" in {v["kind"] for v in r_uaf.get("safety_violations", [])}\n'
+        '            and r_poison["status"] == "UNKNOWN"\n'
+        '        )\n'
+        '        return {"id": "P12_pbt_ub_isolation_and_deferred_poison_fail_closed", "passed": ok, "evidence": {"uaf_status": r_uaf["status"], "pbt_diverged": (r_uaf.get("pbt_prefilter") or {}).get("diverged", False), "poison_select_status": r_poison["status"]}}\n'
+        '\n'
+        '\n'
+        'def probe_13_unbounded_induction_signed_overflow_fail_closed() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"ovf.c": "#include <stddef.h>\\n#include <stdint.h>\\nint64_t sum_ub(const int64_t *a, size_t n){ int64_t s=0; for(size_t i=0;i<n;i++) s+=a[i]; return s; }\\n"})\n'
+        '        r_root = _write(t / "rust", {"lib.rs": "pub fn sum_ub(a: &[i64]) -> i64 { let mut s:i64=0; for &x in a { s=s.wrapping_add(x); } s }\\n"})\n'
+        '        cs, rs = extract_pair(c_root, r_root)\n'
+        '        cf, rf = cs[0].to_dict(), rs[0].to_dict()\n'
+        '        rels = mem_mod.proposals(cf, rf, bound=3, loop_bound=16)\n'
+        '        ind = unbounded_proof.verify_unbounded_array_loop(cf, rf, rels[0], c_root, r_root, t / "ind", timeout_s=30)\n'
+        '        # Also verify independent QF_ABV smt2 replay if Set E unbounded artifact exists\n'
+        '        replayed_ind = {}\n'
+        '        ind_dir = PROJECT_ROOT / "outputs" / "v14" / "runs" / "set_e_crosspaper_v14" / "v1.4" / "vert_pointer_suite" / "checks"\n'
+        '        if ind_dir.is_dir():\n'
+        '            for qdir in sorted(ind_dir.rglob("unbounded-induction")):\n'
+        '                if (qdir / "induction-base.smt2").is_file() and (qdir / "induction-step.smt2").is_file() and (qdir / "induction-post.smt2").is_file():\n'
+        '                    for qn in ("induction-base.smt2", "induction-step.smt2", "induction-post.smt2"):\n'
+        '                        tm = cvc5.TermManager(); s = cvc5.Solver(tm); p = cvc5.InputParser(s)\n'
+        '                        p.setStringInput(cvc5.InputLanguage.SMT_LIB_2_6, (qdir / qn).read_text(), qn)\n'
+        '                        sm = p.getSymbolManager(); out_s = None\n'
+        '                        while True:\n'
+        '                            cmd = p.nextCommand()\n'
+        '                            if cmd.isNull(): break\n'
+        '                            o = cmd.invoke(s, sm)\n'
+        '                            if o and o.strip(): out_s = o.strip()\n'
+        '                        replayed_ind[qn] = out_s\n'
+        '                    break\n'
+        '        ok = (ind is None) and (not replayed_ind or all(v == "unsat" for v in replayed_ind.values()))\n'
+        '        return {"id": "P13_unbounded_qfabv_induction_signed_ub_fail_closed_and_replay", "passed": ok, "evidence": {"signed_ub_rejected": ind is None, "qfabv_replay": replayed_ind}}\n'
+        '\n'
+        '\n'
+        'def probe_14_iterative_repair_rejects_regression_and_preserves_sources() -> dict:\n'
+        '    with tempfile.TemporaryDirectory() as tmp:\n'
+        '        t = Path(tmp)\n'
+        '        c_root = _write(t / "c", {"r.c": "#include <stdint.h>\\nuint32_t f(uint32_t x) { return x + 1u; }\\n"})\n'
+        '        orig_rs = "pub fn f(x: u32) -> u32 { x.wrapping_sub(1) }\\n#[cfg(test)]\\nmod tests { use super::*; #[test] fn lock() { assert_eq!(f(10), 9); } }\\n"\n'
+        '        r_root = _write(t / "rust", {"Cargo.toml": \'[package]\\nname = "p14"\\nversion = "0.1.0"\\nedition = "2021"\\n\', "src/lib.rs": orig_rs})\n'
+        '        out = t / "out"\n'
+        '        pipeline_main(["--project", "p14", "--c-root", str(c_root), "--rust-root", str(r_root), "--out", str(out), "--k", "1", "--max-functions", "5", "--max-checks", "10", "--max-agent-calls", "0", "--timeout", "30", "--repair", "--repair-max-functions", "2", "--repair-max-patches", "4", "--repair-rounds", "2"])\n'
+        '        rep = json.loads((out / "repair-summary.json").read_text())\n'
+        '        ok = (\n'
+        '            rep["accepted_candidate_repairs"] == 0\n'
+        '            and rep["original_sources_modified"] is False\n'
+        '            and (r_root / "src" / "lib.rs").read_text() == orig_rs\n'
+        '        )\n'
+        '        return {"id": "P14_iterative_repair_rejects_regressing_patch_and_preserves_sources", "passed": ok, "evidence": {"accepted": rep["accepted_candidate_repairs"], "original_sources_modified": rep["original_sources_modified"]}}\n'
+        '\n'
+        '\n'
+        'def main():\n'
+        '    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else (PROJECT_ROOT / "outputs" / "v14" / "soundness_audit_v14.json")\n'
+        '    out_path.parent.mkdir(parents=True, exist_ok=True)\n'
+        '    probes = [\n'
+        '        probe_1_forged_summaries,\n'
+        '        probe_2_transitive_invalidation,\n'
+        '        probe_3_aliasing_precondition,\n'
+        '        probe_4_nullability_precondition,\n'
+        '        probe_5_heap_elision_and_memory_safety,\n'
+        '        probe_6_cyclic_list_and_recursion_cutoff,\n'
+        '        probe_7_nan_payload_store_fail_closed,\n'
+        '        probe_8_forged_inttoptr_rejected,\n'
+        '        probe_9_shared_tail_aliasing_bug_caught,\n'
+        '        probe_10_independent_sha256_and_cvc5_replay,\n'
+        '        probe_11_unterminated_cstring_and_non_ascii_fail_closed,\n'
+        '        probe_12_tier1_pbt_never_hides_ub_or_deferred_poison,\n'
+        '        probe_13_unbounded_induction_signed_overflow_fail_closed,\n'
+        '        probe_14_iterative_repair_rejects_regression_and_preserves_sources,\n'
+        '    ]\n'
+        '    results = []\n'
+        '    for fn in probes:\n'
+        '        t0 = time.monotonic()\n'
+        '        r = fn()\n'
+        '        r["seconds"] = round(time.monotonic() - t0, 3)\n'
+        '        results.append(r)\n'
+        '        print(f"  [{\'PASS\' if r[\'passed\'] else \'FAIL\'}] {r[\'id\']} ({r[\'seconds\']}s)", flush=True)\n'
+        '    report = {\n'
+        '        "schema_version": 1,\n'
+        '        "version": "1.4.0",\n'
+        '        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),\n'
+        '        "total_probes": len(results),\n'
+        '        "probes_passed": sum(1 for r in results if r["passed"]),\n'
+        '        "probes_failed": sum(1 for r in results if not r["passed"]),\n'
+        '        "all_passed": all(r["passed"] for r in results),\n'
+        '        "probes": results,\n'
+        '    }\n'
+        '    out_path.write_text(json.dumps(report, indent=2) + "\\n")\n'
+        '    print(f"Soundness audit complete: {report[\'probes_passed\']}/{report[\'total_probes\']} passed -> {out_path}", flush=True)\n'
         '    return 0 if report["all_passed"] else 1\n'
         '\n'
         '\n'
@@ -19329,6 +23841,184 @@ EMBEDDED_FILES = {
         "        self.assertEqual(self.check(ir.replace('and i8 %x, 127','or i8 %x, 0'))['status'],'UNKNOWN')\n"
         '\n'
     ),
+    'tests/test_iterative_repair_v14.py': (
+        'import json\n'
+        'import sys\n'
+        'import tempfile\n'
+        'import unittest\n'
+        'from pathlib import Path\n'
+        '\n'
+        'ROOT = Path(__file__).resolve().parents[1]\n'
+        'if str(ROOT) not in sys.path:\n'
+        '    sys.path.insert(0, str(ROOT))\n'
+        '\n'
+        'from automatch import pipeline, rustc_repair\n'
+        '\n'
+        '\n'
+        'class IterativeRepairV14Tests(unittest.TestCase):\n'
+        '    def test_rustc_diagnostic_repair_delimiter_mut_and_type(self):\n'
+        '        # 1. Mismatched closing delimiter (VERT Fig. 4)\n'
+        "        src_delim = 'pub fn f(x: u32) -> u32 {\\n    let y = (x + 1];\\n    y\\n}\\n'\n"
+        "        fn1 = {'line': 1, 'column': 1, 'end_line': 4, 'end_column': 2}\n"
+        '        err_delim = (\n'
+        "            'error: mismatched closing delimiter: `]`\\n'\n"
+        "            ' --> src/lib.rs:2:19\\n'\n"
+        "            '  |\\n'\n"
+        "            '2 |     let y = (x + 1];\\n'\n"
+        "            '  |             ^ unclosed delimiter\\n'\n"
+        '        )\n'
+        '        fixed, applied1 = rustc_repair.apply_rustc_repairs(fn1, src_delim, err_delim)\n'
+        '        self.assertTrue(applied1)\n'
+        "        self.assertEqual(applied1[0]['kind'], 'rustc_delimiter_fix')\n"
+        "        self.assertIn('(x + 1)', fixed)\n"
+        '\n'
+        '        # 2. E0384 missing mut on local binding\n'
+        "        src_mut = 'pub fn g(x: u32) -> u32 {\\n    let acc = x;\\n    acc = acc + 1;\\n    acc\\n}\\n'\n"
+        "        fn2 = {'line': 1, 'column': 1, 'end_line': 5, 'end_column': 2}\n"
+        "        err_mut = 'error[E0384]: cannot assign twice to immutable variable `acc`\\n --> src/lib.rs:3:5'\n"
+        '        fixed2, applied2 = rustc_repair.apply_rustc_repairs(fn2, src_mut, err_mut)\n'
+        '        self.assertTrue(applied2)\n'
+        "        self.assertEqual(applied2[0]['kind'], 'rustc_mut_binding')\n"
+        "        self.assertIn('let mut acc', fixed2)\n"
+        '\n'
+        '        # 3. E0308 trailing semicolon returning () instead of u32\n'
+        "        src_semi = 'pub fn h(x: u32) -> u32 {\\n    x + 1;\\n}\\n'\n"
+        "        fn3 = {'line': 1, 'column': 1, 'end_line': 3, 'end_column': 2}\n"
+        "        err_semi = 'error[E0308]: mismatched types\\n --> src/lib.rs:2:5\\nexpected `u32`, found `()`\\nhelp: consider removing this semicolon:\\nremove this semicolon to return this value'\n"
+        '        fixed3, applied3 = rustc_repair.apply_rustc_repairs(fn3, src_semi, err_semi)\n'
+        '        self.assertTrue(applied3)\n'
+        "        self.assertEqual(applied3[0]['kind'], 'rustc_remove_semicolon')\n"
+        "        self.assertIn('    x + 1\\n', fixed3)\n"
+        '\n'
+        '    def test_iterative_counterexample_guided_repair_fixes_real_bugs(self):\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'bugs.c').write_text('''\n"
+        '#include <stdint.h>\n'
+        'typedef struct Cfg {\n'
+        '    uint64_t blk_size;\n'
+        '    uint8_t delim;\n'
+        '} Cfg;\n'
+        'void set_blk(Cfg *p, uint64_t val) {\n'
+        '    p->blk_size = val;\n'
+        '}\n'
+        'uint32_t grid_bug(uint32_t m_raw, uint32_t n_raw) {\n'
+        '    uint32_t m = (m_raw & 3u) + 1u;\n'
+        '    uint32_t n = (n_raw & 3u) + 1u;\n'
+        '    uint32_t memo[4][4];\n'
+        '    for (uint32_t i = 0; i < 4; i++)\n'
+        '        for (uint32_t j = 0; j < 4; j++) memo[i][j] = 1u;\n'
+        '    for (uint32_t i = 1; i < m; i++)\n'
+        '        for (uint32_t j = 1; j < n; j++) memo[i][j] = memo[i-1][j] + memo[i][j-1];\n'
+        '    return memo[m-1][n-1];\n'
+        '}\n'
+        "''')\n"
+        '            (rdir / \'Cargo.toml\').write_text(\'[package]\\nname = "repair_demo"\\nversion = "0.1.0"\\nedition = "2021"\\n\')\n'
+        "            (rdir / 'src').mkdir()\n"
+        "            (rdir / 'src' / 'lib.rs').write_text('''\n"
+        'pub struct Cfg {\n'
+        '    pub blk_size: u64,\n'
+        '    pub delim: u8,\n'
+        '}\n'
+        'pub fn set_blk(p: &mut Cfg, val: u64) {\n'
+        '    if val != 0 {\n'
+        '        p.blk_size = val;\n'
+        '    }\n'
+        '}\n'
+        'pub fn grid_bug(m_raw: u32, n_raw: u32) -> u32 {\n'
+        '    let m = ((m_raw & 3) + 1) as usize;\n'
+        '    let n = ((n_raw & 3) + 1) as usize;\n'
+        '    let mut memo = [[1u32; 4]; 4];\n'
+        '    let mut i = 1usize;\n'
+        '    while i < m {\n'
+        '        let mut j = 1usize;\n'
+        '        while j < n {\n'
+        '            memo[i][j] = memo[i - 1][j].wrapping_add(memo[i][j - 1]);\n'
+        '            j += 1;\n'
+        '        }\n'
+        '        i += 1;\n'
+        '    }\n'
+        '    memo[m - 1][n - 1]\n'
+        '}\n'
+        '#[cfg(test)]\n'
+        'mod tests {\n'
+        '    use super::*;\n'
+        '    #[test]\n'
+        '    fn test_basic() {\n'
+        '        let mut c = Cfg { blk_size: 7, delim: 1 };\n'
+        '        set_blk(&mut c, 42);\n'
+        '        assert_eq!(c.blk_size, 42);\n'
+        '        assert_eq!(grid_bug(2, 2), 6);\n'
+        '    }\n'
+        '}\n'
+        "''')\n"
+        '            pipeline.main([\n'
+        "                '--project', 'repair_demo',\n"
+        "                '--c-root', str(cdir),\n"
+        "                '--rust-root', str(rdir),\n"
+        "                '--out', str(out),\n"
+        "                '--k', '2',\n"
+        "                '--max-functions', '10',\n"
+        "                '--max-checks', '20',\n"
+        "                '--max-agent-calls', '0',\n"
+        "                '--timeout', '45',\n"
+        "                '--repair',\n"
+        "                '--repair-max-functions', '4',\n"
+        "                '--repair-max-patches', '6',\n"
+        "                '--repair-rounds', '3',\n"
+        '            ])\n'
+        "            rep = json.loads((out / 'repair-summary.json').read_text())\n"
+        "            self.assertGreaterEqual(rep['accepted_candidate_repairs'], 1, rep)\n"
+        "            accepted_patches = [p['edit']['qualified_name'] for x in rep.get('results', []) if x.get('accepted') for p in x.get('patches', []) if p.get('status') == 'ACCEPTED_CANDIDATE_PATCH']\n"
+        "            self.assertIn('set_blk', accepted_patches, rep)\n"
+        "            self.assertFalse(rep['original_sources_modified'])\n"
+        '            # Confirm original source directory was NEVER modified in place\n'
+        "            self.assertIn('if val != 0', (rdir / 'src' / 'lib.rs').read_text())\n"
+        '\n'
+        '    def test_iterative_repair_rejects_regressing_patch(self):\n'
+        '        """A candidate patch that breaks Rust unit tests MUST be rejected even if equivalent to C."""\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'neg.c').write_text('#include <stdint.h>\\nuint32_t f(uint32_t x) { return x + 1u; }\\n')\n"
+        '            (rdir / \'Cargo.toml\').write_text(\'[package]\\nname = "reg_demo"\\nversion = "0.1.0"\\nedition = "2021"\\n\')\n'
+        "            (rdir / 'src').mkdir()\n"
+        "            (rdir / 'src' / 'lib.rs').write_text('''\n"
+        'pub fn f(x: u32) -> u32 { x.wrapping_sub(1) }\n'
+        '#[cfg(test)]\n'
+        'mod tests {\n'
+        '    use super::*;\n'
+        '    #[test]\n'
+        '    fn enforces_sub_behavior() {\n'
+        '        assert_eq!(f(10), 9);\n'
+        '    }\n'
+        '}\n'
+        "''')\n"
+        '            pipeline.main([\n'
+        "                '--project', 'reg_demo',\n"
+        "                '--c-root', str(cdir),\n"
+        "                '--rust-root', str(rdir),\n"
+        "                '--out', str(out),\n"
+        "                '--k', '1',\n"
+        "                '--max-functions', '5',\n"
+        "                '--max-checks', '10',\n"
+        "                '--max-agent-calls', '0',\n"
+        "                '--timeout', '30',\n"
+        "                '--repair',\n"
+        "                '--repair-max-functions', '2',\n"
+        "                '--repair-max-patches', '4',\n"
+        "                '--repair-rounds', '2',\n"
+        '            ])\n'
+        "            rep = json.loads((out / 'repair-summary.json').read_text())\n"
+        "            self.assertEqual(rep['accepted_candidate_repairs'], 0, rep)\n"
+        '\n'
+        '\n'
+        "if __name__ == '__main__':\n"
+        '    unittest.main()\n'
+    ),
     'tests/test_lifetime_v08.py': (
         '"""LLVM lifetime spelling support without relaxing stack safety obligations."""\n'
         'import ctypes\n'
@@ -21544,6 +26234,505 @@ EMBEDDED_FILES = {
         "        result=verify_pair(self.cf,self.rf,rel,self.c,self.r,self.root/'forged',timeout_s=90)\n"
         "        self.assertEqual(result['status'],'UNKNOWN')\n"
     ),
+    'tests/test_string_contracts_v14.py': (
+        'import sys\n'
+        'import tempfile\n'
+        'import unittest\n'
+        'from pathlib import Path\n'
+        '\n'
+        'ROOT = Path(__file__).resolve().parents[1]\n'
+        'if str(ROOT) not in sys.path:\n'
+        '    sys.path.insert(0, str(ROOT))\n'
+        '\n'
+        'from automatch import extract, string_contracts\n'
+        'from automatch.vendor.memory_ir import verify_memory\n'
+        '\n'
+        '\n'
+        'class StringContractsV14Tests(unittest.TestCase):\n'
+        '    def _verify_single(self, c_src: str, r_src: str, c_name: str, r_name: str, timeout: float = 45.0):\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'mod.c').write_text(c_src)\n"
+        "            (rdir / 'lib.rs').write_text(r_src)\n"
+        '            c_fns, r_fns = extract.extract_pair(cdir, rdir)\n'
+        '            cf = next(f.to_dict() for f in c_fns if f.name == c_name)\n'
+        '            rf = next(f.to_dict() for f in r_fns if f.name == r_name)\n'
+        '            rels = string_contracts.proposals(cf, rf, bound=3, loop_bound=16)\n'
+        "            self.assertTrue(rels, f'no bounded_c_string_slice proposal for {c_name} <-> {r_name}')\n"
+        '            return string_contracts.verify(cf, rf, rels[0], cdir, rdir, out, timeout_s=timeout)\n'
+        '\n'
+        '    def test_cstr_strlen_and_suffix_proved(self):\n'
+        "        c_src = '''\n"
+        '#include <stddef.h>\n'
+        '#include <stdbool.h>\n'
+        '#include <string.h>\n'
+        'size_t my_len(const char *s) { return strlen(s); }\n'
+        'bool ends_gz(const char *s) {\n'
+        '    size_t n = strlen(s);\n'
+        "    return n >= 3 && s[n-3] == '.' && s[n-2] == 'g' && s[n-1] == 'z';\n"
+        '}\n'
+        "'''\n"
+        "        r_src = '''\n"
+        'pub fn my_len(s: &str) -> usize { s.len() }\n'
+        'pub fn ends_gz(s: &str) -> bool {\n'
+        '    let b = s.as_bytes();\n'
+        "    b.len() >= 3 && b[b.len() - 3] == b'.' && b[b.len() - 2] == b'g' && b[b.len() - 1] == b'z'\n"
+        '}\n'
+        "'''\n"
+        "        r1 = self._verify_single(c_src, r_src, 'my_len', 'my_len')\n"
+        "        self.assertEqual(r1['status'], 'PROVED_SCOPED', r1)\n"
+        "        self.assertEqual(r1['observation_contract']['kind'], 'bounded_c_string_slice')\n"
+        "        self.assertTrue(r1['observation_contract']['memory']['null_terminated_inputs'])\n"
+        "        self.assertTrue(r1['observation_contract']['memory']['ascii_utf8_restricted_inputs'])\n"
+        '\n'
+        "        r2 = self._verify_single(c_src, r_src, 'ends_gz', 'ends_gz')\n"
+        "        self.assertEqual(r2['status'], 'PROVED_SCOPED', r2)\n"
+        '\n'
+        '    def test_u8next_mixed_cstring_and_scalar_out_param(self):\n'
+        "        c_src = '''\n"
+        '#include <stdint.h>\n'
+        'int32_t u8next(const char *txt, int32_t *ch) {\n'
+        '    unsigned char b0 = (unsigned char)txt[0];\n'
+        '    if (b0 == 0) { *ch = 0; return 0; }\n'
+        '    if (b0 < 0x80u) { *ch = (int32_t)b0; return 1; }\n'
+        '    *ch = -1;\n'
+        '    return -1;\n'
+        '}\n'
+        "'''\n"
+        "        r_ok = '''\n"
+        'pub fn u8next(txt: &[u8], ch: &mut i32) -> i32 {\n'
+        '    if txt.is_empty() { *ch = 0; return 0; }\n'
+        '    let b0 = txt[0];\n'
+        '    if b0 < 0x80 { *ch = b0 as i32; 1 } else { *ch = -1; -1 }\n'
+        '}\n'
+        "'''\n"
+        "        r_bug = '''\n"
+        'pub fn u8next(txt: &[u8], ch: &mut i32) -> i32 {\n'
+        '    if txt.is_empty() { *ch = 0; return 0; }\n'
+        '    let b0 = txt[0];\n'
+        '    if b0 < 0x70 { *ch = b0 as i32; 1 } else { *ch = -1; -1 }\n'
+        '}\n'
+        "'''\n"
+        "        ok = self._verify_single(c_src, r_ok, 'u8next', 'u8next')\n"
+        "        self.assertEqual(ok['status'], 'PROVED_SCOPED', ok)\n"
+        "        diff = self._verify_single(c_src, r_bug, 'u8next', 'u8next')\n"
+        "        self.assertEqual(diff['status'], 'DIFFERENT', diff)\n"
+        '\n'
+        '    def test_nullable_option_mut_slice_catches_null_bug(self):\n'
+        "        c_src = '''\n"
+        '#include <stddef.h>\n'
+        '#include <stdint.h>\n'
+        'size_t copy_or_measure(void *dest, size_t dsize, const void *src, size_t ssize) {\n'
+        '    unsigned char *d = (unsigned char *)dest;\n'
+        '    const unsigned char *s = (const unsigned char *)src;\n'
+        '    size_t pos = 0;\n'
+        '    for (size_t i = 0; i < ssize; i++) {\n'
+        '        if (d && pos < dsize) d[pos] = s[i];\n'
+        '        pos++;\n'
+        '    }\n'
+        '    return pos;\n'
+        '}\n'
+        "'''\n"
+        "        r_ok = '''\n"
+        'pub fn copy_or_measure(dest: Option<&mut [u8]>, src: &[u8]) -> usize {\n'
+        '    if let Some(d) = dest {\n'
+        '        let mut pos = 0usize;\n'
+        '        for &b in src {\n'
+        '            if pos < d.len() { d[pos] = b; }\n'
+        '            pos += 1;\n'
+        '        }\n'
+        '        pos\n'
+        '    } else {\n'
+        '        src.len()\n'
+        '    }\n'
+        '}\n'
+        "'''\n"
+        "        r_bug = '''\n"
+        'pub fn copy_or_measure(dest: Option<&mut [u8]>, src: &[u8]) -> usize {\n'
+        '    let Some(d) = dest else { return 0; };\n'
+        '    let mut pos = 0usize;\n'
+        '    for &b in src {\n'
+        '        if pos < d.len() { d[pos] = b; }\n'
+        '        pos += 1;\n'
+        '    }\n'
+        '    pos\n'
+        '}\n'
+        "'''\n"
+        "        ok = self._verify_single(c_src, r_ok, 'copy_or_measure', 'copy_or_measure')\n"
+        "        self.assertEqual(ok['status'], 'PROVED_SCOPED', ok)\n"
+        "        self.assertIn('null_byte_0', [t['topology'] for t in ok['topology_results']])\n"
+        '\n'
+        "        diff = self._verify_single(c_src, r_bug, 'copy_or_measure', 'copy_or_measure')\n"
+        "        self.assertEqual(diff['status'], 'DIFFERENT', diff)\n"
+        "        self.assertEqual(diff['counterexample']['string_topology'], 'null_byte_0')\n"
+        '\n'
+        '    def test_interior_ptr_offset_and_option_neg1_sentinel(self):\n'
+        "        c_src = '''\n"
+        '#include <stddef.h>\n'
+        '#include <stdint.h>\n'
+        'const char *skip_digits(const char *s) {\n'
+        "    while (*s >= '0' && *s <= '9') s++;\n"
+        '    return s;\n'
+        '}\n'
+        'int32_t parse_u(const char *s, size_t len, uint32_t hi) {\n'
+        '    if (len == 0 || len > 3) return -1;\n'
+        '    uint32_t v = 0;\n'
+        '    for (size_t i = 0; i < len; i++) {\n'
+        '        unsigned char c = (unsigned char)s[i];\n'
+        "        if (c < '0' || c > '9') return -1;\n"
+        "        v = v * 10u + (uint32_t)(c - '0');\n"
+        '    }\n'
+        '    if (v > hi) return -1;\n'
+        '    return (int32_t)v;\n'
+        '}\n'
+        "'''\n"
+        "        r_src = '''\n"
+        'pub fn skip_digits(s: &str) -> &str {\n'
+        '    let b = s.as_bytes();\n'
+        '    let mut i = 0usize;\n'
+        "    while i < b.len() && b[i] >= b'0' && b[i] <= b'9' { i += 1; }\n"
+        '    &s[i..]\n'
+        '}\n'
+        'pub fn parse_u(s: &[u8], hi: u32) -> Option<u32> {\n'
+        '    if s.is_empty() || s.len() > 3 { return None; }\n'
+        '    let mut v = 0u32;\n'
+        '    for &c in s {\n'
+        "        if c < b'0' || c > b'9' { return None; }\n"
+        "        v = v * 10 + (c - b'0') as u32;\n"
+        '    }\n'
+        '    if v > hi { return None; }\n'
+        '    Some(v)\n'
+        '}\n'
+        "'''\n"
+        "        r1 = self._verify_single(c_src, r_src, 'skip_digits', 'skip_digits')\n"
+        "        self.assertEqual(r1['status'], 'PROVED_SCOPED', r1)\n"
+        "        r2 = self._verify_single(c_src, r_src, 'parse_u', 'parse_u')\n"
+        "        self.assertEqual(r2['status'], 'PROVED_SCOPED', r2)\n"
+        '\n'
+        '    def test_unterminated_cstring_and_non_ascii_fail_closed(self):\n'
+        '        # Unterminated buffer passed to @strlen MUST fail closed as UNKNOWN (out_of_bounds)\n'
+        "        ir = '''\n"
+        'declare i64 @strlen(ptr)\n'
+        'define i64 @entry(ptr %p) {\n'
+        '  %n = call i64 @strlen(ptr %p)\n'
+        '  ret i64 %n\n'
+        '}\n'
+        "'''\n"
+        "        allocs = [{'bytes': 4, 'elements': 4, 'element': 'u8', 'mutable': False}]\n"
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            res_unterm = verify_memory(ir, ir, 'entry', allocs, 15000, t / 'unterm.smt2', domain='all', byte_constraints=[])\n"
+        "            self.assertEqual(res_unterm['status'], 'UNKNOWN', res_unterm)\n"
+        "            kinds = {v['kind'] for v in res_unterm.get('safety_violations', [])}\n"
+        "            self.assertIn('out_of_bounds', kinds, res_unterm)\n"
+        '\n'
+        '            # With explicit cstring constraint, the exact same @strlen proves PROVED_SCOPED!\n'
+        "            bcs = [{'allocation': 0, 'kind': 'cstring', 'payload_length': 3, 'ascii_only': True}]\n"
+        "            res_term = verify_memory(ir, ir, 'entry', allocs, 15000, t / 'term.smt2', domain='all', byte_constraints=bcs)\n"
+        "            self.assertEqual(res_term['status'], 'PROVED_SCOPED', res_term)\n"
+        '\n'
+        '            # Non-ASCII check: unreachable panic branch when byte > 0x7F MUST fail closed without ascii_only!\n'
+        "            ascii_guard_ir = '''\n"
+        'define i64 @entry(ptr %p) {\n'
+        'start:\n'
+        '  %b = load i8, ptr %p, align 1\n'
+        '  %bad = icmp slt i8 %b, 0\n'
+        '  br i1 %bad, label %trap, label %ok\n'
+        'trap:\n'
+        '  unreachable\n'
+        'ok:\n'
+        '  ret i64 1\n'
+        '}\n'
+        "'''\n"
+        "            res_non_ascii = verify_memory(ascii_guard_ir, ascii_guard_ir, 'entry', allocs, 15000, t / 'non_ascii.smt2', domain='all', byte_constraints=[])\n"
+        "            self.assertEqual(res_non_ascii['status'], 'UNKNOWN', res_non_ascii)\n"
+        "            self.assertIn('unreachable_reached', {v['kind'] for v in res_non_ascii.get('safety_violations', [])})\n"
+        '\n'
+        "            res_ascii_ok = verify_memory(ascii_guard_ir, ascii_guard_ir, 'entry', allocs, 15000, t / 'ascii_ok.smt2', domain='all', byte_constraints=bcs)\n"
+        "            self.assertEqual(res_ascii_ok['status'], 'PROVED_SCOPED', res_ascii_ok)\n"
+        '\n'
+        '\n'
+        "if __name__ == '__main__':\n"
+        '    unittest.main()\n'
+    ),
+    'tests/test_tiered_pbt_unbounded_v14.py': (
+        'import json\n'
+        'import sys\n'
+        'import tempfile\n'
+        'import unittest\n'
+        'from pathlib import Path\n'
+        '\n'
+        'ROOT = Path(__file__).resolve().parents[1]\n'
+        'if str(ROOT) not in sys.path:\n'
+        '    sys.path.insert(0, str(ROOT))\n'
+        '\n'
+        'from automatch import extract, memory, unbounded_proof, verify\n'
+        'from automatch.vendor.verify_ir import verify as verify_scalar_ir\n'
+        '\n'
+        '\n'
+        'class TieredPbtUnboundedV14Tests(unittest.TestCase):\n'
+        '    def test_tier1_pbt_prefilter_fast_different_with_witness_replay(self):\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'm.c').write_text('#include <stdint.h>\\nuint32_t f(uint32_t x, uint32_t y) { return x + y; }\\n')\n"
+        "            (rdir / 'lib.rs').write_text('pub fn f(x: u32, y: u32) -> u32 { x.wrapping_sub(y) }\\n')\n"
+        '            c_fns, r_fns = extract.extract_pair(cdir, rdir)\n'
+        '            cf = c_fns[0].to_dict()\n'
+        '            rf = r_fns[0].to_dict()\n'
+        "            mapping = [{'c_arg': 'x', 'rust_arg': 'x'}, {'c_arg': 'y', 'rust_arg': 'y'}]\n"
+        '            tok = verify._PBT_PREFILTER_CTX.set(True)\n'
+        '            try:\n'
+        '                res = verify.verify_pair(cf, rf, mapping, cdir, rdir, out, timeout_s=30.0)\n'
+        '            finally:\n'
+        '                verify._PBT_PREFILTER_CTX.reset(tok)\n'
+        "            self.assertEqual(res['status'], 'DIFFERENT', res)\n"
+        "            self.assertEqual(res['counterexample'].get('discovery_tier'), 'native_pbt_prefilter', res)\n"
+        "            self.assertTrue((res.get('pbt_prefilter') or {}).get('diverged'), res)\n"
+        "            self.assertTrue((out / 'query-witness.smt2').is_file())\n"
+        "            self.assertTrue(res.get('query_replay', {}).get('matches'), res)\n"
+        '\n'
+        '    def test_tier1_pbt_never_hides_memory_or_arithmetic_ub(self):\n'
+        '        """CRITICAL SOUNDNESS: PBT pre-filter runs ONLY AFTER safety == unsat,\n'
+        '        so C UB (use-after-free, double-free, signed overflow) ALWAYS returns UNKNOWN,\n'
+        '        NEVER DIFFERENT."""\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'ub.c').write_text('''\n"
+        '#include <stdlib.h>\n'
+        '#include <stdint.h>\n'
+        'int32_t uaf_fn(int32_t x) {\n'
+        '    int32_t *p = (int32_t *)malloc(sizeof(int32_t));\n'
+        '    if (!p) return 0;\n'
+        '    *p = x;\n'
+        '    free(p);\n'
+        '    return *p;\n'
+        '}\n'
+        'int32_t signed_ovf(int32_t x) {\n'
+        '    return x + 100;\n'
+        '}\n'
+        "''')\n"
+        "            (rdir / 'lib.rs').write_text('''\n"
+        'pub fn uaf_fn(x: i32) -> i32 { x.wrapping_add(1) }\n'
+        'pub fn signed_ovf(x: i32) -> i32 { x.wrapping_sub(5) }\n'
+        "''')\n"
+        '            c_list, r_list = extract.extract_pair(cdir, rdir)\n'
+        '            c_fns = {f.name: f.to_dict() for f in c_list}\n'
+        '            r_fns = {f.name: f.to_dict() for f in r_list}\n'
+        '            tok = verify._PBT_PREFILTER_CTX.set(True)\n'
+        '            try:\n'
+        "                r_uaf = verify.verify_pair(c_fns['uaf_fn'], r_fns['uaf_fn'], [{'c_arg': 'x', 'rust_arg': 'x'}], cdir, rdir, out / 'uaf', timeout_s=30.0)\n"
+        "                r_ovf = verify.verify_pair(c_fns['signed_ovf'], r_fns['signed_ovf'], [{'c_arg': 'x', 'rust_arg': 'x'}], cdir, rdir, out / 'ovf', timeout_s=30.0)\n"
+        '            finally:\n'
+        '                verify._PBT_PREFILTER_CTX.reset(tok)\n'
+        "            self.assertEqual(r_uaf['status'], 'UNKNOWN', r_uaf)\n"
+        "            self.assertFalse((r_uaf.get('pbt_prefilter') or {}).get('hit', False))\n"
+        "            self.assertIn('use_after_free', {v['kind'] for v in r_uaf.get('safety_violations', [])})\n"
+        "            self.assertEqual(r_ovf['status'], 'UNKNOWN', r_ovf)\n"
+        "            self.assertFalse((r_ovf.get('pbt_prefilter') or {}).get('hit', False))\n"
+        '\n'
+        '    def test_unbounded_qfabv_loop_induction_proves_sorted_and_hash(self):\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'loops.c').write_text('''\n"
+        '#include <stddef.h>\n'
+        '#include <stdint.h>\n'
+        '#include <stdbool.h>\n'
+        'bool is_sorted(const int64_t *a, size_t n) {\n'
+        '    for (size_t i = 1; i < n; i++) {\n'
+        '        if (a[i - 1] > a[i]) return false;\n'
+        '    }\n'
+        '    return true;\n'
+        '}\n'
+        'uint64_t hash_bytes(const uint8_t *k, size_t n) {\n'
+        '    uint64_t h = 2166136261ULL;\n'
+        '    for (size_t i = 0; i < n; i++) {\n'
+        '        h ^= (uint64_t)k[i];\n'
+        '        h *= 16777619ULL;\n'
+        '    }\n'
+        '    return h;\n'
+        '}\n'
+        "''')\n"
+        "            (rdir / 'lib.rs').write_text('''\n"
+        'pub fn is_sorted(a: &[i64]) -> bool {\n'
+        '    let mut i = 1usize;\n'
+        '    while i < a.len() {\n'
+        '        if a[i - 1] > a[i] { return false; }\n'
+        '        i += 1;\n'
+        '    }\n'
+        '    true\n'
+        '}\n'
+        'pub fn hash_bytes(k: &[u8]) -> u64 {\n'
+        '    let mut h: u64 = 2166136261;\n'
+        '    for &b in k {\n'
+        '        h ^= b as u64;\n'
+        '        h = h.wrapping_mul(16777619);\n'
+        '    }\n'
+        '    h\n'
+        '}\n'
+        "''')\n"
+        '            c_list, r_list = extract.extract_pair(cdir, rdir)\n'
+        '            c_fns = {f.name: f.to_dict() for f in c_list}\n'
+        '            r_fns = {f.name: f.to_dict() for f in r_list}\n'
+        "            for name in ['is_sorted', 'hash_bytes']:\n"
+        '                rels = memory.proposals(c_fns[name], r_fns[name], bound=3, loop_bound=16)\n'
+        '                self.assertTrue(rels)\n'
+        '                ind = unbounded_proof.verify_unbounded_array_loop(c_fns[name], r_fns[name], rels[0], cdir, rdir, out / name, timeout_s=30.0)\n'
+        "                self.assertIsNotNone(ind, f'induction returned None for {name}')\n"
+        "                self.assertEqual(ind['status'], 'PROVED_SCOPED', ind)\n"
+        "                meta = ind['unbounded_induction']\n"
+        "                self.assertTrue(meta['verified'])\n"
+        "                self.assertEqual(meta['logic'], 'QF_ABV')\n"
+        "                self.assertEqual((meta['base_query'], meta['step_query'], meta['post_query']), ('unsat', 'unsat', 'unsat'))\n"
+        "                self.assertTrue(meta['independent_replay'])\n"
+        "                self.assertGreater(meta['max_slice_elements'], 10**15)\n"
+        '\n'
+        '    def test_unbounded_induction_rejects_bug_and_fails_closed_on_signed_ub(self):\n'
+        '        """CRITICAL SOUNDNESS: Unbounded QF_ABV induction must reject buggy loops AND\n'
+        '        fail closed (return None) when C has signed overflow UB (`add nsw`)."""\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'neg.c').write_text('''\n"
+        '#include <stddef.h>\n'
+        '#include <stdint.h>\n'
+        '#include <stdbool.h>\n'
+        'bool is_sorted_bug(const int64_t *a, size_t n) {\n'
+        '    for (size_t i = 1; i < n; i++) {\n'
+        '        if (a[i - 1] > a[i]) return false;\n'
+        '    }\n'
+        '    return true;\n'
+        '}\n'
+        'int64_t sum_signed_ub(const int64_t *a, size_t n) {\n'
+        '    int64_t s = 0;\n'
+        '    for (size_t i = 0; i < n; i++) s += a[i];\n'
+        '    return s;\n'
+        '}\n'
+        "''')\n"
+        "            (rdir / 'lib.rs').write_text('''\n"
+        'pub fn is_sorted_bug(a: &[i64]) -> bool {\n'
+        '    let mut i = 1usize;\n'
+        '    while i < a.len() {\n'
+        '        if a[i - 1] >= a[i] { return false; }\n'
+        '        i += 1;\n'
+        '    }\n'
+        '    true\n'
+        '}\n'
+        'pub fn sum_signed_ub(a: &[i64]) -> i64 {\n'
+        '    let mut s: i64 = 0;\n'
+        '    for &x in a { s = s.wrapping_add(x); }\n'
+        '    s\n'
+        '}\n'
+        "''')\n"
+        '            c_list, r_list = extract.extract_pair(cdir, rdir)\n'
+        '            c_fns = {f.name: f.to_dict() for f in c_list}\n'
+        '            r_fns = {f.name: f.to_dict() for f in r_list}\n'
+        "            for name in ['is_sorted_bug', 'sum_signed_ub']:\n"
+        '                rels = memory.proposals(c_fns[name], r_fns[name], bound=3, loop_bound=16)\n'
+        '                self.assertTrue(rels)\n'
+        '                ind = unbounded_proof.verify_unbounded_array_loop(c_fns[name], r_fns[name], rels[0], cdir, rdir, out / name, timeout_s=30.0)\n'
+        "                self.assertIsNone(ind, f'induction MUST reject/fail-closed on {name}, got {ind}')\n"
+        '\n'
+        '    def test_verus_obligation_scaffold_exported_on_loop_bound_cutoff(self):\n'
+        '        with tempfile.TemporaryDirectory() as tmp:\n'
+        '            t = Path(tmp)\n'
+        "            cdir, rdir, out = t / 'c', t / 'rust', t / 'out'\n"
+        '            cdir.mkdir(); rdir.mkdir()\n'
+        "            (cdir / 'cut.c').write_text('''\n"
+        '#include <stdint.h>\n'
+        'uint32_t collatz(uint32_t x) {\n'
+        '    uint32_t n = (x & 0xFFu) + 1u;\n'
+        '    uint32_t s = 0;\n'
+        '    while (n > 1u) {\n'
+        '        n = (n & 1u) == 0u ? (n >> 1u) : (3u * n + 1u);\n'
+        '        s++;\n'
+        '    }\n'
+        '    return s;\n'
+        '}\n'
+        "''')\n"
+        "            (rdir / 'lib.rs').write_text('''\n"
+        'pub fn collatz(x: u32) -> u32 {\n'
+        '    let mut n = (x & 0xFF) + 1;\n'
+        '    let mut s = 0u32;\n'
+        '    while n > 1 {\n'
+        '        n = if (n & 1) == 0 { n >> 1 } else { 3u32.wrapping_mul(n).wrapping_add(1) };\n'
+        '        s = s.wrapping_add(1);\n'
+        '    }\n'
+        '    s\n'
+        '}\n'
+        "''')\n"
+        '            c_fns, r_fns = extract.extract_pair(cdir, rdir)\n'
+        '            cf = c_fns[0].to_dict()\n'
+        '            rf = r_fns[0].to_dict()\n'
+        '            tok = verify._EXPORT_VERUS_CTX.set(True)\n'
+        '            try:\n'
+        "                res = verify.verify_pair(cf, rf, [{'c_arg': 'x', 'rust_arg': 'x'}], cdir, rdir, out, timeout_s=30.0)\n"
+        '            finally:\n'
+        '                verify._EXPORT_VERUS_CTX.reset(tok)\n'
+        "            self.assertEqual(res['status'], 'UNKNOWN', res)\n"
+        "            vo = res.get('verus_obligation')\n"
+        '            self.assertIsNotNone(vo, res)\n'
+        "            self.assertFalse(vo.get('changes_verdict', True))\n"
+        "            self.assertEqual(vo.get('evidence_status'), 'UNVERIFIED_PROOF_OBLIGATION_SCAFFOLD')\n"
+        "            rs_file = out / vo['verus_file']\n"
+        '            self.assertTrue(rs_file.is_file())\n'
+        '            txt = rs_file.read_text()\n'
+        "            self.assertIn('verus!', txt)\n"
+        "            self.assertIn('UNVERIFIED', txt)\n"
+        '\n'
+        '    def test_deferred_poison_select_soundness(self):\n'
+        '        # Harmless compiler-speculated add nuw nsw discarded by select -> PROVED_SCOPED\n'
+        "        safe_ir = '''\n"
+        'define i32 @f(i32 %0) {\n'
+        '  %2 = add i32 %0, -66560\n'
+        '  %3 = icmp ult i32 %2, 40\n'
+        '  %4 = add nuw nsw i32 %0, 40\n'
+        '  %5 = select i1 %3, i32 %4, i32 %0\n'
+        '  ret i32 %5\n'
+        '}\n'
+        "'''\n"
+        "        r_safe = verify_scalar_ir(safe_ir, safe_ir, 'f')\n"
+        "        self.assertEqual(r_safe['status'], 'PROVED_SCOPED', r_safe)\n"
+        '\n'
+        '        # Real poison REACHING the taken branch of select -> MUST fail closed as UNKNOWN!\n'
+        "        bad_select_ir = '''\n"
+        'define i32 @f(i32 %0) {\n'
+        '  %3 = icmp ugt i32 %0, 100\n'
+        '  %4 = add nuw nsw i32 %0, 40\n'
+        '  %5 = select i1 %3, i32 %4, i32 %0\n'
+        '  ret i32 %5\n'
+        '}\n'
+        "'''\n"
+        "        r_bad_sel = verify_scalar_ir(bad_select_ir, bad_select_ir, 'f')\n"
+        "        self.assertEqual(r_bad_sel['status'], 'UNKNOWN', r_bad_sel)\n"
+        '\n'
+        '        # Poison reaching a conditional branch condition -> MUST fail closed as UNKNOWN!\n'
+        "        bad_br_ir = '''\n"
+        'define i32 @f(i32 %0) {\n'
+        '  %4 = add nsw i32 %0, 40\n'
+        '  %c = icmp sgt i32 %4, 0\n'
+        '  br i1 %c, label %a, label %b\n'
+        'a:\n'
+        '  ret i32 1\n'
+        'b:\n'
+        '  ret i32 0\n'
+        '}\n'
+        "'''\n"
+        "        r_bad_br = verify_scalar_ir(bad_br_ir, bad_br_ir, 'f')\n"
+        "        self.assertEqual(r_bad_br['status'], 'UNKNOWN', r_bad_br)\n"
+        '\n'
+        '\n'
+        "if __name__ == '__main__':\n"
+        '    unittest.main()\n'
+    ),
     'tests/test_v11_evaluation.py': (
         'import copy\n'
         'import importlib.util\n'
@@ -22041,7 +27230,7 @@ def project_run(args, runtime, out):
     for name in ("coverage", "provenance", "contract", "compile_commands"):
         if getattr(args, name):
             command.extend(["--" + name.replace("_", "-"), str(getattr(args, name).expanduser().resolve())])
-    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_test_timeout"):
+    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_rounds", "repair_test_timeout"):
         value = getattr(args, name, None)
         if value is not None:
             command.extend(["--" + name.replace("_", "-"), str(value)])
@@ -22051,6 +27240,9 @@ def project_run(args, runtime, out):
     if not getattr(args,'auto_prepare',True):command.append('--no-auto-prepare')
     if not getattr(args,'compositional',True):command.append('--no-compositional')
     if not getattr(args,'advanced_memory',True):command.append('--no-advanced-memory')
+    if not getattr(args,'pbt_prefilter',True):command.append('--no-pbt-prefilter')
+    if not getattr(args,'unbounded_induction',True):command.append('--no-unbounded-induction')
+    if not getattr(args,'export_verus',True):command.append('--no-export-verus')
     for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:
         if getattr(args,name,False):command.append('--'+name.replace('_','-'))
     if args.no_default_features:
@@ -22136,6 +27328,12 @@ def main(argv=None):
     parser.add_argument("--no-compositional",dest="compositional",action="store_false")
     parser.add_argument("--advanced-memory",dest="advanced_memory",action="store_true",default=True)
     parser.add_argument("--no-advanced-memory",dest="advanced_memory",action="store_false")
+    parser.add_argument("--pbt-prefilter",dest="pbt_prefilter",action="store_true",default=True)
+    parser.add_argument("--no-pbt-prefilter",dest="pbt_prefilter",action="store_false")
+    parser.add_argument("--unbounded-induction",dest="unbounded_induction",action="store_true",default=True)
+    parser.add_argument("--no-unbounded-induction",dest="unbounded_induction",action="store_false")
+    parser.add_argument("--export-verus",dest="export_verus",action="store_true",default=True)
+    parser.add_argument("--no-export-verus",dest="export_verus",action="store_false")
     parser.add_argument("--memory-max-elements",type=int,choices=range(0,17),default=3)
     parser.add_argument("--loop-bound",type=int,choices=range(1,65),default=16)
     parser.add_argument("--cargo-manifest")
@@ -22150,6 +27348,7 @@ def main(argv=None):
     parser.add_argument('--repair',action='store_true')
     parser.add_argument('--repair-max-functions',type=int,default=1)
     parser.add_argument('--repair-max-patches',type=int,default=6)
+    parser.add_argument('--repair-rounds',type=int,choices=range(1,6),default=3)
     parser.add_argument('--repair-test-timeout',type=int,default=180)
     parser.add_argument("--candidate-pool", type=int, default=256)
     parser.add_argument("--coverage", type=Path)

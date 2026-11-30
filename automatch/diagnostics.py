@@ -165,6 +165,10 @@ def coverage(rows, diagnostics, *, summary_store=None, compositional_enabled=Tru
             'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),
             'functions_with_record_return_proof':sum(any(c and c.get('kind')=='logical_record_return' for c in e['contracts']) for e in entries),
             'functions_with_heap_graph_proof':sum(any(c and c.get('kind')=='bounded_heap_graph' for c in e['contracts']) for e in entries),
+            'functions_with_string_slice_proof':sum(any(c and c.get('kind')=='bounded_c_string_slice' for c in e['contracts']) for e in entries),
+            'functions_with_unbounded_induction_proof':sum(any(a['verification'].get('status')=='PROVED_SCOPED' and bool(a['verification'].get('unbounded_induction',{}).get('verified')) for a in r.get('attempts',[])) for r in rows),
+            'pbt_prefilter_counterexamples':sum(a['verification'].get('status')=='DIFFERENT' and a['verification'].get('counterexample',{}).get('discovery_tier')=='native_pbt_prefilter' for r in rows for a in r.get('attempts',[])),
+            'verus_obligations_exported':sum(bool(a['verification'].get('verus_obligation')) for r in rows for a in r.get('attempts',[])),
             'functions_with_plain_char_bitpattern_proof':sum(any(c and c.get('kind')=='plain_char_bits' for c in e['contracts']) for e in entries),'proof_families':feature_coverage(rows),
             'unresolved_functions':len(entries)-proved,'test_coverage':None,'uncovered_regions_discharged':0,
             'repository_equivalence':'UNKNOWN','diagnosis_counts':dict(counts),'diagnosis_detail_counts':dict(details),'functions':entries}
@@ -183,6 +187,8 @@ def feature_coverage(rows):
             if c.get('kind')=='logical_record_return':labels.add('record_return')
             if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])
             if c.get('kind')=='bounded_heap_graph':labels.update(['bounded_heap_graph', 'heap_graph_' + str(c.get('graph_kind','unknown')), 'final_memory'])
+            if c.get('kind')=='bounded_c_string_slice':labels.update(['bounded_c_string_slice', 'final_memory'])
+            if v.get('unbounded_induction',{}).get('verified'):labels.add('unbounded_loop_induction')
             if c.get('kind')=='plain_char_bits':labels.add('plain_char_bitpatterns')
             if c.get('kind')=='finite_value_interface':
                 labels.add('finite_interface')

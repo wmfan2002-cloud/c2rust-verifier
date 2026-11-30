@@ -42,13 +42,14 @@ class OverflowResult:
     overflow: object
 
 class MemoryEngine(Engine):
-    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True, heap_graph=None, check_no_heap_leak=False):
+    def __init__(self, allocations, timeout=30000, loop_bound=16, callee_summaries=None, subject=None, pointer_map=None, advanced_memory=True, heap_graph=None, check_no_heap_leak=False, byte_constraints=None):
         super().__init__(timeout)
         self.allocations=allocations; self.initial=[]; self.flat_types=[]
         self.pointer_map=list(pointer_map) if pointer_map is not None else [{'kind': 'allocation', 'allocation': i} for i in range(len(allocations))]
         self.advanced_memory=bool(advanced_memory)
         self.heap_graph=heap_graph
         self.check_no_heap_leak=bool(check_no_heap_leak)
+        self.byte_constraints=list(byte_constraints or [])
         self.loop_bound=loop_bound; self.pointer_attrs=[]
         self.lifetime_allocas=set()
         self.callee_summaries=list(callee_summaries or [])
@@ -60,6 +61,202 @@ class MemoryEngine(Engine):
         self._mem_summary_cache={}
         self.summary_reuses=[]
         self.safety_checks=[]
+    def _byte_constraint_formula(self):
+        if not self.byte_constraints:
+            return self.true
+        checks = []
+        for bc in self.byte_constraints:
+            aid = int(bc['allocation'])
+            if aid < 0 or aid >= len(self.initial):
+                raise Unsupported(f'byte constraint references invalid allocation {aid}')
+            buf = self.initial[aid]
+            kind = bc.get('kind')
+            if kind == 'cstring':
+                plen = int(bc['payload_length'])
+                if plen < 0 or plen >= len(buf):
+                    raise Unsupported(f'cstring payload_length {plen} exceeds allocation size {len(buf)}')
+                ascii_only = bool(bc.get('ascii_only', False))
+                for j in range(plen):
+                    checks.append(self.t(K.DISTINCT, buf[j], self.bv(0, 8)))
+                    if ascii_only:
+                        checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(0x7F, 8)))
+                checks.append(self.t(K.EQUAL, buf[plen], self.bv(0, 8)))
+                if bc.get('zero_tail', False):
+                    for j in range(plen + 1, len(buf)):
+                        checks.append(self.t(K.EQUAL, buf[j], self.bv(0, 8)))
+            elif kind == 'ascii_bytes':
+                plen = int(bc.get('payload_length', len(buf)))
+                if plen < 0 or plen > len(buf):
+                    raise Unsupported(f'ascii_bytes length {plen} exceeds allocation size {len(buf)}')
+                nonzero = bool(bc.get('nonzero', False))
+                for j in range(plen):
+                    checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(0x7F, 8)))
+                    if nonzero:
+                        checks.append(self.t(K.DISTINCT, buf[j], self.bv(0, 8)))
+            elif kind == 'byte_range':
+                start = int(bc.get('start', 0))
+                end = int(bc.get('end', len(buf)))
+                lo = int(bc.get('min', 0))
+                hi = int(bc.get('max', 255))
+                if not (0 <= start <= end <= len(buf) and 0 <= lo <= hi <= 255):
+                    raise Unsupported('invalid byte_range constraint')
+                for j in range(start, end):
+                    checks.append(self.t(K.BITVECTOR_UGE, buf[j], self.bv(lo, 8)))
+                    checks.append(self.t(K.BITVECTOR_ULE, buf[j], self.bv(hi, 8)))
+            else:
+                raise Unsupported(f'unsupported byte constraint kind: {kind}')
+        return self.conjunction(checks)
+    def precondition(self, mode):
+        base = super().precondition(mode)
+        return self.t(K.AND, base, self._byte_constraint_formula())
+    def _max_scan_bound(self, p, env, cap=64):
+        sizes = [env['__regions__'][aid]['bytes'] for _, aid, _ in p.branches if isinstance(aid, int) and aid < len(env['__regions__'])]
+        return min(max(sizes, default=0), cap)
+    def _c_string_builtin(self, ret_ty, symbol, call_args, env):
+        clean = symbol.lstrip('\x01_')
+        if clean not in {'strlen', 'strcmp', 'strncmp', 'memcmp', 'bcmp', 'strchr', 'memchr', 'tolower', 'toupper'}:
+            return None
+        args = split_args(call_args) if call_args.strip() else []
+        def parse_arg(arg):
+            m_p = re.fullmatch(r'ptr\s+(?:(?:noundef|nonnull|nocapture|noalias|readonly|writeonly|writable|nofree|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\))\s+)*(null|inttoptr \(i64 \d+ to ptr\)|[%@][-\w.$]+)', arg.strip())
+            if m_p:
+                return 'ptr', self.pointer(m_p.group(1), env)
+            m_i = re.fullmatch(r'(i\d+)\s+(?:(?:noundef|signext|zeroext|inreg|range\([^)]*\))\s+)*(.+)', arg.strip())
+            if m_i:
+                return m_i.group(1), self.const(m_i.group(1), m_i.group(2), env)
+            raise Unsupported(f'unsupported C builtin argument for @{clean}: {arg}')
+        if clean == 'strlen' and ret_ty == 'i64' and len(args) == 1:
+            ty0, p = parse_arg(args[0])
+            if ty0 != 'ptr':
+                raise Unsupported('strlen expects ptr')
+            bound = self._max_scan_bound(p, env, cap=64)
+            if bound <= 0:
+                ok = self.access(p, 1, 1, env)
+                return self.bv(0, 64), ok
+            still = self.true
+            length_val = self.bv(0, 64)
+            ok = self.true
+            for k in range(bound):
+                pk = self._offset_pointer(p, self.bv(k, 64))
+                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))
+                ok = self.t(K.AND, ok, self.t(K.IMPLIES, still, step_ok))
+                b = self.read(pk, 1, env)
+                is_zero = self.t(K.EQUAL, b, self.bv(0, 8))
+                length_val = self.t(K.ITE, self.t(K.AND, still, is_zero), self.bv(k, 64), length_val)
+                still = self.t(K.AND, still, self.t(K.NOT, is_zero))
+            ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strlen did not find NUL terminator within {bound} bytes', self.t(K.NOT, still)))
+            return length_val, ok
+        if clean in {'memcmp', 'bcmp'} and ret_ty == 'i32' and len(args) == 3:
+            ty0, pa = parse_arg(args[0]); ty1, pb = parse_arg(args[1]); ty2, n_term = parse_arg(args[2])
+            if ty0 != 'ptr' or ty1 != 'ptr' or ty2 not in {'i32', 'i64'}:
+                raise Unsupported(f'{clean} signature mismatch')
+            n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)
+            bound = min(max(self._max_scan_bound(pa, env, 64), self._max_scan_bound(pb, env, 64)), 64)
+            ok = self._record_safety('out_of_bounds', f'{clean} length exceeds bounded allocation limit {bound}', self.t(K.BITVECTOR_ULE, n64, self.bv(bound, 64)))
+            still = self.true
+            diff_val = self.bv(0, 32)
+            for k in range(bound):
+                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)
+                active = self.t(K.AND, still, in_len)
+                pka = self._offset_pointer(pa, self.bv(k, 64))
+                pkb = self._offset_pointer(pb, self.bv(k, 64))
+                step_ok = self.t(K.AND, self.access(pka, 1, 1, env), self.read_safe(pka, 1, env), self.access(pkb, 1, 1, env), self.read_safe(pkb, 1, env))
+                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))
+                ba = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), self.read(pka, 1, env))
+                bb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), self.read(pkb, 1, env))
+                neq = self.t(K.DISTINCT, ba, bb)
+                diff_val = self.t(K.ITE, self.t(K.AND, active, neq), self.t(K.BITVECTOR_SUB, ba, bb), diff_val)
+                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, neq)))
+            return diff_val, ok
+        if clean in {'strcmp', 'strncmp'} and ret_ty == 'i32' and len(args) == (2 if clean == 'strcmp' else 3):
+            ty0, pa = parse_arg(args[0]); ty1, pb = parse_arg(args[1])
+            if ty0 != 'ptr' or ty1 != 'ptr':
+                raise Unsupported(f'{clean} signature mismatch')
+            bound = min(max(self._max_scan_bound(pa, env, 64), self._max_scan_bound(pb, env, 64)), 64)
+            if clean == 'strncmp':
+                ty2, n_term = parse_arg(args[2])
+                n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)
+                ok = self.true
+            else:
+                n64 = self.bv(bound, 64)
+                ok = self.true
+            still = self.true
+            diff_val = self.bv(0, 32)
+            for k in range(bound):
+                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)
+                active = self.t(K.AND, still, in_len)
+                pka = self._offset_pointer(pa, self.bv(k, 64))
+                pkb = self._offset_pointer(pb, self.bv(k, 64))
+                step_ok = self.t(K.AND, self.access(pka, 1, 1, env), self.read_safe(pka, 1, env), self.access(pkb, 1, 1, env), self.read_safe(pkb, 1, env))
+                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))
+                ba8 = self.read(pka, 1, env); bb8 = self.read(pkb, 1, env)
+                ba = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), ba8)
+                bb = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 24), bb8)
+                stop = self.t(K.OR, self.t(K.DISTINCT, ba8, bb8), self.t(K.EQUAL, ba8, self.bv(0, 8)))
+                diff_val = self.t(K.ITE, self.t(K.AND, active, stop), self.t(K.BITVECTOR_SUB, ba, bb), diff_val)
+                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, stop)))
+            if clean == 'strcmp':
+                ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strcmp did not terminate within {bound} bytes', self.t(K.NOT, still)))
+            else:
+                exceeded = self.t(K.AND, still, self.t(K.BITVECTOR_UGT, n64, self.bv(bound, 64)))
+                ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strncmp did not terminate within {bound} bytes', self.t(K.NOT, exceeded)))
+            return diff_val, ok
+        if clean == 'strchr' and ret_ty == 'ptr' and len(args) == 2:
+            ty0, p = parse_arg(args[0]); ty1, ch_term = parse_arg(args[1])
+            if ty0 != 'ptr' or ty1 != 'i32':
+                raise Unsupported('strchr signature mismatch')
+            target_b = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, 7, 0), ch_term)
+            bound = self._max_scan_bound(p, env, 64)
+            still = self.true
+            found_ptr = Pointer(None, self.bv(0))
+            ok = self.true
+            for k in range(bound):
+                pk = self._offset_pointer(p, self.bv(k, 64))
+                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))
+                ok = self.t(K.AND, ok, self.t(K.IMPLIES, still, step_ok))
+                b = self.read(pk, 1, env)
+                hit = self.t(K.EQUAL, b, target_b)
+                is_nul = self.t(K.EQUAL, b, self.bv(0, 8))
+                found_ptr = self._merge_pointers(self.t(K.AND, still, hit), pk, found_ptr)
+                still = self.t(K.AND, still, self.t(K.NOT, self.t(K.OR, hit, is_nul)))
+            ok = self.t(K.AND, ok, self._record_safety('out_of_bounds', f'strchr did not find NUL terminator within {bound} bytes', self.t(K.NOT, still)))
+            return found_ptr, ok
+        if clean == 'memchr' and ret_ty == 'ptr' and len(args) == 3:
+            ty0, p = parse_arg(args[0]); ty1, ch_term = parse_arg(args[1]); ty2, n_term = parse_arg(args[2])
+            if ty0 != 'ptr' or ty1 != 'i32' or ty2 not in {'i32', 'i64'}:
+                raise Unsupported('memchr signature mismatch')
+            target_b = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, 7, 0), ch_term)
+            n64 = n_term if ty2 == 'i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, 32), n_term)
+            bound = self._max_scan_bound(p, env, 64)
+            ok = self._record_safety('out_of_bounds', f'memchr length exceeds allocation size {bound}', self.t(K.BITVECTOR_ULE, n64, self.bv(bound, 64)))
+            still = self.true
+            found_ptr = Pointer(None, self.bv(0))
+            for k in range(bound):
+                in_len = self.t(K.BITVECTOR_ULT, self.bv(k, 64), n64)
+                active = self.t(K.AND, still, in_len)
+                pk = self._offset_pointer(p, self.bv(k, 64))
+                step_ok = self.t(K.AND, self.access(pk, 1, 1, env), self.read_safe(pk, 1, env))
+                ok = self.t(K.AND, ok, self.t(K.IMPLIES, active, step_ok))
+                b = self.read(pk, 1, env)
+                hit = self.t(K.EQUAL, b, target_b)
+                found_ptr = self._merge_pointers(self.t(K.AND, active, hit), pk, found_ptr)
+                still = self.t(K.AND, still, self.t(K.IMPLIES, in_len, self.t(K.NOT, hit)))
+            return found_ptr, ok
+        if clean in {'tolower', 'toupper'} and ret_ty == 'i32' and len(args) == 1:
+            ty0, ch_term = parse_arg(args[0])
+            if ty0 != 'i32':
+                raise Unsupported(f'{clean} signature mismatch')
+            # Sound ASCII-only domain guard: C tolower/toupper is locale-dependent above 127 or < 0 (except EOF=-1)
+            is_ascii = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(0, 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(127, 32)))
+            ok = self._record_safety('locale_dependent_char_op', f'{clean} requires ASCII 0..127 input for locale-independent proof', is_ascii)
+            if clean == 'tolower':
+                in_rng = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(ord('A'), 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(ord('Z'), 32)))
+                res = self.t(K.ITE, in_rng, self.t(K.BITVECTOR_ADD, ch_term, self.bv(32, 32)), ch_term)
+            else:
+                in_rng = self.t(K.AND, self.t(K.BITVECTOR_SGE, ch_term, self.bv(ord('a'), 32)), self.t(K.BITVECTOR_SLE, ch_term, self.bv(ord('z'), 32)))
+                res = self.t(K.ITE, in_rng, self.t(K.BITVECTOR_SUB, ch_term, self.bv(32, 32)), ch_term)
+            return res, ok
+        return None
     def _record_safety(self, kind, detail, guard):
         obligation = self.t(K.IMPLIES, self._current_path, guard)
         if obligation != self.true and len(self.safety_checks) < 2048:
@@ -1160,7 +1357,7 @@ class MemoryEngine(Engine):
     def copy_state(self,state):
         return {**state,'__memory__':[list(x) for x in state['__memory__']],'__initialized__':[list(x) for x in state['__initialized__']],
                 '__regions__':list(state['__regions__']),'__live__':list(state['__live__']),'__ptr_slots__':dict(state.get('__ptr_slots__',{})),
-                '__ptr_int_syms__':dict(state.get('__ptr_int_syms__',{}))}
+                '__ptr_int_syms__':dict(state.get('__ptr_int_syms__',{})),'__np__':dict(state.get('__np__',{}))}
     def _encode_pointer_edge(self, ptr):
         if ptr is None or ptr.is_null_const:
             return self.bv(0, 8)
@@ -1486,11 +1683,15 @@ class MemoryEngine(Engine):
         # are imported: all accesses still use the explicit allocation model.
         if re.fullmatch(r'(?:tail )?call void @llvm\.experimental\.noalias\.scope\.decl\(metadata !\d+\)(?: #\d+)?',line):return self.true
         line=self.clean(line)
-        m=re.fullmatch(r'(%[-\w.$]+) = alloca (i8|i16|i32|i64|i128|double|ptr|%[-\w.$]+|\[\d+ x i(?:8|16|32|64|128)\])(?:, i(?:32|64) (\d+))?, align (\d+)',line)
+        m=re.fullmatch(r'(%[-\w.$]+) = alloca (i8|i16|i32|i64|i128|double|ptr|%[-\w.$]+|\[\d+ x i(?:8|16|32|64|128)\]|\[\d+ x \[\d+ x i(?:8|16|32|64|128)\]\])(?:, i(?:32|64) (\d+))?, align (\d+)',line)
         if m:
             symbol,ty,count,alignment=m.groups();alignment=int(alignment)
+            arr2=re.fullmatch(r'\[(\d+) x \[(\d+) x i(\d+)\]\]',ty)
             array=re.fullmatch(r'\[(\d+) x i(\d+)\]',ty)
-            base_size=8 if ty in {'double','ptr'} else (self.layout.supported(ty)['size'] if ty.startswith('%') else (int(array.group(1))*int(array.group(2))//8 if array else int(ty[1:])//8))
+            if arr2:
+                base_size=int(arr2.group(1))*int(arr2.group(2))*int(arr2.group(3))//8
+            else:
+                base_size=8 if ty in {'double','ptr'} else (self.layout.supported(ty)['size'] if ty.startswith('%') else (int(array.group(1))*int(array.group(2))//8 if array else int(ty[1:])//8))
             size=base_size*int(count or 1)
             if alignment not in [1,2,4,8,16,32,64,128] or not 0<size<=2048:raise Unsupported('stack allocation requires 1..2048 constant bytes and bounded power-of-two alignment')
             if sum(x['bytes'] for x in env['__regions__'])+size>4096:raise Unsupported('bounded stack memory budget exceeded')
@@ -1614,8 +1815,64 @@ class MemoryEngine(Engine):
             name,args=m.groups();args=split_args(args)
             if len(args)!=4 or args[3] not in {'i1 false','i1 noundef false'}:raise Unsupported('unsupported/volatile memory intrinsic')
             count=re.fullmatch(r'i(?:32|64) (?:noundef )?(\d+)',args[2])
-            if not count or int(count.group(1))>2048:raise Unsupported('memory intrinsic requires bounded constant length')
-            n=int(count.group(1))
+            if not count:
+                # Bounded symbolic-length memcpy/memmove/memset (e.g., slice::copy_from_slice, strncpy)
+                sm=re.fullmatch(r'(i(?:32|64)) (?:noundef )?(.+)',args[2])
+                if not sm or not self.advanced_memory:
+                    raise Unsupported('memory intrinsic requires bounded constant length')
+                len_ty,len_tok=sm.groups()
+                len_term=self.const(len_ty,len_tok,env)
+                len64=len_term if len_ty=='i64' else self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND,32),len_term)
+                len_const=self.s.simplify(len64)
+                if len_const.isBitVectorValue() and int(len_const.getBitVectorValue(10))<=2048:
+                    n=int(len_const.getBitVectorValue(10))
+                else:
+                    def ptr_sym_arg(arg):
+                        am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)) )*([%@][-\w.$]+)',arg)
+                        if not am:raise Unsupported('memory intrinsic pointer syntax')
+                        return self.pointer(am.group(1),env)
+                    dest=ptr_sym_arg(args[0])
+                    max_n=self._max_scan_bound(dest,env,cap=64)
+                    if max_n<=0:raise Unsupported('symbolic memory intrinsic requires bounded destination allocation')
+                    ok=self._record_safety('out_of_bounds',f'symbolic {name} length exceeds bounded destination size {max_n}',self.t(K.BITVECTOR_ULE,len64,self.bv(max_n,64)))
+                    if name=='memset':
+                        am=re.fullmatch(r'i8 (?:noundef )?(.+)',args[1])
+                        if not am:raise Unsupported('memory fill value syntax')
+                        fill_val=self.const('i8',am.group(1),env)
+                        vals=[fill_val]*max_n;inits=None
+                    else:
+                        src=ptr_sym_arg(args[1])
+                        rn_checks=[]
+                        for br_g,said,_ in src.branches:
+                            if isinstance(said,int) and 'readnone' in env['__regions__'][said]['attrs']:
+                                rn_checks.append(self._record_safety('readonly_or_readnone_violation',f'memcpy/memmove read from readnone allocation {said}',self.false if br_g is None else self.t(K.NOT,br_g)))
+                        ok=self.t(K.AND,ok,self.conjunction(rn_checks))
+                        if name=='memcpy':
+                            for gs,sa,so in src.branches:
+                                for gd,da,do in dest.branches:
+                                    if sa is not None and sa==da:
+                                        non_ov=self.t(K.OR,self.t(K.EQUAL,len64,self.bv(0,64)),self.t(K.BITVECTOR_ULE,self.t(K.BITVECTOR_ADD,so,len64),do),self.t(K.BITVECTOR_ULE,self.t(K.BITVECTOR_ADD,do,len64),so))
+                                        cond=self.true if (gs is None and gd is None) else (gd if gs is None else (gs if gd is None else self.t(K.AND,gs,gd)))
+                                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,cond,non_ov))
+                        vals=[];inits=[]
+                        for j in range(max_n):
+                            in_l=self.t(K.BITVECTOR_ULT,self.bv(j,64),len64)
+                            sp=self._offset_pointer(src,self.bv(j,64))
+                            ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.access(sp,1,1,env)))
+                            vals.append(self.read(sp,1,env))
+                            inits.append(self.read_init(sp,env))
+                    for j in range(max_n):
+                        in_l=self.t(K.BITVECTOR_ULT,self.bv(j,64),len64)
+                        dp=self._offset_pointer(dest,self.bv(j,64))
+                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.access(dp,1,1,env)))
+                        old_v=self.read(dp,1,env);old_i=self.read_init(dp,env)
+                        new_v=self.t(K.ITE,in_l,vals[j],old_v)
+                        new_i=self.t(K.ITE,in_l,self.true if inits is None else inits[j],old_i)
+                        ok=self.t(K.AND,ok,self.t(K.IMPLIES,in_l,self.write(dp,new_v,1,env,init_flag=new_i)))
+                    return ok
+            else:
+                if int(count.group(1))>2048:raise Unsupported('memory intrinsic requires bounded constant length')
+                n=int(count.group(1))
             def ptr_arg(arg):
                 am=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)) )*([%@][-\w.$]+)',arg)
                 if not am:raise Unsupported('memory intrinsic pointer syntax')
@@ -1683,6 +1940,35 @@ class MemoryEngine(Engine):
             if copied_slots:
                 env.setdefault('__ptr_slots__',{}).update(copied_slots)
             return ok
+        m=re.fullmatch(r'(?:tail )?call void @llvm\.experimental\.memset\.pattern\.p0\.(i(?:8|16|32|64))\.i(?:32|64)\((.*)\)(?: #\d+)?',line)
+        if m:
+            pat_ty,raw_args=m.groups();args=split_args(raw_args)
+            if len(args)!=4 or args[3]!='i1 false':raise Unsupported('memset.pattern requires non-volatile 4-argument form')
+            am_p=re.fullmatch(r'ptr (?:(?:noundef|nonnull|noalias|nofree|readonly|writeonly|writable|captures\([^)]*\)|align \d+|dereferenceable\(\d+\)) )*([%@][-\w.$]+)',args[0])
+            am_v=re.fullmatch(re.escape(pat_ty)+r' (?:noundef )?(.+)',args[1])
+            am_n=re.fullmatch(r'i(?:32|64) (?:noundef )?(\d+)',args[2])
+            if not (am_p and am_v and am_n):raise Unsupported('memset.pattern requires constant bounded element count')
+            ew=int(pat_ty[1:])//8;cnt=int(am_n.group(1));total_bytes=cnt*ew
+            if total_bytes>2048:raise Unsupported('memset.pattern exceeds bounded byte limit')
+            dest=self.pointer(am_p.group(1),env);pat_val=self.const(pat_ty,am_v.group(1),env)
+            ok=self.access(dest,total_bytes,1,env)
+            for alignment in re.findall(r'align (\d+)',args[0]):ok=self.t(K.AND,ok,self.access(dest,0,int(alignment),env))
+            for extent in re.findall(r'dereferenceable\((\d+)\)',args[0]):ok=self.t(K.AND,ok,self.access(dest,int(extent),1,env))
+            if dest.is_single:
+                do_c=self.s.simplify(dest.offset)
+                if do_c.isBitVectorValue():
+                    dstart=int(do_c.getBitVectorValue(10))
+                    slots=env.setdefault('__ptr_slots__',{})
+                    pat_c=self.s.simplify(pat_val)
+                    for k in list(slots):
+                        if k[0]==dest.allocation and dstart<=k[1]<dstart+total_bytes:
+                            if pat_c.isBitVectorValue() and int(pat_c.getBitVectorValue(10))==0 and k[1]+8<=dstart+total_bytes:
+                                slots[k]=Pointer(None,self.bv(0))
+                            else:
+                                slots.pop(k,None)
+            for k in range(cnt):
+                ok=self.t(K.AND,ok,self.write(self._offset_pointer(dest,self.bv(k*ew)),pat_val,ew,env))
+            return ok
         m=re.fullmatch(r'(?:tail )?call (?:(?:fastcc|coldcc|cc\d+) )?void @([-\w.$\x01]+)\((.*)\)(?: #\d+)?',line)
         if m and not m.group(1).startswith('llvm.'):
             _,ok=self._invoke_callee_summary('void',m.group(1),m.group(2),env)
@@ -1749,6 +2035,24 @@ class MemoryEngine(Engine):
             ty,symbol,index=m.groups();value=env.get(symbol)
             if not isinstance(value,OverflowResult) or value.integer_type!=ty:raise Unsupported('extractvalue requires matching modeled overflow aggregate')
             return value.overflow if index=='1' else value.value,self.true
+        # 2D homogeneous array GEP: [R x [C x T]], ptr %p, i64 0, i64 %i [, i64 %j]
+        m=re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) \[(\d+) x \[(\d+) x (i8|i16|i32|i64|i128|double|ptr)\]\], ptr (null|[%@][-\w.$]+), (i32|i64) ([^,]+), (i32|i64) ([^,]+)(?:, (i32|i64) (.+))?',op)
+        if m:
+            flags,rows,cols,ty,p,it,outer,jt,row_i,kt,col_j=m.groups();p=self.pointer(p,env)
+            if not 0<int(rows)*int(cols)<=512 or outer.strip()!='0':raise Unsupported('2D array GEP requires bounded array and zero outer index')
+            def index(ty_i,value):return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,128-int(ty_i[1:])),self.const(ty_i,value,env))
+            size=8 if ty in {'double','ptr'} else int(ty[1:])//8
+            ri=index(jt,row_i)
+            delta=self.t(K.BITVECTOR_MULT,ri,self.bv(int(cols)*size,128))
+            if kt is not None and col_j is not None:
+                cj=index(kt,col_j)
+                delta=self.t(K.BITVECTOR_ADD,delta,self.t(K.BITVECTOR_MULT,cj,self.bv(size,128)))
+            extra=self.true
+            if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,ri,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))
+            if 'nusw' in flags:
+                low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)
+                extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))
+            return self._gep_apply(p,delta,flags,env,extra_ok=extra)
         # For a homogeneous array GEP the first index scales the whole array,
         # and the second scales an element. Re-express it as a byte GEP only
         # after computing both offsets at double pointer width.
@@ -1761,6 +2065,19 @@ class MemoryEngine(Engine):
             delta=self.t(K.BITVECTOR_ADD,self.t(K.BITVECTOR_MULT,oi,self.bv(int(count)*size,128)),self.t(K.BITVECTOR_MULT,ii,self.bv(size,128)))
             extra=self.true
             if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,oi,self.bv(0,128)),self.t(K.BITVECTOR_SGE,ii,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))
+            if 'nusw' in flags:
+                low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)
+                extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))
+            return self._gep_apply(p,delta,flags,env,extra_ok=extra)
+        m=re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) \[(\d+) x (i8|i16|i32|i64|i128|double|ptr)\], ptr (null|[%@][-\w.$]+), (i32|i64) ([^,]+)',op)
+        if m:
+            flags,count,ty,p,it,outer=m.groups();p=self.pointer(p,env)
+            if not 0<int(count)<=256:raise Unsupported('array GEP requires bounded array')
+            oi=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,128-int(it[1:])),self.const(it,outer,env))
+            size=8 if ty in {'double','ptr'} else int(ty[1:])//8
+            delta=self.t(K.BITVECTOR_MULT,oi,self.bv(int(count)*size,128))
+            extra=self.true
+            if 'nuw' in flags:extra=self.t(K.AND,extra,self.t(K.BITVECTOR_SGE,oi,self.bv(0,128)),self.t(K.BITVECTOR_ULE,delta,self.bv((1<<64)-1,128)))
             if 'nusw' in flags:
                 low=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT,63,0),delta)
                 extra=self.t(K.AND,extra,self.t(K.EQUAL,delta,self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND,64),low)))
@@ -1865,15 +2182,20 @@ class MemoryEngine(Engine):
         m=re.fullmatch(r'(?:tail )?call (?:(?:fastcc|coldcc|cc\d+) )?(?:(?:noundef|signext|zeroext|inreg|returned|noalias|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*(i\d+|double|ptr)\s+@([-\w.$\x01]+)\((.*)\)(?: #\d+)?',op)
         if m and not m.group(2).startswith('llvm.'):
             ret_ty,callee_sym,call_args=m.groups()
+            builtin=self._c_string_builtin(ret_ty,callee_sym,call_args,env)
+            if builtin is not None:
+                return builtin
             return self._invoke_callee_summary(ret_ty,callee_sym,call_args,env)
         return super().instruction(op,env)
 
-def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True,heap_graph=None,check_no_heap_leak=False):
+def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='all',callee_summaries=None,subject=None,pointer_map=None,advanced_memory=True,heap_graph=None,check_no_heap_leak=False,byte_constraints=None,pbt_callback=None):
     import time
     started=time.monotonic()
-    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}
+    e=MemoryEngine(allocations,timeout,loop_bound,callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints);result={'status':'UNKNOWN','allocations':allocations,'pointer_map':e.pointer_map,'loop_visit_bound':loop_bound}
     if heap_graph:
         result['heap_graph']={'kind':heap_graph.get('kind'),'topology':heap_graph.get('topology'),'node_count':len(heap_graph.get('nodes',[]))}
+    if byte_constraints:
+        result['byte_constraints']=byte_constraints
     try:
         c,dc,cm=e.execute(c_ir,name,initialize=True);r,dr,rm=e.execute(r_ir,name)
         result.update(c=cm,rust=rm,input_types=e.input_types,flat_types=e.flat_types,cutoff_paths=len(e.cutoffs),summary_reuses=list(e.summary_reuses),solver_stats=dict(e._solver_stats))
@@ -1911,10 +2233,33 @@ def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='a
                 result['reason']='memory/arithmetic safety or bounded termination not established for every declared input'
             return result
         if c.getSort()!=r.getSort():raise Unsupported('observation type mismatch')
-        query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out);e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)
+        query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out)
+        if pbt_callback is not None:
+            pbt_hit=pbt_callback(e,c,r,pre)
+            if isinstance(pbt_hit,dict):
+                result['pbt_prefilter']=pbt_hit.get('telemetry',{'enabled':True})
+                if pbt_hit.get('diverged'):
+                    vec=pbt_hit['input_bits']
+                    # Write concrete witness-bound query for fast independent cvc5 replay confirming SAT
+                    witness_eqs=[]
+                    for sym,val in zip(e.inputs,vec):
+                        if sym.getSort().isBoolean():
+                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBoolean(bool(val))))
+                        else:
+                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBitVector(sym.getSort().getBitVectorSize(),int(val))))
+                    wquery=e.t(K.AND,query,e.conjunction(witness_eqs)) if witness_eqs else query
+                    e.dump_query(wquery,out.parent/'query-witness.smt2')
+                    e.s.push();e.s.assertFormula(wquery);w_ans=e.s.checkSat()
+                    if w_ans.isSat():
+                        c_res=str(e.s.getValue(c));r_res=str(e.s.getValue(r))
+                        e.s.pop()
+                        result.update(status='COUNTEREXAMPLE_MODEL',solver_result='sat',discovery_tier='native_pbt_prefilter',query_replay_target='query-witness.smt2',input_bits=vec,c_result=c_res,rust_result=r_res)
+                        return result
+                    e.s.pop()
+        e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)
         if answer.isUnsat():result['status']='PROVED_SCOPED'
         elif answer.isSat():
-            result.update(status='COUNTEREXAMPLE_MODEL',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))
+            result.update(status='COUNTEREXAMPLE_MODEL',discovery_tier='smt_cvc5',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))
         else:result['reason']='solver unknown'
     except Unsupported as exc:result['reason']=str(exc)
     finally:result['seconds']=round(time.monotonic()-started,4)

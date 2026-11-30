@@ -264,6 +264,11 @@ class Engine:
                      'sle': K.BITVECTOR_SLE, 'sgt': K.BITVECTOR_SGT, 'sge': K.BITVECTOR_SGE}
             if pred not in kinds or (ty == 'i1' and pred not in ['eq', 'ne']): raise Unsupported('icmp ' + pred)
             return self.t(kinds[pred], a, b), self.true
+        m = re.fullmatch(r'freeze (i\d+|double) (.+)', op)
+        if m:
+            # Sound per LLVM LangRef: freeze is identity on any non-poison/non-undef value;
+            # visit() enforces ops_np == true before freeze (never guesses a frozen poison value).
+            return self.const(m.group(1), m.group(2), env), self.true
         m = re.fullmatch(r'(zext|sext|trunc) (i\d+) (.+) to (i\d+)', op)
         if m:
             name, ty, av, dest = m.groups(); a = self.const(ty, av, env); width = int(dest[1:]); old = int(ty[1:])
@@ -366,7 +371,49 @@ class Engine:
         return env
 
     def copy_state(self, state):
-        return dict(state)
+        copied = dict(state)
+        if '__np__' in state:
+            copied['__np__'] = dict(state['__np__'])
+        return copied
+
+    def _operand_np(self, text, state):
+        np_map = state.get('__np__')
+        if not np_map:
+            return self.true
+        guards = []
+        for tok in re.findall(r'%[-\w.$]+', text):
+            g = np_map.get(tok)
+            if g is not None and g != self.true:
+                guards.append(g)
+        return self.conjunction(guards) if guards else self.true
+
+    def _is_deferrable_poison_op(self, op):
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        if re.fullmatch(r'(?:add|sub|mul|shl|lshr|ashr|or) (?:(?:nuw|nsw|exact|disjoint) )+i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'trunc (?:(?:nuw|nsw) )+i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'zext nneg i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'icmp samesign (?:eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?i(?:8|16|32|64) @llvm\.(?:ctlz|cttz|abs)\.i(?:8|16|32|64)\([^)]*, i1 true\)(?: #\d+)?', clean):
+            return True
+        return False
+
+    def _is_pure_poison_propagator(self, op):
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        if re.fullmatch(r'(?:add|sub|mul|and|or|xor|shl|lshr|ashr) i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:icmp|fcmp) \w+ (?:i\d+|double) [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:zext|sext|trunc) i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'(?:fneg|fadd|fsub|fmul|fdiv|sitofp|uitofp|bitcast) .+', clean):
+            return True
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?(?:i\d+|double) @llvm\.(?:fabs|minnum|maxnum|fmuladd|smin|smax|umin|umax|bswap|fshl|fshr|ctpop|scmp|ucmp)\..+', clean):
+            return True
+        return False
 
     def return_obligation(self, state):
         return self.true
@@ -389,6 +436,7 @@ class Engine:
             env[symbol] = self.input(ty, i) if initialize else self.values[i]
         if types != self.input_types: raise Unsupported('input signature mismatch')
         env = self.initial_state(env)
+        env.setdefault('__np__', {})
         entry = str(max(numeric, default=-1) + 1); blocks = {}; current = entry
         for raw in self.body_lines(match.group(2)):
             line = raw.split(';')[0].strip()
@@ -415,12 +463,39 @@ class Engine:
             if label not in blocks: raise Unsupported('missing block ' + label)
             state = self.copy_state(state); history = history + (label,); old_state = self.copy_state(state)
             instructions = blocks[label]
-            # Any block terminating in LLVM `unreachable` cannot return safely;
-            # omitting it from `returns` forces safety to prove `path` infeasible.
+            # Any block terminating in LLVM `unreachable` (or a diverging `invoke` whose
+            # normal and unwind targets both terminate in `unreachable`, e.g., Rust panic!)
+            # cannot return safely; omitting it from `returns` forces safety to prove
+            # `path` infeasible for every declared input.
             if instructions and instructions[-1] == 'unreachable':
                 if hasattr(self, '_record_safety'):
                     self._record_safety('unreachable_reached', f'unreachable block %{label} reachable', self.t(K.NOT, path))
                 return
+            if instructions:
+                inv_m = re.search(r'\binvoke\b.+\bto label %([-\w.$]+)\s+unwind label %([-\w.$]+)$', instructions[-1])
+                if inv_m:
+                    def_both_unreach = True
+                    for tgt in (inv_m.group(1), inv_m.group(2)):
+                        cur_b = tgt
+                        reached_u = False
+                        for _ in range(3):
+                            b_insts = blocks.get(cur_b)
+                            if not b_insts:
+                                break
+                            if b_insts[-1] == 'unreachable':
+                                reached_u = True
+                                break
+                            bm_u = re.fullmatch(r'br label %([-\w.$]+)', b_insts[-1])
+                            if not bm_u:
+                                break
+                            cur_b = bm_u.group(1)
+                        if not reached_u:
+                            def_both_unreach = False
+                            break
+                    if def_both_unreach:
+                        if hasattr(self, '_record_safety'):
+                            self._record_safety('unreachable_reached', f'diverging panic/invoke block %{label} reachable', self.t(K.NOT, path))
+                        return
             # Phi nodes read predecessor values simultaneously.
             prev_path = self._current_path
             self._current_path = path
@@ -432,7 +507,8 @@ class Engine:
                         # integers/booleans only, although inputs may be IEEE f64.
                         m = re.fullmatch(r'ret (i\d+) (.+)', line)
                         if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
-                        returns.append((path, self.t(K.AND,defined,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
+                        ret_np = self._operand_np(m.group(2), state)
+                        returns.append((path, self.t(K.AND,defined,ret_np,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
                         return
                     m = re.fullmatch(r'br label %([-\w.$]+)', line)
                     if m:
@@ -441,21 +517,25 @@ class Engine:
                     m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
                     if m:
                         if pos != len(instructions)-1: raise Unsupported('branch not terminator')
+                        cond_np = self._operand_np(m.group(1), state)
+                        br_def = self.t(K.AND, defined, cond_np)
                         condition = self.const('i1', m.group(1), state)
-                        visit(m.group(2), label, state, self.t(K.AND, path, condition), defined, history)
-                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
+                        visit(m.group(2), label, state, self.t(K.AND, path, condition), br_def, history)
+                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), br_def, history)
                         return
                     self._last_invoke_ok = self.true
                     successors=self.terminator(line,state)
                     if successors is not None:
                         if pos != len(instructions)-1:raise Unsupported('branch not terminator')
-                        next_def = self.t(K.AND, defined, self._last_invoke_ok)
+                        term_np = self._operand_np(line, state)
+                        next_def = self.t(K.AND, defined, term_np, self._last_invoke_ok)
                         for destination,condition in successors:
                             visit(destination,label,state,self.t(K.AND,path,condition),next_def,history)
                         return
                     obligation=self.statement(line,state)
                     if obligation is not None:
-                        defined=self.t(K.AND,defined,obligation);continue
+                        stmt_np = self._operand_np(line, state)
+                        defined=self.t(K.AND,defined,stmt_np,obligation);continue
                     m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
                     if not m: raise Unsupported('instruction syntax: ' + line)
                     symbol, op = m.groups()
@@ -471,6 +551,11 @@ class Engine:
                             if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
                         sel_tok = selected[0].strip()
                         state[symbol] = self.const(pm.group(1), sel_tok, old_state)
+                        sel_np = old_state.get('__np__', {}).get(sel_tok, self.true)
+                        if sel_np != self.true:
+                            state.setdefault('__np__', {})[symbol] = sel_np
+                        else:
+                            state.get('__np__', {}).pop(symbol, None)
                         if '__ptr_int_syms__' in state:
                             if sel_tok in old_state.get('__ptr_int_syms__', {}):
                                 state['__ptr_int_syms__'][symbol] = old_state['__ptr_int_syms__'][sel_tok]
@@ -484,7 +569,42 @@ class Engine:
                                 state['__ptr_int_syms__'][symbol] = self._last_ptr_provenance
                             else:
                                 state['__ptr_int_syms__'].pop(symbol, None)
-                        defined = self.t(K.AND, defined, ok)
+                        clean_op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof)\s*!\d+', '', op).strip()
+                        sel_m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double|ptr) ([^,]+), \2 (.+)', clean_op)
+                        if sel_m:
+                            c_tok, _, a_tok, b_tok = sel_m.groups()
+                            np_map = state.get('__np__', {})
+                            c_np = np_map.get(c_tok.strip(), self.true)
+                            a_np = np_map.get(a_tok.strip(), self.true)
+                            b_np = np_map.get(b_tok.strip(), self.true)
+                            if c_np == self.true and a_np == self.true and b_np == self.true:
+                                np_map.pop(symbol, None)
+                            else:
+                                c_term = self.const('i1', c_tok, state)
+                                res_np = self.t(K.AND, c_np, self.t(K.ITE, c_term, a_np, b_np))
+                                if res_np == self.true:
+                                    np_map.pop(symbol, None)
+                                else:
+                                    state.setdefault('__np__', {})[symbol] = res_np
+                            defined = self.t(K.AND, defined, ok)
+                        elif self._is_deferrable_poison_op(op):
+                            ops_np = self._operand_np(op, state)
+                            res_np = self.t(K.AND, ops_np, ok)
+                            if res_np == self.true:
+                                state.get('__np__', {}).pop(symbol, None)
+                            else:
+                                state.setdefault('__np__', {})[symbol] = res_np
+                        elif self._is_pure_poison_propagator(op):
+                            ops_np = self._operand_np(op, state)
+                            if ops_np == self.true:
+                                state.get('__np__', {}).pop(symbol, None)
+                            else:
+                                state.setdefault('__np__', {})[symbol] = ops_np
+                            defined = self.t(K.AND, defined, ok)
+                        else:
+                            ops_np = self._operand_np(op, state)
+                            state.get('__np__', {}).pop(symbol, None)
+                            defined = self.t(K.AND, defined, ops_np, ok)
                 raise Unsupported('missing terminator')
             finally:
                 self._current_path = prev_path

@@ -352,7 +352,12 @@ def adapters(c, r, cpath, rpath, relation, crate_context):
     c_ret_sig = f'{ctype} *' if is_heap else ctype
     ctext += f'_Static_assert(__builtin_types_compatible_p(__typeof__(&{c["name"]}), {c_ret_sig} (*)({signature})), "return-record signature mismatch");\n'
     for param, ty in zip(c['params'], ct):
-        ctext += f'_Static_assert(__builtin_types_compatible_p({param["type"]}, {C_CANONICAL[ty]}), "return-record input type mismatch");\n'
+        if ty in {'bool', 'f64'}:
+            ctext += f'_Static_assert(__builtin_types_compatible_p({param["type"]}, {C_CANONICAL[ty]}), "return-record input type mismatch");\n'
+        else:
+            w = _field_width(ty)
+            cmp = '<' if ty[0] == 'i' else '>'
+            ctext += f'_Static_assert(sizeof({param["type"]})=={w} && __builtin_classify_type(({param["type"]})0)==1 && !__builtin_types_compatible_p({param["type"]}, _Bool) && (({param["type"]})-1 {cmp} 0), "return-record input type mismatch");\n'
     for field in relation['fields']:
         cf = field['c_field']; fty = field['type']
         if field.get('c_via_box'):
