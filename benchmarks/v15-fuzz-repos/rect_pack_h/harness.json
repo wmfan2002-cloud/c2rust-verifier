@@ -1,0 +1,16 @@
+{
+  "name": "rect_pack_h",
+  "category": "bin_packing_algorithm",
+  "origin": "C2Rust / frozen-development real repo (2D Rectangle Bin Packer)",
+  "c_sources": [],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["rect_pack.h"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "rect_pack_h_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 6000,
+  "max_len": 256,
+  "max_corpus": 600
+}

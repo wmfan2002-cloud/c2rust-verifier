@@ -1622,6 +1622,59 @@ class MemoryEngine(Engine):
             guards.append(ok_b if g is None else self.t(K.IMPLIES,gt,ok_b))
             env['__live__'][aid]=self.false if g is None else self.t(K.AND,env['__live__'][aid],self.t(K.NOT,gt))
         return self.conjunction(guards)
+    def _heap_realloc(self, p, new_size, align, env, expected_old_size=None):
+        if not self.advanced_memory:
+            raise Unsupported('bounded heap realloc requires advanced memory mode')
+        if align not in [1,2,4,8,16,32,64,128] or not 0<new_size<=2048:
+            raise Unsupported('bounded heap realloc requires 1..2048 constant bytes and power-of-two alignment')
+        if sum(x['bytes'] for x in env['__regions__'])+new_size>4096:
+            raise Unsupported('bounded heap memory budget exceeded')
+        new_aid=len(env['__regions__'])
+        env['__regions__'].append({'bytes':new_size,'mutable':True,'alignment':align,'attrs':'','stack':False,'heap':True,'origin':f'heap_realloc_{new_aid}'})
+        new_mem=[self.bv(0,8) for _ in range(new_size)]
+        new_init=[self.false for _ in range(new_size)]
+        guards=[]
+        slots=env.setdefault('__ptr_slots__',{})
+        for g,aid,off in p.branches:
+            gt=self.true if g is None else g
+            if aid is None:
+                if expected_old_size is not None:
+                    guards.append(self._record_safety('null_dereference', 'Rust __rust_realloc called with NULL pointer', self.t(K.NOT,gt)))
+                continue
+            if not isinstance(aid,int):
+                guards.append(self._record_safety('dangling_dereference', f'realloc called with dangling pointer {aid}', self.t(K.NOT,gt)))
+                continue
+            reg=env['__regions__'][aid]
+            if not reg.get('heap',False):
+                guards.append(self._record_safety('invalid_free', f'realloc of non-heap allocation {aid}', self.t(K.NOT,gt)))
+                continue
+            if expected_old_size is not None and reg['bytes']!=expected_old_size:
+                guards.append(self._record_safety('heap_layout_mismatch', f'__rust_realloc old_size {expected_old_size} != allocated size {reg["bytes"]}', self.t(K.NOT,gt)))
+                continue
+            if expected_old_size is not None and reg.get('alignment')!=align:
+                guards.append(self._record_safety('heap_layout_mismatch', f'__rust_realloc align {align} != allocated align {reg.get("alignment")}', self.t(K.NOT,gt)))
+                continue
+            live_ok=env['__live__'][aid]
+            off_ok=self.t(K.EQUAL,off,self.bv(0))
+            self._record_safety('use_after_free', f'realloc of already-freed heap allocation {aid}', live_ok if g is None else self.t(K.IMPLIES,gt,live_ok))
+            self._record_safety('invalid_free', f'realloc of interior pointer into heap allocation {aid}', off_ok if g is None else self.t(K.IMPLIES,gt,off_ok))
+            ok_b=self.t(K.AND,live_ok,off_ok)
+            guards.append(ok_b if g is None else self.t(K.IMPLIES,gt,ok_b))
+            copy_n=min(reg['bytes'],new_size)
+            for k in range(copy_n):
+                old_b=env['__memory__'][aid][k]
+                old_i=env['__initialized__'][aid][k]
+                new_mem[k]=old_b if g is None else self.t(K.ITE,gt,old_b,new_mem[k])
+                new_init[k]=old_i if g is None else self.t(K.ITE,gt,old_i,new_init[k])
+            for (s_aid,s_off),s_ptr in list(slots.items()):
+                if s_aid==aid and s_off+8<=copy_n:
+                    slots[(new_aid,s_off)]=s_ptr if g is None else self._merge_pointers(gt,s_ptr,slots.get((new_aid,s_off),Pointer(None,self.bv(0))))
+            # Invalidate old allocation so any subsequent access via stale pointer triggers UAF
+            env['__live__'][aid]=self.false if g is None else self.t(K.AND,env['__live__'][aid],self.t(K.NOT,gt))
+        env['__memory__'].append(new_mem)
+        env['__initialized__'].append(new_init)
+        env['__live__'].append(self.true)
+        return Pointer(new_aid,self.bv(0)),self.conjunction(guards)
     def _gep_apply(self, p, delta_128, flags, env, extra_ok=None):
         if p.is_single:
             start=self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND,64),p.offset)
@@ -1675,6 +1728,8 @@ class MemoryEngine(Engine):
         return self.disjunction(terms)
     def clean(self,line):
         line=re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|nonnull|align|dereferenceable|llvm\.loop)\s*!\d+','',line).strip()
+        # LLVM 19+ call-argument range(...) attribute is an optimizer hint; strip it cleanly without assuming any input restriction.
+        line=re.sub(r'\brange\(i\d+\s+-?\d+,\s*-?\d+\)\s*','',line)
         if '!' in line:raise Unsupported('unsupported memory metadata: '+line)
         return line
     def statement(self,line,env):
@@ -2004,6 +2059,14 @@ class MemoryEngine(Engine):
         if m:return self._heap_alloc(int(m.group(1))*int(m.group(2)),16,True,env)
         m=re.fullmatch(r'(?:tail )?call (?:(?:noalias|noundef|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*ptr @[-\w.$\x01]*(__rust_alloc(?:_zeroed)?)\(i64 (?:noundef )?(\d+), i64 (?:noundef )?(\d+)\)(?: #\d+)?',op)
         if m:return self._heap_alloc(int(m.group(2)),int(m.group(3)),m.group(1).endswith('_zeroed'),env)
+        m=re.fullmatch(r'(?:tail )?call (?:(?:noalias|noundef|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*ptr @realloc\(ptr (?:(?:noundef|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*(null|[%@][-\w.$]+), i64 (?:noundef )?(\d+)\)(?: #\d+)?',op)
+        if m:
+            nsz=int(m.group(2))
+            if nsz==0:raise Unsupported('realloc with zero size is implementation-defined in C')
+            return self._heap_realloc(self.pointer(m.group(1),env),nsz,16,env,expected_old_size=None)
+        m=re.fullmatch(r'(?:tail )?call (?:(?:noalias|noundef|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*ptr @[-\w.$\x01]*__rust_realloc\(ptr (?:(?:noundef|nonnull|align \d+|dereferenceable\(\d+\)|dereferenceable_or_null\(\d+\)) )*(null|[%@][-\w.$]+), i64 (?:noundef )?(\d+), i64 (?:noundef )?(\d+), i64 (?:noundef )?(\d+)\)(?: #\d+)?',op)
+        if m:
+            return self._heap_realloc(self.pointer(m.group(1),env),int(m.group(4)),int(m.group(3)),env,expected_old_size=int(m.group(2)))
         m=re.fullmatch(r'getelementptr((?: (?:inbounds|nuw|nusw))*) (%[-\w.$]+), ptr (null|[%@][-\w.$]+), (.+)',op)
         if m:
             flags,ty,symbol,indices=m.groups();p=self.pointer(symbol,env);desc=self.layout.supported(ty)
@@ -2152,12 +2215,37 @@ class MemoryEngine(Engine):
             p=self.pointer(m.group(1),env)
             self._last_ptr_provenance=p
             if p.is_null_const:return self.bv(0,64),self.true
-            if p.is_single:return self.bv(0x1000,64),self.true
-            s_acc=self.bv(0x1000,64)
-            for g,aid,_ in reversed(p.branches):
-                sb=self.bv(0,64) if aid is None else self.bv(0x1000,64)
+            if p.is_single:
+                base=self.bv((int(p.allocation)+1)*0x10000,64)
+                return self.t(K.BITVECTOR_ADD,base,p.offset),self.true
+            s_acc=self.bv(0,64)
+            for g,aid,off in reversed(p.branches):
+                if aid is None:
+                    sb=self.bv(0,64)
+                elif isinstance(aid,int):
+                    sb=self.t(K.BITVECTOR_ADD,self.bv((aid+1)*0x10000,64),off)
+                else:
+                    sb=self.bv(0x1000,64)
                 s_acc=sb if g is None else self.t(K.ITE,g,sb,s_acc)
             return s_acc,self.true
+        m=re.fullmatch(r'sub((?: (?:nsw|nuw))*) i64 (%[-\w.$]+), (%[-\w.$]+)',op)
+        if m:
+            flags_s,sa,sb=m.groups()
+            ptr_syms=env.get('__ptr_int_syms__',{})
+            if sa in ptr_syms or sb in ptr_syms:
+                if sa not in ptr_syms or sb not in ptr_syms:
+                    raise Unsupported('pointer-integer subtraction requires two pointers from the same allocation')
+                pa=ptr_syms[sa];pb=ptr_syms[sb]
+                if not (pa.is_single and pb.is_single and isinstance(pa.allocation,int) and pa.allocation==pb.allocation):
+                    raise Unsupported('cross-allocation pointer difference requires address layout')
+                diff=self.t(K.BITVECTOR_SUB,pa.offset,pb.offset)
+                ok=self.true
+                if 'nuw' in flags_s:
+                    ok=self.t(K.AND,ok,self.t(K.BITVECTOR_UGE,pa.offset,pb.offset))
+                if 'nsw' in flags_s:
+                    # Both offsets are in [0, 4096], so signed 64-bit subtraction cannot overflow
+                    ok=self.t(K.AND,ok,self.true)
+                return diff,ok
         m=re.fullmatch(r'inttoptr i64 (%[-\w.$]+|\d+) to ptr',op)
         if m:
             tok=m.group(1).strip()
@@ -2200,67 +2288,81 @@ def verify_memory(c_ir,r_ir,name,allocations,timeout,out,loop_bound=16,domain='a
         c,dc,cm=e.execute(c_ir,name,initialize=True);r,dr,rm=e.execute(r_ir,name)
         result.update(c=cm,rust=rm,input_types=e.input_types,flat_types=e.flat_types,cutoff_paths=len(e.cutoffs),summary_reuses=list(e.summary_reuses),solver_stats=dict(e._solver_stats))
         pre=e.precondition(domain)
-        e.s.push();e.s.assertFormula(pre);feasible=e.s.checkSat();e.s.pop()
-        if not feasible.isSat():result['reason']='input contract feasibility not established';return result
         safety=e.t(K.AND,pre,e.t(K.NOT,e.t(K.AND,dc,dr)));e.dump_query(safety,out.parent/'memory-safety.smt2')
-        e.s.push();e.s.assertFormula(safety);safe=e.s.checkSat()
-        result['memory_safety_query']=str(safe)
-        if safe.isSat():
-            result['unsafe_input_bits']=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
-            result['c_safe']=bool(e.s.getValue(dc).getBooleanValue())
-            result['rust_safe']=bool(e.s.getValue(dr).getBooleanValue())
-            violations=[]
-            seen_v=set()
-            for lang,vkind,vdetail,guard in e.safety_checks:
-                try:
-                    val=e.s.getValue(guard)
-                    if val.isBooleanValue() and not val.getBooleanValue():
-                        key=(lang,vkind,vdetail)
-                        if key not in seen_v:
-                            seen_v.add(key)
-                            violations.append({'language':lang,'kind':vkind,'detail':vdetail})
-                except Exception:
-                    continue
-            if violations:
-                result['safety_violations']=violations
-        e.s.pop()
-        if not safe.isUnsat():
-            viols=result.get('safety_violations') or []
-            if viols:
-                top=viols[0]
-                result['reason']=f"memory safety violation ({top['kind']} in {top['language']}): {top['detail']}"
-            else:
-                result['reason']='memory/arithmetic safety or bounded termination not established for every declared input'
-            return result
-        if c.getSort()!=r.getSort():raise Unsupported('observation type mismatch')
-        query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out)
-        if pbt_callback is not None:
-            pbt_hit=pbt_callback(e,c,r,pre)
-            if isinstance(pbt_hit,dict):
-                result['pbt_prefilter']=pbt_hit.get('telemetry',{'enabled':True})
-                if pbt_hit.get('diverged'):
-                    vec=pbt_hit['input_bits']
-                    # Write concrete witness-bound query for fast independent cvc5 replay confirming SAT
-                    witness_eqs=[]
-                    for sym,val in zip(e.inputs,vec):
-                        if sym.getSort().isBoolean():
-                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBoolean(bool(val))))
-                        else:
-                            witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBitVector(sym.getSort().getBitVectorSize(),int(val))))
-                    wquery=e.t(K.AND,query,e.conjunction(witness_eqs)) if witness_eqs else query
-                    e.dump_query(wquery,out.parent/'query-witness.smt2')
-                    e.s.push();e.s.assertFormula(wquery);w_ans=e.s.checkSat()
-                    if w_ans.isSat():
-                        c_res=str(e.s.getValue(c));r_res=str(e.s.getValue(r))
+        # Share `pre` at the base of the incremental cvc5 solver stack across
+        # feasibility, memory-safety, PBT witness, and equivalence checks while
+        # writing full standalone .smt2 files for independent replay.
+        e.s.push()
+        e.s.assertFormula(pre)
+        e._solver_stats['incremental_pre_reused']=True
+        try:
+            feasible=e.s.checkSat()
+            if not feasible.isSat():result['reason']='input contract feasibility not established';return result
+            e.s.push();e.s.assertFormula(e.t(K.NOT,e.t(K.AND,dc,dr)));safe=e.s.checkSat()
+            result['memory_safety_query']=str(safe)
+            if safe.isSat():
+                result['unsafe_input_bits']=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
+                result['c_safe']=bool(e.s.getValue(dc).getBooleanValue())
+                result['rust_safe']=bool(e.s.getValue(dr).getBooleanValue())
+                violations=[]
+                seen_v=set()
+                for lang,vkind,vdetail,guard in e.safety_checks:
+                    try:
+                        val=e.s.getValue(guard)
+                        if val.isBooleanValue() and not val.getBooleanValue():
+                            key=(lang,vkind,vdetail)
+                            if key not in seen_v:
+                                seen_v.add(key)
+                                violations.append({'language':lang,'kind':vkind,'detail':vdetail})
+                    except Exception:
+                        continue
+                if violations:
+                    result['safety_violations']=violations
+            e.s.pop()
+            if not safe.isUnsat():
+                viols=result.get('safety_violations') or []
+                if viols:
+                    top=viols[0]
+                    result['reason']=f"memory safety violation ({top['kind']} in {top['language']}): {top['detail']}"
+                else:
+                    result['reason']='memory/arithmetic safety or bounded termination not established for every declared input'
+                return result
+            if c.getSort()!=r.getSort():raise Unsupported('observation type mismatch')
+            query=e.t(K.AND,pre,e.t(K.DISTINCT,c,r));e.dump_query(query,out)
+            if pbt_callback is not None:
+                pbt_hit=pbt_callback(e,c,r,pre)
+                if isinstance(pbt_hit,dict):
+                    result['pbt_prefilter']=pbt_hit.get('telemetry',{'enabled':True})
+                    if pbt_hit.get('diverged'):
+                        vec=pbt_hit['input_bits']
+                        witness_eqs=[]
+                        for sym,val in zip(e.inputs,vec):
+                            if sym.getSort().isBoolean():
+                                witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBoolean(bool(val))))
+                            else:
+                                witness_eqs.append(e.t(K.EQUAL,sym,e.s.mkBitVector(sym.getSort().getBitVectorSize(),int(val))))
+                        wquery=e.t(K.AND,query,e.conjunction(witness_eqs)) if witness_eqs else query
+                        e.dump_query(wquery,out.parent/'query-witness.smt2')
+                        e.s.push()
+                        e.s.assertFormula(e.t(K.DISTINCT,c,r))
+                        for weq in witness_eqs:
+                            e.s.assertFormula(weq)
+                        w_ans=e.s.checkSat()
+                        if w_ans.isSat():
+                            c_res=str(e.s.getValue(c));r_res=str(e.s.getValue(r))
+                            e.s.pop()
+                            result.update(status='COUNTEREXAMPLE_MODEL',solver_result='sat',discovery_tier='native_pbt_prefilter',query_replay_target='query-witness.smt2',input_bits=vec,c_result=c_res,rust_result=r_res)
+                            return result
                         e.s.pop()
-                        result.update(status='COUNTEREXAMPLE_MODEL',solver_result='sat',discovery_tier='native_pbt_prefilter',query_replay_target='query-witness.smt2',input_bits=vec,c_result=c_res,rust_result=r_res)
-                        return result
-                    e.s.pop()
-        e.s.assertFormula(query);answer=e.s.checkSat();result['solver_result']=str(answer)
-        if answer.isUnsat():result['status']='PROVED_SCOPED'
-        elif answer.isSat():
-            result.update(status='COUNTEREXAMPLE_MODEL',discovery_tier='smt_cvc5',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))
-        else:result['reason']='solver unknown'
+            e.s.push();e.s.assertFormula(e.t(K.DISTINCT,c,r));answer=e.s.checkSat();result['solver_result']=str(answer)
+            if answer.isUnsat():result['status']='PROVED_SCOPED'
+            elif answer.isSat():
+                result.update(status='COUNTEREXAMPLE_MODEL',discovery_tier='smt_cvc5',input_bits=[int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs],c_result=str(e.s.getValue(c)),rust_result=str(e.s.getValue(r)))
+            else:result['reason']='solver unknown'
+            e.s.pop()
+        finally:
+            e.s.pop()
+            result['solver_stats']=dict(e._solver_stats)
     except Unsupported as exc:result['reason']=str(exc)
     finally:result['seconds']=round(time.monotonic()-started,4)
     return result

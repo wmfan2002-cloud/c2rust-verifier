@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "benchmark_set": "Set F (v1.5 Real-World Differential Fuzzing Benchmark)",
+  "coverage_policy": "All repositories selected with >= 80% exact llvm-cov C line coverage on target C sources (harness & fuzzer driver excluded).",
+  "soundness_policy": "Original C implementation compiled with ASan/UBSan serves as behavioral oracle. Passing 100% of held-out fuzz tests yields DIFFERENTIAL_FUZZ_PASS_UNPROVED (formally_proved: false) and is never equated with SMT equivalence proof.",
+  "repos": [
+    {
+      "name": "bzip2",
+      "harness_dir": "bzip2",
+      "c_rel": "bzip2/c",
+      "rust_rel": "bzip2/rust",
+      "source_benchmark": "OSS-Fuzz flagship codec (bzip2 1.0.6)"
+    },
+    {
+      "name": "xxhash",
+      "harness_dir": "xxhash",
+      "c_rel": "xxhash/c",
+      "rust_rel": "xxhash/rust",
+      "source_benchmark": "OSS-Fuzz & FuzzBench flagship library (xxHash v0.8.3, upstream fuzz/fuzzer.c extended)"
+    },
+    {
+      "name": "quadtree",
+      "harness_dir": "quadtree",
+      "c_rel": "quadtree/c",
+      "rust_rel": "quadtree/rust",
+      "source_benchmark": "Real-world 2D spatial heap tree (frozen-development)"
+    },
+    {
+      "name": "kd3",
+      "harness_dir": "kd3",
+      "c_rel": "kd3/c",
+      "rust_rel": "kd3/rust",
+      "source_benchmark": "Real-world 3D k-d tree spatial search (frozen-development)"
+    },
+    {
+      "name": "rect_pack_h",
+      "harness_dir": "rect_pack_h",
+      "c_rel": "rect_pack_h/c",
+      "rust_rel": "rect_pack_h/rust",
+      "source_benchmark": "Real-world 2D rectangle bin-packing library (frozen-development)"
+    },
+    {
+      "name": "chtrie",
+      "harness_dir": "chtrie",
+      "c_rel": "chtrie/c",
+      "rust_rel": "chtrie/rust",
+      "source_benchmark": "Real-world coordinate hash trie heap library (frozen-development)"
+    },
+    {
+      "name": "lib2bit",
+      "harness_dir": "lib2bit",
+      "c_rel": "lib2bit/c",
+      "rust_rel": "lib2bit/rust",
+      "source_benchmark": "Real-world UCSC .2bit binary genomic file I/O parser (frozen-development)"
+    }
+  ]
+}

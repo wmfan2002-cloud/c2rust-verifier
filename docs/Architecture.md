@@ -10,18 +10,21 @@ satisfaction remain separate obligations.
 
 | Module | Responsibility |
 |---|---|
-| `automatch/pipeline.py` | Source snapshots, inventories, search budgets, typed preflight, verification scheduling and coverage |
+| `automatch/pipeline.py` | Source snapshots, inventories, search budgets, typed preflight, DAG-wave scheduling (`--jobs N`), optional fuzzing-first stage, proof caching, and coverage |
 | `automatch/extract.py` | Clang C extraction and conservative Rust source scanning |
 | `automatch/correspondence.py` | Indexed retrieval using types, multiplicity, normalized operations/constants and bounded call neighborhoods |
-| `automatch/contracts.py` | Scalar contracts and validation of explicit integer input domains |
-| `automatch/memory.py`, `buffer.py`, `records.py` | Typed region relations and logical-record field bijections |
+| `automatch/contracts.py`, `string_contracts.py`, `ownership_contracts.py`, `io_contracts.py` | Scalar, C-string/byte-slice, bounded `Box`/heap ownership (`check_no_heap_leak=True`), and deterministic `Cursor` stream-I/O contracts |
+| `automatch/memory.py`, `buffer.py`, `records.py`, `heap_graph.py` | Typed region relations, logical-record bijections, aliasing/nullability, and bounded heap-graph reasoning |
+| `automatch/compositional.py`, `unbounded_proof.py` | Memory-aware verified function summaries, transitive invalidation, `QF_ABV` unbounded loop induction, and Verus obligation scaffold export |
+| `automatch/parallel.py`, `proof_cache.py`, `adaptive_timeout.py` | Call-graph DAG-wave parallelization, SHA-256 content-addressed persistent proof cache, and complexity-aware adaptive SMT timeout planning |
+| `automatch/diff_fuzz.py`, `fuzz_corpus.py`, `fuzz_repair.py` | SanitizerCoverage + ASan/UBSan C-oracle differential fuzzing, SHA-256 frozen corpora with exact `llvm-cov` coverage, and 3-gate offline/DeepSeek repair |
 | `automatch/cbuild.py`, `link_c.py` | Supported compilation-database settings and separately compiled C units |
-| `automatch/crate.py` | Selected complete Cargo library crate, features, dependencies and module-local adapter |
+| `automatch/crate.py` | Selected complete Cargo library crate, features, dependencies, locked shared `CARGO_TARGET_DIR`, and module-local adapter |
 | `automatch/verify.py` | Fixed adapters, compiler invocation, isolated workers and evidence validation |
-| `automatch/vendor/` | Restricted LLVM execution, SMT queries, solver workers and native replay |
-| `automatch/diagnostics.py` | Failure categories and function-level verification coverage |
+| `automatch/vendor/` | Restricted LLVM execution (incremental `cvc5` `pre` stack, bounded UNSAT path pruning, bounded `realloc` & same-alloc pointer subtraction), PBT pre-filter, `sancov_fuzzer.c`, and native replay |
+| `automatch/diagnostics.py`, `rustc_repair.py`, `repair.py` | Failure categories, function-level coverage, span-scoped `rustc` diagnostic fixing, and counterexample-guided iterative repair |
 | `automatch/integration.py` | Asynchronous post-translation entry point and conservative phase status |
-| `distribution_cli.py` | Standalone launcher template, environment checks and automated acceptance checks |
+| `distribution_cli.py` | Standalone launcher template (`c2rust_verifier.py`), environment checks and automated acceptance checks |
 
 ## Integrate after translation
 

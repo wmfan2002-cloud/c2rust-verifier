@@ -34,10 +34,11 @@ def split_args(text):
 
 class Engine:
     def __init__(self, timeout=30000):
+        self._timeout_ms = int(timeout)
         self.s = cvc5.Solver()
         self.s.setLogic('ALL')
         self.s.setOption('produce-models', 'true')
-        self.s.setOption('tlimit-per', str(timeout))
+        self.s.setOption('tlimit-per', str(self._timeout_ms))
         self.s.setOption('incremental', 'true')
         self.true = self.s.mkBoolean(True)
         self.false = self.s.mkBoolean(False)
@@ -50,7 +51,53 @@ class Engine:
         self.cutoffs = []
         self._current_path = self.true
         self._term_cache = {}
-        self._solver_stats = {'terms_created': 0, 'terms_folded': 0, 'cache_hits': 0, 'branches_pruned': 0}
+        self._smt_pruning_enabled = True
+        self._smt_prune_limit = 24
+        self._smt_prune_tlimit_ms = 25
+        self._prune_cache = {}
+        self._solver_stats = {
+            'terms_created': 0,
+            'terms_folded': 0,
+            'cache_hits': 0,
+            'branches_pruned': 0,
+            'smt_branches_pruned': 0,
+            'smt_prune_queries': 0,
+            'incremental_pre_reused': False,
+        }
+
+    def _is_path_smt_unsat(self, path):
+        """Sound bounded SMT check: returns True ONLY if cvc5 proves `path` UNSAT."""
+        if not self._smt_pruning_enabled or path == self.true:
+            return False
+        if path in self._prune_cache:
+            return self._prune_cache[path]
+        if self._solver_stats['smt_prune_queries'] >= self._smt_prune_limit:
+            return False
+        self._solver_stats['smt_prune_queries'] += 1
+        is_unsat = False
+        try:
+            self.s.setOption('tlimit-per', str(self._smt_prune_tlimit_ms))
+        except Exception:
+            pass
+        try:
+            self.s.push()
+            self.s.assertFormula(path)
+            res = self.s.checkSat()
+            self.s.pop()
+            is_unsat = bool(res.isUnsat())
+        except Exception:
+            try:
+                self.s.pop()
+            except Exception:
+                pass
+            is_unsat = False
+        finally:
+            try:
+                self.s.setOption('tlimit-per', str(self._timeout_ms))
+            except Exception:
+                pass
+        self._prune_cache[path] = is_unsat
+        return is_unsat
 
     def t(self, kind, *args):
         # Soundness-preserving constant folding and identity simplification
@@ -452,6 +499,10 @@ class Engine:
             if path == self.false or self.s.simplify(path) == self.false:
                 self._solver_stats['branches_pruned'] += 1
                 return
+            if len(history) >= 3 and (steps[0] % 3 == 0) and self._is_path_smt_unsat(path):
+                self._solver_stats['branches_pruned'] += 1
+                self._solver_stats['smt_branches_pruned'] += 1
+                return
             steps[0] += 1
             if steps[0] > 10000: raise Unsupported('path budget exceeded')
             if history.count(label) > self.loop_bound:
@@ -657,33 +708,44 @@ def verify(c_ir, r_ir, name, domain='all', timeout=30000, out=None):
         c, dc, cm = e.execute(c_ir, name, initialize=True)
         r, dr, rm = e.execute(r_ir, name)
         pre = e.precondition(domain)
-        # New poison-producing forms are accepted only if every executed
-        # operation is defined throughout the declared domain (conservative).
-        safety = e.t(K.AND, pre, e.t(K.NOT,e.t(K.AND,dc,dr)))
+        # Share `pre` at the base of the incremental cvc5 solver stack across
+        # safety, feasibility, and equivalence queries while dumping full
+        # standalone queries for independent SMT2 replay.
+        safety = e.t(K.AND, pre, e.t(K.NOT, e.t(K.AND, dc, dr)))
         if out: e.dump_query(safety, out.parent/'definedness.smt2')
-        e.s.push(); e.s.assertFormula(safety); safe=e.s.checkSat(); e.s.pop()
-        result['definedness_query']=str(safe)
-        if not safe.isUnsat():
-            result['reason']='arithmetic/termination safety not established for every declared input'
-            return result
-        # Require a nonempty C-defined domain before querying equivalence.
-        e.s.push(); e.s.assertFormula(e.t(K.AND, pre, dc)); feasible = e.s.checkSat(); e.s.pop()
-        result.update(c=cm, rust=rm, feasibility=str(feasible), input_types=e.input_types)
-        if not feasible.isSat():
-            result['reason'] = 'domain feasibility not established'
-            return result
-        query = e.conjunction([pre, dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))])
-        if out: e.dump_query(query, out)
-        e.s.assertFormula(query); answer = e.s.checkSat(); result['solver_result'] = str(answer)
-        if answer.isUnsat():
-            result['status'] = 'PROVED_SCOPED'
-        elif answer.isSat():
-            result['status'] = 'COUNTEREXAMPLE_MODEL'
-            result['input_bits'] = [int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
-            result['c_result'] = str(e.s.getValue(c)); result['rust_result'] = str(e.s.getValue(r))
-            result['rust_defined'] = e.s.getValue(dr).getBooleanValue()
-        else:
-            result['reason'] = str(answer)
+        e.s.push()
+        e.s.assertFormula(pre)
+        e._solver_stats['incremental_pre_reused'] = True
+        try:
+            e.s.push(); e.s.assertFormula(e.t(K.NOT, e.t(K.AND, dc, dr))); safe = e.s.checkSat(); e.s.pop()
+            result['definedness_query'] = str(safe)
+            result['solver_stats'] = dict(e._solver_stats)
+            if not safe.isUnsat():
+                result['reason'] = 'arithmetic/termination safety not established for every declared input'
+                return result
+            # Require a nonempty C-defined domain before querying equivalence.
+            e.s.push(); e.s.assertFormula(dc); feasible = e.s.checkSat(); e.s.pop()
+            result.update(c=cm, rust=rm, feasibility=str(feasible), input_types=e.input_types)
+            if not feasible.isSat():
+                result['reason'] = 'domain feasibility not established'
+                return result
+            query = e.conjunction([pre, dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))])
+            if out: e.dump_query(query, out)
+            e.s.push(); e.s.assertFormula(e.conjunction([dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))]))
+            answer = e.s.checkSat(); result['solver_result'] = str(answer)
+            if answer.isUnsat():
+                result['status'] = 'PROVED_SCOPED'
+            elif answer.isSat():
+                result['status'] = 'COUNTEREXAMPLE_MODEL'
+                result['input_bits'] = [int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
+                result['c_result'] = str(e.s.getValue(c)); result['rust_result'] = str(e.s.getValue(r))
+                result['rust_defined'] = e.s.getValue(dr).getBooleanValue()
+            else:
+                result['reason'] = str(answer)
+            e.s.pop()
+        finally:
+            e.s.pop()
+            result['solver_stats'] = dict(e._solver_stats)
     except Unsupported as exc:
         result['reason'] = str(exc)
     finally:

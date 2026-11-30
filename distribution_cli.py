@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (1.4.0).
+"""C-to-Rust verifier, single-file distribution (1.5.0).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
 Install cvc5 in the Python environment used to run this file:
@@ -78,7 +78,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 # EMBEDDED_FILES_INSERTED_HERE
 
@@ -225,10 +225,10 @@ def project_run(args, runtime, out):
         command.extend(["--" + name.replace("_", "-"), str(getattr(args, name, {"reasoning_effort":"high", "api_budget_usd":0.0, "api_max_tokens":4096, "api_retries":2, "api_concurrency":2, "max_diagnoses":2}.get(name)))])
     if args.llm:
         command.append("--llm")
-    for name in ("coverage", "provenance", "contract", "compile_commands"):
-        if getattr(args, name):
+    for name in ("coverage", "provenance", "contract", "compile_commands", "proof_cache_dir", "fuzz_harness", "fuzz_corpus"):
+        if getattr(args, name, None):
             command.extend(["--" + name.replace("_", "-"), str(getattr(args, name).expanduser().resolve())])
-    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_rounds", "repair_test_timeout"):
+    for name in ("cargo_manifest", "cargo_package", "cargo_profile", "candidate_pool", "buffer_max_length", "memory_max_elements", "loop_bound", "c_link_mode", "prepare_timeout", "repair_max_functions", "repair_max_patches", "repair_rounds", "repair_test_timeout", "jobs", "fuzz_iters"):
         value = getattr(args, name, None)
         if value is not None:
             command.extend(["--" + name.replace("_", "-"), str(value)])
@@ -241,6 +241,8 @@ def project_run(args, runtime, out):
     if not getattr(args,'pbt_prefilter',True):command.append('--no-pbt-prefilter')
     if not getattr(args,'unbounded_induction',True):command.append('--no-unbounded-induction')
     if not getattr(args,'export_verus',True):command.append('--no-export-verus')
+    if not getattr(args,'adaptive_timeout',True):command.append('--no-adaptive-timeout')
+    if getattr(args,'proof_cache',False):command.append('--proof-cache')
     for name in ['prepare_build','fetch_dependencies','repair','authorize_source','api_stream','diagnose_unknown']:
         if getattr(args,name,False):command.append('--'+name.replace('_','-'))
     if args.no_default_features:
@@ -332,6 +334,15 @@ def main(argv=None):
     parser.add_argument("--no-unbounded-induction",dest="unbounded_induction",action="store_false")
     parser.add_argument("--export-verus",dest="export_verus",action="store_true",default=True)
     parser.add_argument("--no-export-verus",dest="export_verus",action="store_false")
+    parser.add_argument("--jobs",type=int,default=1)
+    parser.add_argument("--proof-cache",dest="proof_cache",action="store_true",default=False)
+    parser.add_argument("--no-proof-cache",dest="proof_cache",action="store_false")
+    parser.add_argument("--proof-cache-dir",type=Path,default=None)
+    parser.add_argument("--adaptive-timeout",dest="adaptive_timeout",action="store_true",default=True)
+    parser.add_argument("--no-adaptive-timeout",dest="adaptive_timeout",action="store_false")
+    parser.add_argument("--fuzz-harness",type=Path,default=None)
+    parser.add_argument("--fuzz-corpus",type=Path,default=None)
+    parser.add_argument("--fuzz-iters",type=int,default=4000)
     parser.add_argument("--memory-max-elements",type=int,choices=range(0,17),default=3)
     parser.add_argument("--loop-bound",type=int,choices=range(1,65),default=16)
     parser.add_argument("--cargo-manifest")

@@ -1,40 +1,19 @@
-Personal paths replaced by portable placeholders (`<WORK_ROOT>`). Original raw artifact hashes refer to raw artifacts on the test machine, not the redacted exports. The release manifest (`MANIFEST.json`) hashes the actual distributed files. Complete logical evidence for record and C linking examples is included; reproduce native binaries with the supplied sources/toolchains. Development/failing iterations are excluded from release claims.
+# Archived Verification & Evaluation Evidence
 
-## v1.4 Evaluation Evidence (`evidence/v1.4/`)
+All evaluation evidence in this repository is organized by release version. Real-repository benchmarks and synthetic suites are strictly separated, and personal host paths have been replaced with `<WORK_ROOT>`, `<HOME>`, and `<TMPDIR>` placeholders.
 
-Recorded on 30 November 2026 (`macOS-27.2.1-arm64`, Apple Clang 21.0.0, `rustc 1.98.1`, Python 3.12.14, `cvc5 1.3.1`):
+## v1.5 Evaluation Evidence (`evidence/v1.5/`)
 
-- [`evaluation_summary_v14.json`](v1.4/evaluation_summary_v14.json): Controlled head-to-head evaluation (`v1.0`, `v1.2`, `v1.3`, `v1.4`, plus `v1.4_nopbt` Tier-1 PBT ablation on Set E) across Set A (52 real C fns), Set B (188 real C fns), Set C (23 frozen synthetic v1.2 fns), Set D (27 frozen synthetic v1.3 fns), and Set E (26 new cross-paper RustAssure + VERT fns).
-- [`set_a_real3_comparison.csv`](v1.4/set_a_real3_comparison.csv), [`set_b_real9_comparison.csv`](v1.4/set_b_real9_comparison.csv), [`set_c_synth_v12_comparison.csv`](v1.4/set_c_synth_v12_comparison.csv), [`set_d_synth_v13_comparison.csv`](v1.4/set_d_synth_v13_comparison.csv), [`set_e_crosspaper_v14_comparison.csv`](v1.4/set_e_crosspaper_v14_comparison.csv): Per-set comparison tables (real and synthetic strictly separated).
-- [`repair_benchmark_v14.json`](v1.4/repair_benchmark_v14.json): Controlled comparison of `v1.3` single-round repair (`0` accepted) vs. `v1.4` iterative counterexample-guided repair (`3` fully validated repairs, `0` regressions) plus the `5/5` real `rustc` diagnostic auto-repair micro-benchmark (VERT Figs. 4–6).
-- [`soundness_audit_v14.json`](v1.4/soundness_audit_v14.json): 14-probe executable adversarial soundness audit (`14/14 PASS`, zero false proofs, independent SHA-256 + fresh `cvc5` SMT-LIB 2.6 replay including Set E `QF_ABV` induction queries and live Cargo C-string proof).
-- [`unknown_breakdown_v14.json`](v1.4/unknown_breakdown_v14.json): Exact cause breakdown for all `UNKNOWN` functions across Sets A–E.
-- [`regression-final.log`](v1.4/regression-final.log): Complete 346-test regression suite execution log (`Ran 346 tests in 838.223s`, `OK`).
-- [`generate_v14_pdf.py`](v1.4/generate_v14_pdf.py): Portable script that reproduces `docs/Verifier-Report.pdf` directly from `evidence/v1.4/`.
+Recorded on 30 November 2026 (`macOS-27.2.1-arm64`, 10 cores, Apple Clang 21.0.0, `rustc 1.98.1`, Python 3.12.14, `cvc5 1.3.1`), report published at [`docs/Verifier-Report.md`](../docs/Verifier-Report.md) and [`docs/Verifier-Report.pdf`](../docs/Verifier-Report.pdf):
 
-## v1.3 Evaluation Evidence (`evidence/v1.3/`)
+- [`diff_fuzz_benchmark_v15.json`](v1.5/diff_fuzz_benchmark_v15.json) & [`set_f_real_diff_fuzz_v15.csv`](v1.5/set_f_real_diff_fuzz_v15.csv): Set F real-world differential fuzzing across 7 frozen repositories (`bzip2`, `xxhash`, `quadtree`, `kd3`, `rect_pack_h`, `chtrie`, `lib2bit`) — `7/7 >= 80%` exact `llvm-cov` C line coverage (`92.13%` aggregate over 4,602 C lines, `73.92%` branch coverage), 1,785 deduplicated held-out tests, 498 real semantic mismatches caught on 100%-Cargo-test-passing LLM-transpiled crates, `+90` tests recovered via offline gated repair (`0` Cargo test regressions), and `3/3` controlled injected-defect trials.
+- [`evaluation_summary_v15.json`](v1.5/evaluation_summary_v15.json), [`perf_ablation_v15.json`](v1.5/perf_ablation_v15.json), & [`v14_vs_v15_comparison.csv`](v1.5/v14_vs_v15_comparison.csv): Controlled `v1.4` vs. `v1.5` cold parallel (`--jobs 4`) and warm cached (`--proof-cache`) formal SMT evaluation across Real Sets A–B (`3.50x–4.00x` cold, `41.2x` warm, `-40.3%` to `-42.9%` SMT solver time), Frozen Synthetic Sets C–E (`2.52x–4.06x` cold, `163x–531x` warm, `-50.3%` to `-62.1%` SMT solver time), and new Synthetic Set G (`v1.4: 2/18 -> v1.5: 11/18` proved, `18/18` exact ground truth, `0` false proofs).
+- [`soundness_audit_v15.json`](v1.5/soundness_audit_v15.json): 18-probe executable adversarial soundness audit (`18/18 PASS`, including v1.5 probes P15–P18 for fuzz/proof separation, `ProofCache` 1-byte invalidation, `realloc` UAF / `Box` leak rejection, and DeepSeek 3-gate rejection).
+- [`regression-final.log`](v1.5/regression-final.log): Complete 358-test regression suite execution log (`Ran 358 tests in 760.788s`, `OK`).
+- [`generate_v15_pdf.py`](v1.5/generate_v15_pdf.py): Portable script reproducing `docs/Verifier-Report.pdf` directly from `evidence/v1.5/`.
 
-Recorded on 25 November 2026 (`macOS-27.2.1-arm64`, Apple Clang 21.0.0, `rustc 1.98.1`, Python 3.12.14, `cvc5 1.3.1`), report archived under `docs/v1.3/`:
+## Historical Version Evidence
 
-- [`evaluation_summary_v13.json`](v1.3/evaluation_summary_v13.json): Controlled head-to-head evaluation (`v1.0`, `v1.2`, `v1.3`) across Set A (52 real C fns), Set B (188 real C fns), Set C (23 frozen synthetic v1.2 fns), and Set D (27 new synthetic v1.3 fns).
-- [`set_a_real3_comparison.csv`](v1.3/set_a_real3_comparison.csv), [`set_b_real9_comparison.csv`](v1.3/set_b_real9_comparison.csv), [`set_c_synth_v12_comparison.csv`](v1.3/set_c_synth_v12_comparison.csv), [`set_d_synth_v13_comparison.csv`](v1.3/set_d_synth_v13_comparison.csv): Per-set comparison tables (real and synthetic strictly separated).
-- [`soundness_audit_v13.json`](v1.3/soundness_audit_v13.json): 10-probe executable adversarial soundness audit (`10/10 PASS`, zero false proofs, independent SHA-256 + fresh `cvc5` SMT-LIB 2.6 replay).
-- [`unknown_breakdown_v13.json`](v1.3/unknown_breakdown_v13.json): Exact cause breakdown for all `UNKNOWN` functions across Sets A–D (`0` `unclassified_failure` in `v1.3`).
-- [`memory_summary_scaling.json`](v1.3/memory_summary_scaling.json): Pointer-mutating `smt_memory_template` scaling microbenchmark ($N \in \{1, 2, 4, 8\}$, `1.40x` speedup and `1,804 -> 60` term folding at $N=8$).
-- [`regression-final.log`](v1.3/regression-final.log): Complete 332-test regression suite execution log (`Ran 332 tests in 705.725s`, `OK`).
-- [`generate_v13_pdf.py`](v1.3/generate_v13_pdf.py): Portable script that reproduces `docs/Verifier-Report.pdf` directly from `evidence/v1.3/`.
-
-## v1.2 Evaluation Evidence (`evidence/v1.2/`)
-
-Recorded on 23 November 2026 (`macOS-27.2.1-arm64`, Apple Clang 21.0.0, `rustc 1.98.1`, Python 3.12.14, `cvc5 1.3.1`), report archived under `docs/v1.2/`:
-
-- [`evaluation_summary.json`](v1.2/evaluation_summary.json): Complete 5-way ablation (`v1.1`, `v1.2-base`, `v1.2-compositional`, `v1.2-memory`, `v1.2-full`) across Set A (52 C fns), Set B (188 C fns), and Set C (23 ground-truth C fns).
-- [`set_a_comparison.csv`](v1.2/set_a_comparison.csv), [`set_b_comparison.csv`](v1.2/set_b_comparison.csv), [`set_c_comparison.csv`](v1.2/set_c_comparison.csv): Per-set ablation summary tables.
-- [`unknown_breakdown.json`](v1.2/unknown_breakdown.json): Exact cause breakdown for all remaining `UNKNOWN` functions across Sets A, B, and C.
-- [`summary_reuse_timing.json`](v1.2/summary_reuse_timing.json): 5-trial compositional summary-reuse vs. CFG inlining solver scaling microbenchmark ($k \in \{2, 4, 6, 8\}$).
-- [`regression-final.log`](v1.2/regression-final.log): Complete 318-test regression suite execution log (`Ran 318 tests in 470.187s`, `OK`).
-- [`generate_v12_pdf.py`](v1.2/generate_v12_pdf.py): Script that generated `docs/v1.2/Verifier-Report.pdf` directly from the JSON artifacts above.
-
-## Historical Evidence (v0.7)
-
-An additional [publication validation](publication-check/README.md) records the 27 October 2026 self-test rerun from the prepared Git checkout. The original v0.7 release evaluation and report are dated 26 October 2026 and archived under `docs/v0.7/`.
+- **`evidence/v1.4/`** (archived report in `docs/v1.4/`): Controlled `v1.0`–`v1.4` evaluation across Sets A–E, Tier-1 PBT ablation (`-45.1%` Set E solver time), `v1.3` vs. `v1.4` iterative repair (`0 -> 3` accepted) + `5/5` `rustc` diagnostic repair, `14/14` soundness audit, and `346/346` regression log.
+- **`evidence/v1.3/`** (archived report in `docs/v1.3/`): Controlled `v1.0`–`v1.3` evaluation across Sets A–D, `smt_memory_template` scaling microbenchmark, `10/10` soundness audit, and `332/332` regression log.
+- **`evidence/v1.2/`** (archived report in `docs/v1.2/`): 5-way compositional/memory ablation across Sets A–C, summary-reuse timing microbenchmark, and `318/318` regression log.

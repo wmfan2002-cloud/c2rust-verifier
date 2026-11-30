@@ -1,0 +1,16 @@
+{
+  "name": "xxhash",
+  "category": "oss_fuzz_hashing",
+  "origin": "OSS-Fuzz & FuzzBench flagship library (xxHash v0.8.3, upstream fuzz/fuzzer.c extended)",
+  "c_sources": ["xxhash.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11", "-DXXH_STATIC_LINKING_ONLY", "-DXXH_VECTOR=XXH_SCALAR"],
+  "coverage_files": ["xxhash.h", "xxhash.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "xxhash",
+  "seed_dir": "seeds",
+  "fuzz_iters": 6000,
+  "max_len": 2048,
+  "max_corpus": 600
+}

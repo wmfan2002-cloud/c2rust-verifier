@@ -195,51 +195,100 @@ def run(args):
     contract = json.loads(args.contract.read_text()) if getattr(args,'contract',None) else None
     crate_config = None
     if (roots['rust']/'Cargo.toml').is_file() or getattr(args,'cargo_manifest',None):
-        crate_config={'manifest':getattr(args,'cargo_manifest',None) or 'Cargo.toml', 'package':getattr(args,'cargo_package',None), 'profile':getattr(args,'cargo_profile','release'), 'features':getattr(args,'cargo_feature',[]), 'no_default_features':getattr(args,'no_default_features',False)}
-    from .verify import verify_pair,_CALLEE_SUMMARIES_CTX,_ADVANCED_MEMORY_CTX,_PBT_PREFILTER_CTX,_UNBOUNDED_INDUCTION_CTX,_EXPORT_VERUS_CTX
+        crate_config={'manifest':getattr(args,'cargo_manifest',None) or 'Cargo.toml', 'package':getattr(args,'cargo_package',None), 'profile':getattr(args,'cargo_profile','release'), 'features':getattr(args,'cargo_feature',[]), 'no_default_features':getattr(args,'no_default_features',False), 'shared_target_dir': str((out / '_shared_cargo_target').resolve())}
+    from .verify import verify_pair,_CALLEE_SUMMARIES_CTX,_ADVANCED_MEMORY_CTX,_PBT_PREFILTER_CTX,_UNBOUNDED_INDUCTION_CTX,_EXPORT_VERUS_CTX,_JOBS_CTX,_ADAPTIVE_TIMEOUT_CTX
+    from .ownership_contracts import detect_relation as detect_ownership_relation
+    from .io_contracts import detect_relation as detect_io_relation
+    from .proof_cache import ProofCache, compute_tree_fingerprint
+    from .parallel import compute_dag_levels, run_parallel_map
+    import threading
     pbt_prefilter_enabled=getattr(args,'pbt_prefilter',True)
     unbounded_induction_enabled=getattr(args,'unbounded_induction',True)
     export_verus_enabled=getattr(args,'export_verus',True)
+    adaptive_timeout_enabled=getattr(args,'adaptive_timeout',True)
+    jobs=max(1,int(getattr(args,'jobs',1) or 1))
+    proof_cache_dir=getattr(args,'proof_cache_dir',None)
+    proof_cache_enabled=bool(getattr(args,'proof_cache',False) or proof_cache_dir is not None)
+    proof_cache=ProofCache(cache_dir=proof_cache_dir,enabled=proof_cache_enabled)
+    c_tree_fp=compute_tree_fingerprint(roots['c'],('.c','.h','.inc')) if proof_cache_enabled else ''
+    r_tree_fp=compute_tree_fingerprint(roots['rust'],('.rs',),('Cargo.toml','Cargo.lock')) if proof_cache_enabled else ''
+    # Optional v1.5 fuzzing-first repository-level differential fuzzing stage
+    diff_fuzz_report=None
+    fuzz_harness_dir=getattr(args,'fuzz_harness',None)
+    if fuzz_harness_dir is not None:
+        from .diff_fuzz import generate_heldout_corpus, evaluate_differential_fuzz
+        hdir=Path(fuzz_harness_dir).resolve()
+        hspec=json.loads((hdir/'harness.json').read_text(encoding='utf-8'))
+        fuzz_out=out/'differential-fuzz'
+        fuzz_corpus=getattr(args,'fuzz_corpus',None)
+        cov_info=None
+        if fuzz_corpus is None:
+            gen=generate_heldout_corpus(hspec,roots['c'],hdir,fuzz_out/'corpus',iters=int(getattr(args,'fuzz_iters',hspec.get('fuzz_iters',4000))),max_len=int(hspec.get('max_len',1024)),max_corpus=int(hspec.get('max_corpus',400)))
+            fuzz_corpus=Path(gen['frozen_corpus_dir'])
+            cov_info=gen['coverage']
+        diff_fuzz_report=evaluate_differential_fuzz(hspec,roots['c'],roots['rust'],hdir,Path(fuzz_corpus),fuzz_out/'eval',shared_target_dir=(out/'_shared_fuzz_target'),coverage_info=cov_info)
+        write(out/'differential-fuzz.json',diff_fuzz_report)
     # Never store credentials or arbitrary environment variables in run config.
-    write(out/'run-config.json',{'project':args.project,'llm_requested':args.llm,'model':args.model if args.llm else None,'k':args.k,'max_functions':args.max_functions,'max_checks':args.max_checks,'max_agent_calls':args.max_agent_calls,'rounds':args.rounds,'permutations':args.permutations,'c_flags':args.c_flag,'c_link_mode':link_mode,'record_contract_inference':records_enabled,'record_return_contract_inference':records_enabled,'plain_char_bitpattern_inference':char_enabled,'compositional_verification':compositional_enabled,'advanced_memory_verification':advanced_memory_enabled,'pbt_prefilter':pbt_prefilter_enabled,'unbounded_induction':unbounded_induction_enabled,'export_verus':export_verus_enabled,'string_slice_max_length':string_bound,'compile_commands_sha256':cbuild['sha256'] if cbuild else None,'timeout_s':args.timeout,'cargo':crate_config,'contract':contract,'candidate_pool':getattr(args,'candidate_pool',256),'buffer_max_length':buffer_bound,'memory_max_elements':memory_bound,'loop_bound':loop_bound,'correspondence_source':'independent inventories and indexed structural/interface retrieval; provenance optional','scheduling':'bottom-up call-graph topological order within signature tiers' if compositional_enabled else 'uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups'})
+    write(out/'run-config.json',{'project':args.project,'llm_requested':args.llm,'model':args.model if args.llm else None,'k':args.k,'max_functions':args.max_functions,'max_checks':args.max_checks,'max_agent_calls':args.max_agent_calls,'rounds':args.rounds,'permutations':args.permutations,'c_flags':args.c_flag,'c_link_mode':link_mode,'record_contract_inference':records_enabled,'record_return_contract_inference':records_enabled,'plain_char_bitpattern_inference':char_enabled,'compositional_verification':compositional_enabled,'advanced_memory_verification':advanced_memory_enabled,'pbt_prefilter':pbt_prefilter_enabled,'unbounded_induction':unbounded_induction_enabled,'export_verus':export_verus_enabled,'adaptive_timeout':adaptive_timeout_enabled,'jobs':jobs,'proof_cache_enabled':proof_cache_enabled,'fuzz_first':bool(fuzz_harness_dir),'string_slice_max_length':string_bound,'compile_commands_sha256':cbuild['sha256'] if cbuild else None,'timeout_s':args.timeout,'cargo':crate_config,'contract':contract,'candidate_pool':getattr(args,'candidate_pool',256),'buffer_max_length':buffer_bound,'memory_max_elements':memory_bound,'loop_bound':loop_bound,'correspondence_source':'independent inventories and indexed structural/interface retrieval; provenance optional','scheduling':'bottom-up call-graph topological order within signature tiers' if compositional_enabled else 'uncovered-region priority, then scalar signatures, then bounded-buffer signatures, then other signatures; source order within groups'})
+    state_lock=threading.Lock()
+    results_by_idx=[None]*len(ordered)
     for index,cf in enumerate(ordered):
-        row={'c_entry':identity(cf),'c_name':cf['name'],'c_region':ci.region(cf),'coverage_priority':priorities.get(identity(cf),0),'signature_preflight':support[identity(cf)],'status':'UNKNOWN','correspondence':'HYPOTHESIS','attempts':[],'agent_proposals':[]}
-        results.append(row)
-        if index>=args.max_functions or checks>=args.max_checks:
-            row['reason']='Explicit verification budget exhausted';continue
-        pool,retrieval=indexer.retrieve(cf,hints.get(identity(cf),[]),list(range(max(0,len(cf['params'])-4),len(cf['params'])+5)) if (memory_bound and memory_shape(cf)) or (string_bound and string_shape(cf)) else ([len(cf['params'])-1] if buffer_bound and c_shape(cf) else []));row['retrieval']=retrieval
+        results_by_idx[index]={'c_entry':identity(cf),'c_name':cf['name'],'c_region':ci.region(cf),'coverage_priority':priorities.get(identity(cf),0),'signature_preflight':support[identity(cf)],'status':'UNKNOWN','correspondence':'HYPOTHESIS','attempts':[],'agent_proposals':[]}
+        if index>=args.max_functions:
+            results_by_idx[index]['reason']='Explicit verification budget exhausted'
+
+    def _process_function(item):
+        nonlocal checks, agent_calls, verified_candidates
+        index, cf = item
+        row = results_by_idx[index]
+        with state_lock:
+            if checks>=args.max_checks:
+                row['reason']='Explicit verification budget exhausted'
+                return row, []
+        has_stream_shape = len(cf['params']) in (3, 5) and any('*' in p.get('type','') for p in cf['params'])
+        pool,retrieval=indexer.retrieve(cf,hints.get(identity(cf),[]),list(range(max(0,len(cf['params'])-4),len(cf['params'])+5)) if ((memory_bound and memory_shape(cf)) or (string_bound and string_shape(cf)) or has_stream_shape) else ([len(cf['params'])-1] if buffer_bound and c_shape(cf) else []));row['retrieval']=retrieval
         candidates=rank(cf,pool,args.k,hints.get(identity(cf),[]),c_index=ci,rust_index=ri);row['candidates']=candidates
         from .correspondence import decision
         row['matching_decision']=decision(candidates)
-        done=set();feedback=[];proved=[];proved_rids=set()
+        done=set();feedback=[];proved=[];proved_rids=set();new_summaries=[]
         for iteration in range(args.rounds):
             if iteration:
                 candidates=rank(cf,pool,min(len(pool),args.k*(iteration+1)),hints.get(identity(cf),[]),c_index=ci,rust_index=ri)
                 row.setdefault('expanded_candidate_rounds',[]).append(candidates)
             trials=[]
-            if config and agent_calls+2<=args.max_agent_calls:
-                try:
-                    agent_calls+=2
-                    config.task='difficult' if row['matching_decision']['status']=='ABSTAIN' else 'matching'
-                    relations={}
-                    if records_enabled:
-                        for candidate in candidates:
-                            rid=candidate['rust_id'];rf=rust[rid]
-                            options=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
-                            options+=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
-                            options+=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
-                            if advanced_memory_enabled:
-                                options+=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
-                            if options:relations[rid]=options
-                    proposal=propose(cf,c,r,candidates,config,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
-                    row['agent_proposals'].append(proposal)
-                    if proposal['status']=='proposed':trials.append((proposal['rust_entry'],proposal['argument_mapping'],'agent',proposal['rust_region']))
-                except Exception as exc:
-                    # Do not log provider HTTP bodies, keys, or arbitrary model text.
-                    row['agent_proposals'].append({'status':'uncertain','reason':type(exc).__name__+' during proposal/review'})
+            if config:
+                can_call=False
+                with state_lock:
+                    if agent_calls+2<=args.max_agent_calls:
+                        agent_calls+=2;can_call=True
+                if can_call:
+                    try:
+                        config.task='difficult' if row['matching_decision']['status']=='ABSTAIN' else 'matching'
+                        relations={}
+                        if records_enabled:
+                            for candidate in candidates:
+                                rid=candidate['rust_id'];rf=rust[rid]
+                                options=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                                options+=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
+                                options+=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
+                                if advanced_memory_enabled:
+                                    options+=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                                if options:relations[rid]=options
+                        proposal=propose(cf,c,r,candidates,config,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
+                        row['agent_proposals'].append(proposal)
+                        if proposal['status']=='proposed':trials.append((proposal['rust_entry'],proposal['argument_mapping'],'agent',proposal['rust_region']))
+                    except Exception as exc:
+                        row['agent_proposals'].append({'status':'uncertain','reason':type(exc).__name__+' during proposal/review'})
             for cand in candidates:
                 rf=rust[cand['rust_id']]
-                mappings=memory_proposals(cf,rf,memory_bound,args.permutations,loop_bound,advanced_memory=advanced_memory_enabled) if memory_bound else []
+                mappings=[]
+                if advanced_memory_enabled:
+                    own_rel=detect_ownership_relation(cf,rf)
+                    if own_rel is not None:mappings=[own_rel]
+                if not mappings and advanced_memory_enabled:
+                    io_rel=detect_io_relation(cf,rf)
+                    if io_rel is not None:mappings=[io_rel]
+                if not mappings and memory_bound:mappings=memory_proposals(cf,rf,memory_bound,args.permutations,loop_bound,advanced_memory=advanced_memory_enabled)
                 if not mappings and records_enabled:mappings=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                 if not mappings and records_enabled:
                     relation_diagnostics=[]
@@ -256,10 +305,10 @@ def run(args):
                 if not generated:
                     row.setdefault('relation_generation_diagnostics',[]).append({'rust_entry':identity(rf),'family':'all_enabled','evidence':[{'stage':'relation_generation','reason':'No relation emitted by enabled bounded generators; this is not evidence that no correspondence exists'}]})
                 for mapping in generated:trials.append((identity(rf),mapping,'bounded-search',ri.region(rf)['members']))
+            budget_hit=False
             for rid,mapping,origin,members in trials:
                 signature=json.dumps([rid,mapping],sort_keys=True)
                 if signature in done or rid in proved_rids:continue
-                if checks>=args.max_checks:break
                 done.add(signature)
                 try:
                     if isinstance(mapping,list):
@@ -280,33 +329,76 @@ def run(args):
                     elif mapping.get('kind')=='bounded_c_string_slice':
                         from .string_contracts import plan as preflight
                         preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='bounded_ownership':
+                        from .ownership_contracts import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
+                    elif mapping.get('kind')=='bounded_stream_io':
+                        from .io_contracts import plan as preflight
+                        preflight(cf,rust[rid],mapping,crate_config is not None)
                     elif mapping.get('kind')=='plain_char_bits':
                         from .char_contracts import plan as preflight
                         preflight(cf,rust[rid],mapping,crate_config is not None)
                 except (ValueError,TypeError,KeyError) as exc:
                     row.setdefault('rejected_relations',[]).append({'rust_entry':rid,'argument_mapping':mapping,'status':'UNKNOWN','reason':str(exc),'stage':'typed_relation_preflight'})
                     continue
-                checks+=1
-                attempt={'rust_entry':rid,'rust_region':members,'argument_mapping':mapping,'origin':origin,'artifact_directory':f'checks/{checks:05d}'}
+                with state_lock:
+                    if checks>=args.max_checks:
+                        budget_hit=True
+                        break
+                    checks+=1
+                    chk_id=checks
+                attempt={'rust_entry':rid,'rust_region':members,'argument_mapping':mapping,'origin':origin,'artifact_directory':f'checks/{chk_id:05d}'}
                 row['attempts'].append(attempt)
-                dep_info=summary_store.resolve_caller_dependencies(cf,rust[rid],c_graph,r_graph) if compositional_enabled else None
+                with state_lock:
+                    dep_info=summary_store.resolve_caller_dependencies(cf,rust[rid],c_graph,r_graph) if compositional_enabled else None
                 active_summaries=dep_info['verified_callee_summaries'] if dep_info else None
-                token=_CALLEE_SUMMARIES_CTX.set(active_summaries)
-                mem_token=_ADVANCED_MEMORY_CTX.set(advanced_memory_enabled)
-                pbt_token=_PBT_PREFILTER_CTX.set(pbt_prefilter_enabled)
-                ind_token=_UNBOUNDED_INDUCTION_CTX.set(unbounded_induction_enabled)
-                verus_token=_EXPORT_VERUS_CTX.set(export_verus_enabled)
-                try:
-                    outcome=verify_pair(cf,rust[rid],mapping,roots['c'],roots['rust'],out/attempt['artifact_directory'],timeout_s=args.timeout,c_flags=args.c_flag,crate_config=crate_config,contract=contract,scalar_loop_bound=loop_bound)
-                except Exception as exc:outcome={'status':'UNKNOWN','reason':type(exc).__name__+' in verification backend'}
-                finally:
-                    _EXPORT_VERUS_CTX.reset(verus_token)
-                    _UNBOUNDED_INDUCTION_CTX.reset(ind_token)
-                    _PBT_PREFILTER_CTX.reset(pbt_token)
-                    _ADVANCED_MEMORY_CTX.reset(mem_token)
-                    _CALLEE_SUMMARIES_CTX.reset(token)
+                cache_key=None
+                outcome=None
+                cached_summary=None
+                was_cache_miss=False
+                chk_elapsed=0.0
+                if proof_cache_enabled:
+                    cache_crate={k:v for k,v in (crate_config or {}).items() if k!='shared_target_dir'}
+                    cache_key=proof_cache.make_key(
+                        c_fingerprint=c_tree_fp,
+                        rust_fingerprint=r_tree_fp,
+                        entry={'c_entry':identity(cf),'rust_entry':rid,'mapping':mapping,'contract':contract},
+                        c_build_cfg={'c_flags':args.c_flag,'link_mode':link_mode},
+                        rust_build_cfg=cache_crate,
+                        callee_summaries=active_summaries,
+                        extra={'loop_bound':loop_bound,'advanced_memory':advanced_memory_enabled,'pbt_prefilter':pbt_prefilter_enabled,'unbounded_induction':unbounded_induction_enabled},
+                    )
+                    outcome,cached_summary=proof_cache.get_entry(cache_key)
+                    if outcome is not None:
+                        chk_dir=out/attempt['artifact_directory']
+                        chk_dir.mkdir(parents=True,exist_ok=True)
+                        outcome['artifacts']={'directory':str(chk_dir),'result':str(chk_dir/'result.json')}
+                        write(chk_dir/'result.json',outcome)
+                if outcome is None:
+                    was_cache_miss=True
+                    token=_CALLEE_SUMMARIES_CTX.set(active_summaries)
+                    mem_token=_ADVANCED_MEMORY_CTX.set(advanced_memory_enabled)
+                    pbt_token=_PBT_PREFILTER_CTX.set(pbt_prefilter_enabled)
+                    ind_token=_UNBOUNDED_INDUCTION_CTX.set(unbounded_induction_enabled)
+                    verus_token=_EXPORT_VERUS_CTX.set(export_verus_enabled)
+                    jobs_token=_JOBS_CTX.set(1 if jobs>1 else 1)
+                    adapt_token=_ADAPTIVE_TIMEOUT_CTX.set(adaptive_timeout_enabled)
+                    t_chk0=time.monotonic()
+                    try:
+                        outcome=verify_pair(cf,rust[rid],mapping,roots['c'],roots['rust'],out/attempt['artifact_directory'],timeout_s=args.timeout,c_flags=args.c_flag,crate_config=crate_config,contract=contract,scalar_loop_bound=loop_bound)
+                    except Exception as exc:outcome={'status':'UNKNOWN','reason':type(exc).__name__+' in verification backend'}
+                    finally:
+                        chk_elapsed=time.monotonic()-t_chk0
+                        _ADAPTIVE_TIMEOUT_CTX.reset(adapt_token)
+                        _JOBS_CTX.reset(jobs_token)
+                        _EXPORT_VERUS_CTX.reset(verus_token)
+                        _UNBOUNDED_INDUCTION_CTX.reset(ind_token)
+                        _PBT_PREFILTER_CTX.reset(pbt_token)
+                        _ADVANCED_MEMORY_CTX.reset(mem_token)
+                        _CALLEE_SUMMARIES_CTX.reset(token)
                 attempt['verification']=outcome
                 status=outcome.get('status','UNKNOWN')
+                summary_obj=None
                 if dep_info is not None:
                     ir_reuses=outcome.get('solver',{}).get('summary_reuses',[])
                     attempt['compositional']={
@@ -321,12 +413,18 @@ def run(args):
                         used_list=list(dep_info['verified_callee_summaries'])
                         attempt['compositional']['used_summaries']=[s['summary_id'] for s in used_list]
                         attempt['compositional']['composition_depth']=0 if not used_list else 1+max(int(s.get('composition_depth',0)) for s in used_list)
-                        try:
-                            summary_obj=build_function_summary(cf,rust[rid],mapping,outcome,out/attempt['artifact_directory'],used_summaries=used_list)
-                            summary_store.register(summary_obj)
+                        if not was_cache_miss and cached_summary is not None:
+                            summary_obj=dict(cached_summary)
+                            summary_obj['artifact_directory']=str(out/attempt['artifact_directory'])
+                            new_summaries.append(summary_obj)
                             attempt['compositional']['generated_summary_id']=summary_obj['summary_id']
-                        except ValueError:
-                            pass
+                        else:
+                            try:
+                                summary_obj=build_function_summary(cf,rust[rid],mapping,outcome,out/attempt['artifact_directory'],used_summaries=used_list)
+                                new_summaries.append(summary_obj)
+                                attempt['compositional']['generated_summary_id']=summary_obj['summary_id']
+                            except ValueError:
+                                pass
                     elif status=='UNKNOWN':
                         reason_text=str(outcome.get('reason',''))
                         if 'unverified callee dependency' in reason_text or dep_info['unverified_c_callees']:
@@ -335,9 +433,14 @@ def run(args):
                             attempt['compositional']['composition_failure']='callee_precondition_or_safety_unestablished'
                         elif dep_info['verified_callee_summaries']:
                             attempt['compositional']['composition_failure']='caller_verification_failed_with_valid_summaries'
+                if was_cache_miss and proof_cache_enabled and cache_key is not None:
+                    proof_cache.put(cache_key,outcome,chk_elapsed,summary=summary_obj)
                 feedback.append({'rust_entry':rid,'argument_mapping':mapping,'status':status,'reason':outcome.get('reason'),'counterexample':outcome.get('counterexample')})
-                if status=='PROVED_SCOPED':proved.append(attempt);proved_rids.add(rid);verified_candidates+=1
-            if proved or checks>=args.max_checks:break
+                if status=='PROVED_SCOPED':
+                    proved.append(attempt);proved_rids.add(rid)
+                    with state_lock:
+                        verified_candidates+=1
+            if proved or budget_hit:break
         if proved:
             row['status']='PROVED_SCOPED_CANDIDATE'
             row['correspondence']='AMBIGUOUS_VERIFIED_CANDIDATES' if len(proved)>1 else 'ONE_VERIFIED_CANDIDATE_WITHIN_BUDGET'
@@ -345,8 +448,29 @@ def run(args):
         elif any(a['verification'].get('status')=='DIFFERENT' for a in row['attempts']):
             row['status']='CANDIDATE_DIFFERENCES';row['reason']='Differences may mean a translation defect, wrong correspondence, or wrong argument relation; no automatic project refutation'
         else:row['reason']='No supported verified candidate within the search/build budgets'
-        write(out/'results.json',results)
         print(f"{cf['file']}:{cf['line']} {cf['name']}: {row['status']}",flush=True)
+        return row, new_summaries
+
+    active_items=[(i,cf) for i,cf in enumerate(ordered) if i<args.max_functions]
+    if jobs>1 and len(active_items)>1:
+        waves=compute_dag_levels(
+            active_items,
+            key_fn=lambda it: identity(it[1]),
+            deps_fn=lambda it: c_graph.edges.get(identity(it[1]), ()) if compositional_enabled else (),
+        )
+        for wave in waves:
+            wave_out=run_parallel_map(wave,_process_function,max_workers=jobs)
+            for _row, sums in wave_out:
+                for sobj in sums:
+                    summary_store.register(sobj)
+            write(out/'results.json',results_by_idx)
+    else:
+        for item in active_items:
+            _row, sums = _process_function(item)
+            for sobj in sums:
+                summary_store.register(sobj)
+            write(out/'results.json',results_by_idx)
+    results=results_by_idx
     integrity=all(hashes(original[k])==initial[k] and hashes(roots[k])==prepared[k] for k in roots)
     if not integrity:
         for row in results:
@@ -369,7 +493,7 @@ def run(args):
     from .feedback import build as build_feedback
     write(out/'transpiler-feedback.json',build_feedback(results,args.project))
     counts=dict(collections.Counter(x['status'] for x in results))
-    summary={'schema_version':2,'project':args.project,'c_functions':len(c),'rust_functions':len(r),'statuses':counts,'checks_attempted':checks,'verified_candidate_attempts':verified_candidates if integrity else 0,'agent_call_budget_debits':agent_calls,'source_integrity':integrity,'extraction_diagnostics':len(diagnostics),'rejected_provenance':rejected,'unmapped_coverage_regions':unmapped,'region_obligations_discharged':0,'whole_project_equivalence':'UNKNOWN','seconds':round(time.monotonic()-started,2),'scope':'Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof','toolchain_scope':'Recorded in per-check artifacts; original source trees snapshotted','llm_live_requested':args.llm}
+    summary={'schema_version':2,'project':args.project,'c_functions':len(c),'rust_functions':len(r),'statuses':counts,'checks_attempted':checks,'verified_candidate_attempts':verified_candidates if integrity else 0,'agent_call_budget_debits':agent_calls,'source_integrity':integrity,'extraction_diagnostics':len(diagnostics),'rejected_provenance':rejected,'unmapped_coverage_regions':unmapped,'region_obligations_discharged':0,'whole_project_equivalence':'UNKNOWN','seconds':round(time.monotonic()-started,2),'performance':{'jobs':jobs,'adaptive_timeout':adaptive_timeout_enabled,'proof_cache':proof_cache.stats()},'differential_fuzz':({k:v for k,v in diff_fuzz_report.items() if k!='failures'} if diff_fuzz_report is not None else None),'scope':'Candidate scalar and bounded typed memory-state checking on the compiled target; disjoint initialized regions and checked termination; no arbitrary heap or whole-repository proof','toolchain_scope':'Recorded in per-check artifacts; original source trees snapshotted','llm_live_requested':args.llm}
     write(out/'summary.json',summary)
     lines=['# Automatic region matching and verification','',f"Project: {args.project}",f"Inventory: {len(c)} C functions; {len(r)} Rust functions.",f"Results: {json.dumps(counts)}",f"Verification attempts: {checks}. Source integrity: {integrity}.",'','A scalar proof applies to the recorded candidate and argument relation. Correspondence confidence is not proof of intended translation identity. Different candidates can be mathematically equivalent. Candidate differences are not automatically translation defects.','', 'Helper closures describe structural regions; the verifier compiles complete original source and lets the optimizer handle helper restructuring. Arbitrary state relations and receiver/heap interfaces remain UNKNOWN.','', 'No uncovered caller region or whole project is marked verified. Source/build/agent failures and budget exclusions remain explicit.','', 'See results.json, extraction-diagnostics.json, source-manifest.json and checks/ for inspectable evidence.']
     (out/'REPORT.md').write_text('\n'.join(lines)+'\n')
@@ -470,6 +594,15 @@ def main(argv=None):
     p.add_argument('--no-unbounded-induction',dest='unbounded_induction',action='store_false',help='Disable unbounded relational loop induction')
     p.add_argument('--export-verus',dest='export_verus',action='store_true',default=True,help='Export unverified Verus proof-obligation scaffolds when checks hit loop_bound_cutoff (default)')
     p.add_argument('--no-export-verus',dest='export_verus',action='store_false',help='Disable automatic Verus proof-obligation scaffold export')
+    p.add_argument('--jobs',type=int,default=1,help='Parallel worker count for DAG-wave function verification (default: 1)')
+    p.add_argument('--proof-cache',dest='proof_cache',action='store_true',default=False,help='Enable SHA-256 content-addressed persistent proof caching')
+    p.add_argument('--no-proof-cache',dest='proof_cache',action='store_false',help='Disable persistent proof caching')
+    p.add_argument('--proof-cache-dir',type=Path,default=None,help='Explicit directory for persistent proof cache (implies --proof-cache)')
+    p.add_argument('--adaptive-timeout',dest='adaptive_timeout',action='store_true',default=True,help='Enable complexity-aware adaptive per-query SMT timeouts (default)')
+    p.add_argument('--no-adaptive-timeout',dest='adaptive_timeout',action='store_false',help='Disable adaptive SMT timeouts')
+    p.add_argument('--fuzz-harness',type=Path,default=None,help='Run fuzzing-first repository-level differential fuzzing using the specified harness directory')
+    p.add_argument('--fuzz-corpus',type=Path,default=None,help='Reuse an existing frozen held-out fuzz corpus directory (requires --fuzz-harness)')
+    p.add_argument('--fuzz-iters',type=int,default=4000,help='SanitizerCoverage corpus generation iterations when generating a new corpus')
     p.add_argument('--contract',type=Path)
     p.add_argument('--cargo-manifest');p.add_argument('--cargo-package');p.add_argument('--cargo-profile',default='release')
     p.add_argument('--cargo-feature',action='append',default=[]);p.add_argument('--no-default-features',action='store_true')

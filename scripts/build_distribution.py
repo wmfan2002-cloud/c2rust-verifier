@@ -7,7 +7,7 @@ from pathlib import Path
 
 def build(root):
     files = {}
-    for directory, pattern in [('automatch', '*.py'), ('tests', '*.py'),
+    for directory, pattern in [('automatch', '*'), ('tests', '*.py'),
                                ('scripts', '*.py'), ('examples', '*')]:
         for path in sorted((root / directory).rglob(pattern)):
             relative = path.relative_to(root)

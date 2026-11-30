@@ -1,9 +1,0 @@
-{
-  "counts": {
-    "replayed_candidate_difference": 4
-  },
-  "details": {
-    "replayed_candidate_difference": 4
-  },
-  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
-}

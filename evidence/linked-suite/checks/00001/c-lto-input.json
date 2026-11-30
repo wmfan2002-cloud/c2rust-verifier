@@ -1,9 +1,0 @@
-{
-  "library": "/Library/Developer/CommandLineTools/usr/lib/libLTO.dylib",
-  "inputs": [
-    "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00001/c-unit-000.bc",
-    "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00001/c-unit-001.bc"
-  ],
-  "output": "<WORKSPACE>/outputs/v07-evaluation/integration/linked-suite/verification/checks/00001/c-merged.bc",
-  "export": "_automatch_entry"
-}

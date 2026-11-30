@@ -1,0 +1,16 @@
+{
+  "name": "lib2bit",
+  "category": "binary_file_io_parser",
+  "origin": "C2Rust / frozen-development real repo (UCSC .2bit binary genomic file I/O)",
+  "c_sources": ["2bit.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["2bit.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "lib2bit_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 2000,
+  "max_len": 256,
+  "max_corpus": 250
+}

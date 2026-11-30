@@ -1,72 +1,98 @@
-# C2Rust Verifier (v1.4)
+# C2Rust Verifier (v1.5)
 
-Version 1.4 research release — **Sound C-String/Byte-Slice Contracts, Tiered PBT + Unbounded `QF_ABV` Loop Induction, and Counterexample-Guided Iterative Repair** over original C and Rust sources using LLVM IR and `cvc5`.
+Version 1.5 research release — **Fuzzing-First, SMT-Assisted Differential Verification and Gated Repair for Real-World C-to-Rust Transpilation** using ASan/UBSan SanitizerCoverage C oracles, LLVM IR, and `cvc5`.
 
-`PROVED_SCOPED`, `DIFFERENT`, and `UNKNOWN` remain strictly distinct. Individual function proofs do not establish whole-repository equivalence. Optional DeepSeek assistance remains available for matching, diagnosis, and isolated repair, and AI suggestions never count as formal verification evidence.
+`PROVED_SCOPED`, `DIFFERENT`, `UNKNOWN`, and `DIFFERENTIAL_FUZZ_PASS_UNPROVED` remain strictly distinct. Passing differential fuzzing **never** produces a formal equivalence proof (`formally_proved: false`). Individual function proofs do not establish whole-repository equivalence. Optional DeepSeek assistance remains strictly isolated behind formal, fuzz, and regression acceptance gates and never counts as formal evidence.
 
-## What's New in v1.4
+## What's New in v1.5
 
-Inspired by our comparative study of **RustAssure** (Bai & Palit, ASE 2025) and **VERT** (Yang et al., ASE 2025), v1.4 introduces four strictly sound verification and repair upgrades while preserving 100% of v1.0–v1.3 baselines. See [V1.4.md](V1.4.md), [V1.4_TECHNICAL_DESIGN.md](V1.4_TECHNICAL_DESIGN.md), and [V1.4_SOUNDNESS_AUDIT.md](V1.4_SOUNDNESS_AUDIT.md) for complete architecture, benchmark, and soundness documentation.
+See [V1.5.md](V1.5.md), [V1.5_TECHNICAL_DESIGN.md](V1.5_TECHNICAL_DESIGN.md), and [V1.5_SOUNDNESS_AUDIT.md](V1.5_SOUNDNESS_AUDIT.md) for full release notes, technical architecture, and the 18-probe adversarial soundness audit.
 
-1. **Bounded C-String & Mutable/Nullable Byte-Slice Contracts (`bounded_c_string_slice`)**:
-   - Verifies C `const char*` / `char*` / `void*` ↔ Rust `&str` / `&[u8]` / `&mut [u8]` / `Option<&mut [u8]>` / `Vec<u8>` across explicit length and nullable topologies (`len_0..max_length`, `null_byte_*`, `null_scalar_*`).
-   - Supports mixed scalar out-parameters (`u8next`), `Option<T>` ↔ `-1` sentinel returns (`brotli_parse_int`), interior `const char*` offset returns ↔ `&str`/`&[u8]` subslices (`scan_decimal`), and sound bounded C `string.h` builtins (`@strlen`, `@strcmp`, `@strncmp`, `@memcmp`, `@strchr`, `@memchr`, `@tolower`, `@toupper`) plus bounded symbolic-length `memcpy`/`memmove`/`memset` and LLVM 21 `llvm.experimental.memset.pattern`.
-   - Enforces NUL-termination and ASCII UTF-8 preconditions (`<= 0x7F`) in both `cvc5` SMT queries and inline self-verifying Rust adapters; unterminated strings or non-ASCII violations fail closed as `UNKNOWN`.
-2. **Tiered Verification, Unbounded `QF_ABV` Loop Induction & Verus Obligation Export**:
-   - **Tier-1 Safety-Gated Native PBT Pre-Filter (`--pbt-prefilter`)**: Runs ONLY AFTER `memory-safety.smt2` / `definedness.smt2` is formally proved `unsat`, so C undefined behavior (`use_after_free`, `double_free`, `uninitialized_read`, signed overflow) is never misclassified as `DIFFERENT`. Every PBT divergence writes `query-witness.smt2` and is independently confirmed `sat` in `cvc5`, cutting Set E solver time by **45.1%** (`43.40s → 23.84s`) with 100% identical verdicts.
-   - **Automated Unbounded `QF_ABV` Relational Loop Induction (`--unbounded-induction`)**: Automatically upgrades read-only single-array loops (`ht_hashkey`, `libtree_is_sorted`, `unbounded_xor`) from bounded extents to unbounded 64-bit array lengths (up to `9.22 × 10^18` bytes / `1.15 × 10^18` `i64` elements) via 3 independently replayed `unsat` `cvc5` `QF_ABV` queries (`induction-base.smt2`, `induction-step.smt2`, `induction-post.smt2`) + native ctypes validation on lengths `0..64`, failing closed on signed overflow UB (`add nsw`).
-   - **Automatic Verus Proof-Obligation Export (`--export-verus`)**: Emits `verus_obligation.rs` + `verus-obligation.json` explicitly tagged `UNVERIFIED_PROOF_OBLIGATION_SCAFFOLD` (`changes_verdict: false`) whenever a function hits `loop_bound_cutoff`.
-3. **Counterexample-Guided Iterative Repair & Deterministic `rustc` Diagnostic Repair**:
-   - Multi-round counterexample-guided repair (`--repair-rounds`, default 3) accumulating SMT counterexamples across rounds, promoting strictly improving partial patches, and adding deterministic `spurious_guard_unwrap` and `paired_operator_flip` patch families alongside strict fixed-contract proof + frozen C-oracle + `cargo test` + full `repository_recheck` acceptance gates.
-   - Span-scoped `rustc` diagnostic repair (`automatch/rustc_repair.py`) parsing modern `rustc` multiline `help:` diffs for mismatched delimiters, `E0384` missing `mut`, and `E0308` trailing semicolon / borrow / deref / cast mismatches (**5/5** real `rustc` cases auto-repaired and compiled cleanly).
-4. **LLVM 21 Sound IR Hardening**:
-   - Exact LLVM LangRef deferred-poison dataflow through `select` and `phi` (proving Clang 21 speculative `add nuw nsw` discarded by `select`, e.g. `u8fold`, while failing closed whenever poison reaches `ret`, `br`, `switch`, `store`, `load`, `div`, or `call`).
-   - Sound diverging panic-`invoke` block handling (treating `invoke ... to label %U unwind label %T` where both targets end in `unreachable` as safety obligations proved infeasible in `memory-safety.smt2`), `freeze` under guaranteed non-poison, and 2D/1D fixed-array GEPs.
+1. **Repository-Level Differential Fuzzing (`>= 80%` Exact C Line Coverage, Set F)**:
+   - Portable SanitizerCoverage (`trace-pc-guard`) + ASan/UBSan mutational fuzzer and 4-way differential evaluator (`automatch/vendor/sancov_fuzzer.c`, `automatch/fuzz_corpus.py`, `automatch/diff_fuzz.py`) using the original C implementation as behavioral oracle against a `std::panic::catch_unwind`-wrapped Rust `staticlib`.
+   - Evaluates SHA-256 deduplicated, immutable held-out corpora with exact target-filtered `llvm-cov` line & branch coverage (`92.13%` aggregate C line coverage across 7 real repositories including OSS-Fuzz/FuzzBench `bzip2` and `xxhash`, exposing **498 genuine semantic mismatches** across 4 LLM-transpiled crates passing **178/178** Cargo unit tests).
+2. **High-Performance Verification Stack (`3.5x–4.06x` Cold Speedup, `41x–1,125x` Warm Cached)**:
+   - Call-graph DAG-wave parallelization (`--jobs N`) preserving deterministic order and strict callee-before-caller summary registration barriers.
+   - SHA-256 content-addressed persistent proof cache (`--proof-cache`, `--proof-cache-dir`) keyed on C/Rust source trees, contracts, flags, callee `summary_id`s, checker digests, and tool versions; preserves compositional summaries across warm runs and invalidates on any 1-byte change.
+   - Per-project locked shared `CARGO_TARGET_DIR`, incremental `cvc5` `pre` stack reuse, sound 25 ms bounded UNSAT path pruning (`-40%` to `-62%` pure SMT solver time), and complexity-aware adaptive SMT timeouts (`--adaptive-timeout`).
+3. **Extended Heap, Ownership, Pointer-Difference & Deterministic Stream-I/O Verification (Set G)**:
+   - Sound bounded `realloc` / `__rust_realloc` with explicit use-after-realloc detection (`use_after_free`) and fail-closed `realloc(p, 0)`.
+   - `bounded_ownership` (`Box<T>`, `Option<Box<T>>`, internal `malloc`/`calloc`/`realloc`/`free` lifecycles) enforcing `check_no_heap_leak=True`.
+   - Same-allocation pointer subtraction (`sub (ptrtoint p2), (ptrtoint p1)` strictly within a single allocation; cross-allocation fails closed).
+   - `bounded_stream_io` (`std::io::Cursor<&[u8]>` and `(&[u8], &mut usize)` with optional mutable output slice) proving return code, cursor position, EOF, and written bytes across symbolic inputs and initial positions.
+4. **Fuzzing-First, SMT-Assisted & DeepSeek-Ready Gated Repair (`automatch/fuzz_repair.py`)**:
+   - Runs strictly on isolated sandbox copies (never mutating original C or Rust trees); rejects patches outside non-test library source; enforces `cargo test --offline` zero-regression, frozen held-out differential fuzz zero-regression with strict pass-count gain, and formal SMT `PROVED_SCOPED` whenever a formal contract applies.
+   - Autonomous offline repair recovered **+90 held-out tests** on Set F (`chtrie` `66.4% -> 92.8%`, `kd3` `31.9% -> 41.4%`) with zero Cargo test regressions.
 
-## Setup and Offline Verification
+## Setup and Usage
 
-Requires Python 3.11+ (3.12 tested), `cvc5==1.3.1`, Clang, and Rust/Cargo. Populate Cargo's dependency cache before offline builds.
+Requires Python 3.11+ (3.12 tested), `cvc5==1.3.1`, Clang (with `llvm-profdata`/`llvm-cov` for differential fuzzing), and Rust/Cargo.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install cvc5==1.3.1
+
+# Formal SMT verification with v1.5 parallel + cache + adaptive timeout stack
 .venv/bin/python -m automatch.pipeline --project example \
   --c-root /path/to/c --rust-root /path/to/rust-crate \
   --out /path/to/fresh-results --max-checks 120 --timeout 60 \
+  --jobs 4 --proof-cache --adaptive-timeout \
   --compositional --advanced-memory --pbt-prefilter \
   --unbounded-induction --export-verus
+
+# Optional: run fuzzing-first repository-level differential fuzzing stage first
+.venv/bin/python -m automatch.pipeline --project bzip2 \
+  --c-root /path/to/bzip2/c --rust-root /path/to/bzip2/rust \
+  --fuzz-harness benchmarks/v15-fuzz-repos/bzip2 --fuzz-iters 4000 \
+  --out /path/to/bzip2-v15-results --jobs 4 --proof-cache
 ```
 
-Use `--no-pbt-prefilter`, `--no-unbounded-induction`, `--no-export-verus`, `--no-compositional`, or `--no-advanced-memory` to run controlled ablations. Use a new output directory outside both input trees.
+## Controlled Quantitative Evaluation (`v1.4` vs. `v1.5`)
 
-## Controlled Quantitative Evaluation (`v1.0` vs. `v1.2` vs. `v1.3` vs. `v1.4`)
+Real-repository benchmarks (Sets A, B, F) and synthetic suites (Sets C, D, E, G) are strictly separated and evaluated under identical frozen denominators (`k=3, rounds=1, permutations=2, timeout=60s, loop_bound=16`; `memory_max_elements=1` on Sets A–D; `3/3` on Set E; `0` false proofs everywhere):
 
-Real-repository and synthetic benchmarks are strictly separated and evaluated under identical per-set budgets (`k=3, rounds=1, permutations=2, timeout=60s, loop_bound=16`; `memory_max_elements=1` on frozen Sets A–D; `memory_max_elements=3, buffer_max_length=3` on Set E):
+### 1. Real-Repository Differential Fuzzing (Set F — 7 Frozen Real Repos, `>= 80%` C Line Coverage)
 
-| Benchmark Set | Denominator | `v1.0` | `v1.2` | `v1.3` | **`v1.4`** | False Proofs (`v1.0` / `v1.2` / `v1.3` / `v1.4`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Set A (Real 3-Repo)** (`chtrie`, `kd3`, `lib2bit`) | 52 C fns | `7/52` (`13.5%`) | `11/52` (`21.2%`) | `11/52` (`21.2%`) | **`11/52` (`21.2%`)** (`-12.3%` solver time) | `0 / 0 / 0 / 0` |
-| **Set B (Real 9-Repo Corpus)** | 188 C fns | `12/188` (`6.4%`) | `22/188` (`11.7%`) | `26/188` (`13.8%`) | **`26/188` (`13.8%`)** (`0` reg., `34` PBT hits) | `0 / 0 / 0 / 0` |
-| **Set C (Synthetic Frozen v1.2 Suite)** | 23 C fns | `7/23`* (`30.4%`) | `15/23` (`65.2%`) | `15/23` (`65.2%`) | **`15/23` (`65.2%`)** (`23/23` exact GT) | **`2 / 0 / 0 / 0`** |
-| **Set D (Synthetic Frozen v1.3 Suite)** | 27 C fns | `1/27`* (`3.7%`) | `6/27`* (`22.2%`) | `17/27` (`63.0%`) | **`17/27` (`63.0%`)** (`26/27` GT) | **`1 / 1 / 0 / 0`** |
-| **Set E (Cross-Paper RustAssure + VERT)** | 26 C fns | `5/26` (`19.2%`) | `5/26` (`19.2%`) | `7/26` (`26.9%`) | **`17/26` (`65.4%`; `26/26` exact GT)** | `0 / 0 / 0 / 0` |
+| Repository | C Line Cov | Branch Cov | Frozen Tests | Baseline Pass | Post-Repair Pass | Mismatches (Base) | Eval (s) | Verdict (`formally_proved`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`bzip2`** (OSS-Fuzz) | `92.90%` (`1989/2141`) | `76.24%` | `400` | `400/400` (`100.0%`) | `400/400` (`100.0%`) | `0` | `1.063` | `DIFFERENTIAL_FUZZ_PASS_UNPROVED` (`false`) |
+| **`xxhash`** (OSS-Fuzz) | `90.28%` (`1115/1235`) | `62.28%` | `250` | `250/250` (`100.0%`) | `250/250` (`100.0%`) | `0` | `0.014` | `DIFFERENTIAL_FUZZ_PASS_UNPROVED` (`false`) |
+| **`quadtree`** | `93.90%` (`200/213`) | `76.79%` | `250` | `250/250` (`100.0%`) | `250/250` (`100.0%`) | `0` | `0.012` | `DIFFERENTIAL_FUZZ_PASS_UNPROVED` (`false`) |
+| **`kd3`** (87/87 Cargo) | `100.00%` (`221/221`) | `79.07%` | `251` | `80/251` (`31.9%`) | **`104/251` (`41.4%`, `+24`)** | `171` | `0.018` | `DIFFERENTIAL_FUZZ_MISMATCH` (`false`) |
+| **`rect_pack_h`** (33/33) | `97.78%` (`176/180`) | `94.87%` | `250` | `114/250` (`45.6%`) | `114/250` (`45.6%`) | `136` | `0.017` | `DIFFERENTIAL_FUZZ_MISMATCH` (`false`) |
+| **`chtrie`** (21/21 Cargo) | `89.89%` (`80/89`) | `89.36%` | `250` | `166/250` (`66.4%`) | **`232/250` (`92.8%`, `+66`)** | `84` | `0.012` | `DIFFERENTIAL_FUZZ_MISMATCH` (`false`) |
+| **`lib2bit`** (37/37 Cargo) | `87.76%` (`459/523`) | `64.78%` | `134` | `27/134` (`20.2%`) | `27/134` (`20.2%`) | `107` | `0.026` | `DIFFERENTIAL_FUZZ_MISMATCH` (`false`) |
+| **Total (7 Real Repos)** | **`92.13%` (`4240/4602`)** | **`73.92%`** | **`1,785`** | **`1,287/1,785` (`72.10%`)** | **`1,377/1,785` (`77.14%`, `+90`)** | **`498`** | **`1.162`** | **`0/7` Formal Proof (by design)** |
 
-## Reproduce Tests, Benchmarks, and Soundness Audit
+### 2. Formal SMT Verification & Performance Ablation (`v1.4` Serial vs. `v1.5` Cold `--jobs 4` vs. Warm `--proof-cache`)
+
+| Benchmark Set | Kind | Proved (`v1.4` → `v1.5`) | False Proofs | Solver Time (`v1.4` → `v1.5`) | Wall Time `v1.4` | Wall `v1.5` Cold (`--jobs 4`) | Wall `v1.5` Warm Cache |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Set A (Real 3-Repo, 52 fns)** | Real | `11/52` → **`11/52`** | `0` | `8.43s` → **`5.04s` (`-40.3%`)** | `244.06s` | **`60.94s` (`4.00x`)** | **`5.93s` (`41.2x`)** |
+| **Set B (Real 9-Repo, 188 fns)** | Real | `26/188` → **`26/188`** | `0` | `24.55s` → **`14.02s` (`-42.9%`)** | `918.83s` | **`262.88s` (`3.50x`)** | — |
+| **Set C (v1.2 Suite, 23 fns)** | Synth | `15/23` → **`15/23`** (`23/23` GT) | `0` | `1.64s` → **`0.81s` (`-50.5%`)** | `136.82s` | **`54.22s` (`2.52x`)** | **`0.39s` (`350.8x`)** |
+| **Set D (v1.3 Suite, 27 fns)** | Synth | `17/27` → **`17/27`** (`26/27` GT) | `0` | `5.08s` → **`2.52s` (`-50.3%`)** | `253.90s` | **`91.17s` (`2.78x`)** | **`1.56s` (`162.8x`)** |
+| **Set E (v1.4 Suite, 26 fns)** | Synth | `17/26` → **`17/26`** (`26/26` GT) | `0` | `23.84s` → **`9.04s` (`-62.1%`)** | `461.62s` | **`113.74s` (`4.06x`)** | **`0.87s` (`530.6x`)** |
+| **Set G (v1.5 Ext., 18 fns)** | Synth | `2/18` → **`11/18` (`18/18` GT)** | `0` | `0.21s` → `0.67s` (11 proved) | `56.24s`* (`j1`) | **`14.20s` (`3.96x`)** | **`0.05s` (`1,125x`)** |
+
+\*Set G speedup compares `v1.5 --jobs 1` (`56.24s`) against `--jobs 4` (`14.20s`) and `--proof-cache` (`0.05s`), because frozen `v1.4` (`34.72s`) cannot verify 15 of the 18 Set G contracts.
+
+## Reproduce Tests, Soundness Audit, Fuzz Benchmarks, and Formal Evaluation
 
 ```sh
-# Run complete regression and v1.4 test suite (346 tests)
+# 1. Run complete regression & v1.5 test suite (358 tests, 0 skips)
 .venv/bin/python -m unittest discover -s tests -v
 
-# Run 14-probe executable adversarial soundness audit
-.venv/bin/python scripts/soundness_audit_v14.py
+# 2. Run 18-probe executable adversarial soundness audit
+.venv/bin/python scripts/soundness_audit_v15.py
 
-# Run controlled v1.0 vs v1.2 vs v1.3 vs v1.4 benchmark evaluation + PBT ablation
-.venv/bin/python scripts/evaluate_v14.py --sets set_e set_d set_c set_b --pbt-ablation
+# 3. Run Set F real-world differential fuzzing (>=80% C line coverage) + offline repair + injected trials
+.venv/bin/python scripts/benchmark_diff_fuzz_v15.py --out /path/to/fuzz-out
 
-# Run v1.3 vs v1.4 iterative repair and rustc diagnostic repair benchmark
-.venv/bin/python scripts/benchmark_repair_v14.py
+# 4. Run controlled v1.4 vs v1.5 formal evaluation & performance ablation (Sets A-E & G)
+.venv/bin/python scripts/evaluate_v15.py --jobs 4 --out /path/to/eval-out
 
-# Verify standalone single-file distribution (v1.4.0)
+# 5. Verify standalone single-file distribution (v1.5.0)
 .venv/bin/python scripts/build_distribution.py --out c2rust_verifier.py --check
 .venv/bin/python c2rust_verifier.py --check-env
 ```

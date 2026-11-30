@@ -1,0 +1,16 @@
+{
+  "name": "chtrie",
+  "category": "heap_data_structure",
+  "origin": "C2Rust / frozen-development real repo (Coordinate Hash Trie)",
+  "c_sources": ["src/chtrie.c"],
+  "c_includes": ["src"],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["chtrie.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "chtrie_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 6000,
+  "max_len": 256,
+  "max_corpus": 600
+}
