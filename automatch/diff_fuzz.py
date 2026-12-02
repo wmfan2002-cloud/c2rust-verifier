@@ -37,6 +37,7 @@ def _build_rust_bridge_staticlib(
     build_dir: Path,
     shared_target_dir: Path | None = None,
     timeout_s: float = 180.0,
+    instrument_coverage: bool = False,
 ) -> Path:
     """Compile a thin wrapper Cargo crate producing a staticlib exposing `diff_rust_candidate`."""
     wrapper_dir = build_dir / "rust_bridge_crate"
@@ -46,6 +47,7 @@ def _build_rust_bridge_staticlib(
     src_dir.mkdir(parents=True, exist_ok=True)
 
     # Read target crate package name from its Cargo.toml if needed
+    opt_lvl = 1 if instrument_coverage else 2
     cargo_toml = (
         '[package]\n'
         'name = "automatch_diff_bridge"\n'
@@ -57,7 +59,7 @@ def _build_rust_bridge_staticlib(
         '[dependencies]\n'
         f'{crate_name} = {{ path = {json.dumps(str(rust_root.resolve()))} }}\n\n'
         '[profile.release]\n'
-        'opt-level = 2\n'
+        f'opt-level = {opt_lvl}\n'
         'panic = "unwind"\n'
     )
     (wrapper_dir / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
@@ -78,7 +80,11 @@ def _build_rust_bridge_staticlib(
         "--target-dir",
         str(tgt_dir),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+    env = dict(os.environ)
+    if instrument_coverage:
+        existing_flags = env.get("RUSTFLAGS", "").strip()
+        env["RUSTFLAGS"] = (existing_flags + " -C instrument-coverage").strip()
+    proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout_s)
     (build_dir / "rust-bridge-build.log").write_text(proc.stdout + "\n" + proc.stderr, encoding="utf-8")
     if proc.returncode != 0:
         raise RuntimeError(f"Rust differential bridge build failed (rc={proc.returncode}): {proc.stderr[-800:]}")
@@ -98,6 +104,7 @@ def _compile_c_runner(
     mode: str,
     rust_staticlib: Path | None = None,
     log_path: Path | None = None,
+    extra_link_args: list[str] | None = None,
 ) -> Path:
     """Compile a fuzz/cov/diff executable using Apple/LLVM Clang."""
     cmd = ["clang", "-O2", "-g"]
@@ -110,6 +117,9 @@ def _compile_c_runner(
         # Differential evaluation runs C oracle with UBSan + Rust staticlib cleanly
         # Note: ASan on C + Rust staticlib works cleanly on macOS when clang links ASan runtime!
         cmd += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+    elif mode == "rust_sbfl":
+        # Rust coverage-instrumented diff runner (no clang ASan/coverage to avoid runtime symbol clashes)
+        cmd = ["clang", "-O1", "-g"]
     else:
         raise ValueError(f"unknown compile mode: {mode}")
 
@@ -123,6 +133,8 @@ def _compile_c_runner(
 
     if rust_staticlib is not None:
         cmd.append(str(rust_staticlib))
+        if extra_link_args:
+            cmd.extend(extra_link_args)
         # Standard system libraries needed by Rust std on macOS/Linux
         if os.uname().sysname == "Darwin":
             cmd.extend(["-lpthread", "-ldl", "-lm", "-liconv"])
@@ -149,6 +161,7 @@ def generate_heldout_corpus(
     max_len: int = 4096,
     max_corpus: int = 1200,
     rng_seed: int = 0xC257F02215,
+    exclude_sha256: set[str] | None = None,
 ) -> dict:
     """Generate, deduplicate, freeze, and measure llvm-cov line/branch coverage of a held-out C-oracle corpus."""
     t0 = time.monotonic()
@@ -209,6 +222,7 @@ def generate_heldout_corpus(
             "rng_seed": rng_seed,
             "gen_stats": gen_stats,
         },
+        exclude_sha256=exclude_sha256,
     )
 
     # 4. Measure exact llvm-cov line & branch coverage strictly on target repo C files
@@ -251,6 +265,7 @@ def evaluate_differential_fuzz(
     shared_target_dir: Path | None = None,
     coverage_info: dict | None = None,
     timeout_s: float = 180.0,
+    per_test_out: Path | None = None,
 ) -> dict:
     """Evaluate a Rust repository against the original C oracle on a fixed, frozen held-out fuzz corpus."""
     t0 = time.monotonic()
@@ -292,13 +307,18 @@ def evaluate_differential_fuzz(
     eval_json = out_dir / "diff_eval_raw.json"
     env = dict(os.environ)
     env["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=0:handle_segv=0:handle_sigbus=0:handle_sigfpe=0"
+    run_cmd = [
+        str(diff_bin),
+        "--eval-corpus", str(frozen_corpus_dir),
+        "--out", str(eval_json),
+        "--mismatch-dir", str(mismatch_dir),
+    ]
+    if per_test_out is not None:
+        per_test_out = Path(per_test_out).resolve()
+        per_test_out.parent.mkdir(parents=True, exist_ok=True)
+        run_cmd.extend(["--per-test-out", str(per_test_out)])
     proc = subprocess.run(
-        [
-            str(diff_bin),
-            "--eval-corpus", str(frozen_corpus_dir),
-            "--out", str(eval_json),
-            "--mismatch-dir", str(mismatch_dir),
-        ],
+        run_cmd,
         env=env,
         capture_output=True,
         text=True,
@@ -358,6 +378,136 @@ def evaluate_differential_fuzz(
         "total_seconds": round(time.monotonic() - t0, 3),
         "failures": raw.get("failures", []),
         "mismatch_dir": str(mismatch_dir),
+        "per_test_path": str(per_test_out) if per_test_out is not None and per_test_out.is_file() else None,
     }
     (out_dir / "differential-fuzz-result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
+
+
+def generate_disjoint_fuzz_splits(
+    harness_spec: dict,
+    c_root: Path,
+    harness_dir: Path,
+    out_dir: Path,
+    *,
+    val_iters: int = 3000,
+    eval_iters: int = 5000,
+    max_len: int = 512,
+    val_max_corpus: int = 200,
+    eval_max_corpus: int = 300,
+    val_rng_seed: int = 0x51A1D001,
+    eval_rng_seed: int = 0xE7A10002,
+) -> dict:
+    """Generate two strictly disjoint frozen fuzz corpora:
+
+    1. `repair_val`: Used exclusively for fault localization, trace feedback, and
+       repair-loop validation gates.
+    2. `eval_holdout`: Generated with an independent RNG seed and explicitly
+       excluding every SHA-256 present in `repair_val` (`overlap_count == 0`),
+       reserved strictly for final unbiased evaluation.
+    """
+    if val_rng_seed == eval_rng_seed:
+        raise ValueError("val_rng_seed and eval_rng_seed must differ")
+    out_dir = Path(out_dir).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    val_rep = generate_heldout_corpus(
+        harness_spec, c_root, harness_dir, out_dir / "repair_val",
+        iters=val_iters, max_len=max_len, max_corpus=val_max_corpus,
+        rng_seed=val_rng_seed,
+    )
+    val_manifest = json.loads(Path(val_rep["manifest_path"]).read_text(encoding="utf-8"))
+    val_hashes = {item["sha256"] for item in val_manifest["files"]}
+
+    eval_rep = generate_heldout_corpus(
+        harness_spec, c_root, harness_dir, out_dir / "eval_holdout",
+        iters=eval_iters, max_len=max_len, max_corpus=eval_max_corpus,
+        rng_seed=eval_rng_seed,
+        exclude_sha256=val_hashes,
+    )
+    eval_manifest = json.loads(Path(eval_rep["manifest_path"]).read_text(encoding="utf-8"))
+    eval_hashes = {item["sha256"] for item in eval_manifest["files"]}
+    overlap = len(val_hashes & eval_hashes)
+    if overlap != 0:
+        raise RuntimeError(f"disjointness invariant violated: overlap={overlap}")
+
+    split_info = {
+        "schema_version": 1,
+        "repo": harness_spec["name"],
+        "disjoint_verified": True,
+        "overlap_count": overlap,
+        "excluded_overlap_during_freeze": eval_manifest.get("excluded_overlap_count", 0),
+        "repair_val": val_rep,
+        "eval_holdout": eval_rep,
+    }
+    (out_dir / "disjoint-splits-manifest.json").write_text(
+        json.dumps(split_info, indent=2) + "\n", encoding="utf-8"
+    )
+    return split_info
+
+
+def resolve_rust_llvm_tools() -> dict[str, Path] | None:
+    """Locate rustc's matching llvm-profdata, llvm-cov, and libprofiler_builtins rlib."""
+    try:
+        sysroot = subprocess.run(
+            ["rustc", "--print", "sysroot"], capture_output=True, text=True, check=True, timeout=15
+        ).stdout.strip()
+        vv = subprocess.run(
+            ["rustc", "-vV"], capture_output=True, text=True, check=True, timeout=15
+        ).stdout
+        host = ""
+        for line in vv.splitlines():
+            if line.startswith("host:"):
+                host = line.split(":", 1)[1].strip()
+                break
+        if not sysroot or not host:
+            return None
+        base = Path(sysroot) / "lib" / "rustlib" / host
+        profdata = base / "bin" / "llvm-profdata"
+        cov = base / "bin" / "llvm-cov"
+        rlibs = sorted((base / "lib").glob("libprofiler_builtins-*.rlib"))
+        if profdata.is_file() and cov.is_file() and rlibs:
+            return {"llvm_profdata": profdata, "llvm_cov": cov, "profiler_rlib": rlibs[0]}
+    except Exception:
+        return None
+    return None
+
+
+def build_rust_sbfl_runner(
+    harness_spec: dict,
+    c_root: Path,
+    rust_root: Path,
+    harness_dir: Path,
+    build_dir: Path,
+    shared_target_dir: Path | None = None,
+    timeout_s: float = 180.0,
+) -> tuple[Path, dict[str, Path]] | tuple[None, None]:
+    """Build a Rust `-C instrument-coverage` differential runner for exact Rust SBFL."""
+    tools = resolve_rust_llvm_tools()
+    if tools is None:
+        return None, None
+    build_dir = Path(build_dir).resolve()
+    build_dir.mkdir(parents=True, exist_ok=True)
+    c_root = Path(c_root).resolve()
+    rust_root = Path(rust_root).resolve()
+    c_sources = [c_root / rel for rel in harness_spec["c_sources"]]
+    c_includes = [c_root / rel for rel in harness_spec.get("c_includes", ["."])] + [Path(harness_dir)]
+    c_flags = list(harness_spec.get("c_flags", []))
+    c_harness = Path(harness_dir) / harness_spec["c_harness"]
+    rust_bridge = Path(harness_dir) / harness_spec["rust_bridge"]
+    crate_name = harness_spec["rust_crate_name"]
+
+    sbfl_tgt = (shared_target_dir / "sbfl_cov_target") if shared_target_dir is not None else (build_dir / "sbfl_tgt")
+    staticlib = _build_rust_bridge_staticlib(
+        rust_root, rust_bridge, crate_name, build_dir,
+        shared_target_dir=sbfl_tgt, timeout_s=timeout_s,
+        instrument_coverage=True,
+    )
+    runner = _compile_c_runner(
+        c_sources, c_harness, c_includes, c_flags,
+        build_dir / "rust_sbfl_runner", mode="rust_sbfl",
+        rust_staticlib=staticlib,
+        log_path=build_dir / "rust_sbfl_runner.log",
+        extra_link_args=[str(tools["profiler_rlib"])],
+    )
+    return runner, tools

@@ -149,6 +149,13 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
         has_native_oracle = (ptr_count == len(spec.get('memory_allocations', []))) and not spec.get('byte_constraints') and not spec.get('heap_graph')
         if not has_native_oracle and oracle_dir == check:
             raise ValueError('repair native oracle does not support this pointer contract')
+        build_cfg = original.get('build_configuration') or (
+            json.loads((oracle_dir / 'result.json').read_text()).get('build_configuration', {})
+            if (oracle_dir / 'result.json').is_file() else {}
+        )
+        cargo_cfg = {k: v for k, v in build_cfg.get('cargo', {}).items() if k in ['manifest', 'package', 'profile', 'features', 'no_default_features']}
+        if not cargo_cfg and (rroot / 'Cargo.toml').is_file():
+            cargo_cfg = {'manifest': 'Cargo.toml', 'profile': 'release'}
         fixed_contract=original['observation_contract']
         expected=None; before=None; testvectors=[]
         def native(library,label,folder):
@@ -209,9 +216,12 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
             if llm_config is not None:
                 from .semantic_agent import repair_proposals,diagnose
                 from .llm import LLMError
-                try:
-                    if round_idx==0:
+                if round_idx==0:
+                    try:
                         result['agent_diagnosis']=diagnose(original,llm_config)
+                    except (LLMError,ValueError) as exc:
+                        result['agent_diagnosis_skipped']={'reason':str(exc)}
+                try:
                     proposals=repair_proposals(
                         cf,targets,current_root,counterexample_history[-1],fixed_contract,llm_config,
                         min(remaining_budget, max(2, remaining_budget)),
@@ -256,8 +266,8 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
                         break
                     attempt_vdir = ver_dir if compile_try==0 else folder/f'verification-rustc-fix-{compile_try}'
                     proof=verify_pair(cf,fresh,mapping,croot,root,attempt_vdir,timeout_s=timeout,
-                                      c_flags=original.get('build_configuration',{}).get('c_flags',[])[len(cf.get('compile_flags',[])):],
-                                      crate_config={k:v for k,v in original.get('build_configuration',{}).get('cargo',{}).items() if k in ['manifest','package','profile','features','no_default_features']},
+                                      c_flags=build_cfg.get('c_flags',[])[len(cf.get('compile_flags',[])):],
+                                      crate_config=cargo_cfg,
                                       contract={k:fixed_contract[k] for k in ['schema_version','inputs','observations','memory','termination']} if isinstance(mapping,list) else None)
                     ver_dir=attempt_vdir
                     if proof['status']=='UNKNOWN' and any(tok in str(proof.get('reason','')).lower() for tok in ('build failed', 'cargo build failed')):
@@ -343,6 +353,8 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
                 break
 
         result['counterexamples_collected']=len(counterexample_history)
+        if llm_config is not None and getattr(llm_config, '_client', None) is not None:
+            result['llm_usage']=llm_config._client.usage_summary()
     except (OSError,ValueError,TypeError,KeyError) as exc:result['reason']=str(exc)
     return save()
 

@@ -1,0 +1,7 @@
+repo,category,c_line_cov_pct,c_branch_cov_pct,val_tests,eval_holdout_tests,split_overlap,baseline_passed,baseline_pct,offline_passed,offline_pct,offline_delta,direct_llm_passed,direct_llm_pct,direct_llm_delta,direct_llm_tokens,decomposed_passed,decomposed_pct,decomposed_delta,decomposed_vs_offline,decomposed_vs_direct,decomposed_tokens,decomposed_est_usd,cargo_passed,cargo_failed,rust_mem_panic_violations,formally_proved
+libvcd,waveform_file_parser,94.74,82.67,151,218,0,10,4.59,10,4.59,0,10,4.59,0,39688,28,12.84,18,18,18,98362,0.102276,66,0,0,False
+kd3,spatial_tree_3d,95.93,75.19,172,234,0,111,47.44,121,51.71,10,111,47.44,0,27637,121,51.71,10,0,10,109674,0.116792,87,0,0,False
+rect_pack_h,bin_packing_algorithm,97.78,94.87,180,240,0,103,42.92,103,42.92,0,103,42.92,0,21684,103,42.92,0,0,0,62434,0.06124,33,0,0,False
+csyncmers,bioinformatics_kmer,100.0,100.0,152,213,0,84,39.44,84,39.44,0,84,39.44,0,25110,84,39.44,0,0,0,36175,0.030024,45,0,0,False
+lib2bit,binary_file_io_parser,87.19,64.53,162,223,0,32,14.35,32,14.35,0,32,14.35,0,31788,32,14.35,0,0,0,60171,0.084555,37,0,0,False
+TOTAL_5_REPOS,aggregate,95.13,83.45,817,1128,0,340,30.14,350,31.03,10,340,30.14,0,145907,368,32.62,28,18,28,366816,0.394887,268,0,0,False

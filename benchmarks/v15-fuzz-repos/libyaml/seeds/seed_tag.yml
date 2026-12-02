@@ -1,0 +1,6 @@
+%TAG !e! tag:example.com,2000:app/
+---
+!e!foo
+- ? complex key
+  : value
+- !!str 12345

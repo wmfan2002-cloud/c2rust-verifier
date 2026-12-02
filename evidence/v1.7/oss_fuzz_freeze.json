@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "repos": {
+    "inih": {
+      "origin": "Google OSS-Fuzz projects/inih (benhoyt/inih, upstream fuzzing/inihfuzz.c + tests/*.ini)",
+      "c_sha256": {
+        "LICENSE.txt": "9ae3b39e83e9158e44b67733baa3bb2d84e80efdcfb14a5820210a42c7abdf7f",
+        "ini.c": "3d8c8e582fa6cdb7185620feb76cca43af5d37d1afce8680bc351adcc74a360f",
+        "ini.h": "db3995229183d50d42cb675bf048f04525aed857fe3e4e39a54a1d7dd2f0f2e9"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "a485c53a16957eb35fc0b697ddbca85e62d72988adeba2ed11d1b6a8c541a84e",
+        "Cargo.toml": "c4867bf8e85e06cd33a0b91d62df13505100e9e10539aae466722fc7c42f9af9",
+        "src/helpers.rs": "d4cdaf159f71f1aaa7265586e2c39aae529eb69f16d2c71b8aa6d8a1e01f0ff2",
+        "src/lib.rs": "fe5884fff29518224f3371ba1d602bf6701bab90171592367fdd579c3faba563",
+        "src/parser.rs": "d46814210326f06b44826b06298372fc22cf3cb2d2efe4c8c904f2b7b10fd185"
+      }
+    },
+    "picohttpparser": {
+      "origin": "H2O/Fastly production HTTP/1.1 parser (OSS-Fuzz projects/h2o & USENIX Security/CCS HTTP parsing)",
+      "c_sha256": {
+        "README.md": "6ea77dd3359d5d3964e4d8d44c2d085065bad0280a9fdda9416958249ae63c66",
+        "picohttpparser.c": "8aacb701e60a3a5c600f51845d9554463773eafed88f9c4f47472ed5dac6a942",
+        "picohttpparser.h": "1fc9074dd12418b2b91e55ef3a8279bccf8d3577b790dea6f2f908ab2a157f1c"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "9c2fc1308ca6023743af51b7a4cd4642be31440001824019fe47b4c487e48955",
+        "Cargo.toml": "4ec5910afae139f6357a6671dd6bae09dcc64e00f1cf34b8c5ef42a893850825",
+        "src/chunked.rs": "d69e93bb9f7c5e06d1c2f7f46c0a9ebe8df86500fccf8c747b26e43cdba3d823",
+        "src/http.rs": "cdd9285d061b311e6ef5be8528f87be78e5496bcfa4e87277f9f35066574f31a",
+        "src/lib.rs": "3b3dbe5b69d2a91122ee7284ee0cc68e148e18b8ed2ba0699d5f9ef951cac947"
+      }
+    },
+    "libcsv": {
+      "origin": "Google OSS-Fuzz projects/libcsv (rgamble/libcsv 3.0.3, upstream tests/test_*.csv)",
+      "c_sha256": {
+        "COPYING": "2337fbb1cccac9c6cc7303442760d83bbb3ae5d44e11237cda95f83f1ad700ce",
+        "csv.h": "0b89a06b1052014f75942618aa05e90cb6d2f3bfad69fd2afeac79471f1efd60",
+        "libcsv.c": "75f39188a5c24ebe3faabbf0249a8732e82544b2158e4af99419cee2b97f8e81"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "9281d3ee62db6f190c53b5ca63218f5a8975a5a68d020c15460fa7a4aaa2699b",
+        "Cargo.toml": "e7e912ce99b098912554712eac9008e981220adbca2a322c7dcbd5092f135513",
+        "src/lib.rs": "7edc006ea48241cbb25029e4176b4e299a369ffd178da3a55199a2b3bc26f839",
+        "src/parser.rs": "44004b3c6adff3b20906a6b11838e0f201b161b4f81784c43e1464cd72b71b87",
+        "src/writer.rs": "f2234e38d4f6a07e30a0ab802bc8e8770c6c3119ad52eca48385a51c13cc3a4d"
+      }
+    },
+    "tiny_regex_c": {
+      "origin": "kokke/tiny-regex-c (widely cited C2Rust/Laertes/formal-verification C regex engine, upstream tests/test1.c + test2.c)",
+      "c_sha256": {
+        "LICENSE": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+        "re.c": "846f87cd2527d7e1cdacddbcfed973cf953e50ba5d3ef50b69f592ed8622a34e",
+        "re.h": "8ba52081ac279e7e8cf9a60165e5ca9ff84f417f49c921dda7dd8635c2f720bd"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "8cd86be42177bff529285de174182f59c98763c07c8c017ecc5cab2ee765fe1a",
+        "Cargo.toml": "afef78ab8f6f56defd4a49bee8ae24358dd90f9661489db5430fed1b60d50d62",
+        "src/compile.rs": "f0205f457f54dd6402328ec005f857c057b6b91330a490fef1460f7af2e3a658",
+        "src/lib.rs": "713179a57944ec65cb94879ad8b713e3361c9090a842df170add4f5e6d27fd4e",
+        "src/matcher.rs": "1acc198f00cc2f1b17f93401d41e8abf172e7a33240b151b06c1258460ac12dc"
+      }
+    },
+    "heatshrink": {
+      "origin": "atomicobject/heatshrink (widely fuzzed embedded LZSS streaming codec, OSS-Fuzz/AFL++/security benchmarks)",
+      "c_sha256": {
+        "LICENSE": "719955e6b3498b00d36046f19f4b785b238c65501bd009373b5af573912a7037",
+        "heatshrink_common.h": "b64f5af3614f6f892d0e01cbe030bf13f1f781a018840a27b64ede82d6971ef3",
+        "heatshrink_config.h": "7e91307108451351dfe5631410c7344466ff153f3d2a2454dcf8d003325512ff",
+        "heatshrink_decoder.c": "5ced6bb057741a5772edaf46f7c8466b5da1751d7e704ffdb79eedd5aadf7821",
+        "heatshrink_decoder.h": "2678f67add847b08b5debd234e2435135f3b83c8e5cee565789cf9f8c4887096",
+        "heatshrink_encoder.c": "67ec42bb911790cab8e2c2ec5f8d5f81d6feb3a121609d8e8fd1381706e5484c",
+        "heatshrink_encoder.h": "941a4f89e29a774faf2d2ce3ef86a23e3fb7c42fb04dd9e68d0abb207ba9e950"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "fb79244eba54826296f21c61bd9fee6cdbccfc4b6251a6b00f6121c504d87f77",
+        "Cargo.toml": "f473e168599502c7199f59e2e7f0fc27aad964695cbcd2a25d2d3c8bfde92996",
+        "src/decoder.rs": "63aa3db762b9c7dcd357968ccf1dcd7e75e9fb7063fb3b6150077d5a096ffafb",
+        "src/encoder.rs": "9c2b9395dc3551afa89b63bc949736e9608ba77e0081f92e7b67dc087f86305f",
+        "src/lib.rs": "89cba7365b34f9e8107a5de71a3c2cd0e8c0d8cb18e09b9ece23781aa8017baf"
+      }
+    },
+    "qoi": {
+      "origin": "Google OSS-Fuzz projects/qoi (phoboslab/qoi header-only lossless RGB/RGBA image codec)",
+      "c_sha256": {
+        "LICENSE": "0caf25d92ae0e7e12107e144a86782ccaad37ddaa3ee51e86e193c7db9ed1487",
+        "qoi.h": "7de6fca1a285b1c20d38f2723dec8b774eb9f144edb9710800a95feeea09375a"
+      },
+      "rust_sha256": {
+        "Cargo.lock": "5042e2003d0529b60e4f6a3b1194bb24fbc101cfcc16f49f92c4f396b2354383",
+        "Cargo.toml": "761ff4fa2ed06079d900edefd719a53c067a085150e352705f3b067314c68e7f",
+        "src/decode.rs": "6b67937da8edd9cc6017dfd7d0ff9d831fedffab2eb6448f290fde64b60fc18c",
+        "src/encode.rs": "514f130d032bbf56e2494f418e8e141dd6fb769fb28cffc9be23db9656da07ea",
+        "src/lib.rs": "5c6996354a278af8fe1299f2ead650d54ce26e8aba33609f8f3f1126b27d27d6"
+      }
+    }
+  }
+}

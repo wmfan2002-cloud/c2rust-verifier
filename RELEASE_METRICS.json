@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
-  "date": "2026-11-30",
+  "version": "1.7.0",
+  "date": "2026-12-02",
   "author": "Luqman Arshad",
   "environment": {
     "platform": "macOS-27.2.1-arm64-arm-64bit",
@@ -12,25 +12,26 @@
     "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
     "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
     "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
-    "timestamp_utc": "2026-11-30T10:38:54Z"
+    "timestamp_utc": "2026-12-02T14:07:43Z"
   },
   "test": {
-    "run": 358,
-    "passed": 358,
+    "modules_run": 50,
+    "run": 369,
+    "passed": 369,
     "failures": 0,
     "errors": 0,
     "skipped": 0,
-    "seconds": 760.788,
+    "wall_seconds": 607.67,
     "successful": true
   },
   "soundness_audit": {
-    "total_probes": 18,
-    "passed_probes": 18,
+    "total_probes": 20,
+    "passed_probes": 20,
     "all_passed": true
   },
-  "executable_embedded_files": 166,
-  "executable_bytes": 2116039,
-  "executable_sha256": "f7f6e960c22496c966ae0380e2408aae85d1097e2cc433460b95a159bb582ef6",
+  "executable_embedded_files": 180,
+  "executable_bytes": 2701082,
+  "executable_sha256": "f4c166841df5a3b911a107a7dddc1bb7f2cb4ce3b19c24fbd547612df1ef1d99",
   "benchmarks": {
     "set_f_real_differential_fuzzing": {
       "repos_evaluated": 7,
@@ -131,6 +132,38 @@
       "parallel_speedup_vs_j1_x": 3.96,
       "warm_speedup_vs_j1_x": 1124.8,
       "false_proofs": 0
+    },
+    "v17_realworld_equal_budget_fuzz_repair": {
+      "repos_evaluated": 6,
+      "mean_c_line_coverage_pct": 95.84,
+      "mean_c_branch_coverage_pct": 83.73,
+      "total_independent_holdout_tests": 1358,
+      "split_overlap_count": 0,
+      "baseline_passed": 480,
+      "baseline_pct": 35.35,
+      "offline_passed": 492,
+      "offline_pct": 36.23,
+      "direct_llm_equal_budget_passed": 563,
+      "direct_llm_equal_budget_pct": 41.46,
+      "direct_llm_total_tokens": 529689,
+      "verifier_v17_passed": 1074,
+      "verifier_v17_pct": 79.09,
+      "verifier_v17_total_tokens": 648831,
+      "verifier_v17_delta_vs_baseline": 594,
+      "verifier_v17_delta_vs_offline": 582,
+      "verifier_v17_delta_vs_direct_llm": 511,
+      "shared_5_v16_repos_v17_passed": 840,
+      "shared_5_v16_repos_v17_valid": 1124,
+      "shared_5_v16_repos_v17_pct": 74.73,
+      "v16_baseline_5_repos_pct": 32.62,
+      "repos_improved_count": 6,
+      "repos_at_100pct_count": 4,
+      "adjudicated_c_oracle_conflicts": 3,
+      "cargo_tests_passed": 275,
+      "cargo_tests_failed": 0,
+      "rust_memory_or_panic_violations": 0,
+      "formally_proved": false,
+      "original_sources_unchanged": true
     }
   }
 }

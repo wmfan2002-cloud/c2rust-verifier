@@ -32,14 +32,22 @@ def deduplicate_and_freeze_corpus(
     raw_dir: Path,
     frozen_dir: Path,
     metadata: dict | None = None,
+    exclude_sha256: set[str] | None = None,
 ) -> dict:
-    """Deduplicate raw fuzz inputs by exact SHA-256 and freeze into an immutable corpus."""
+    """Deduplicate raw fuzz inputs by exact SHA-256 and freeze into an immutable corpus.
+
+    When `exclude_sha256` is supplied, any input whose SHA-256 appears in the exclusion
+    set is omitted so that independent final evaluation corpora are guaranteed strictly
+    disjoint from repair-validation corpora.
+    """
     raw_dir = Path(raw_dir).resolve()
     frozen_dir = Path(frozen_dir).resolve()
     if frozen_dir.exists():
         shutil.rmtree(frozen_dir)
     frozen_dir.mkdir(parents=True, exist_ok=True)
 
+    excluded = set(exclude_sha256 or ())
+    excluded_overlap = 0
     seen_hashes: set[str] = set()
     entries: list[dict] = []
     raw_files = sorted(p for p in raw_dir.iterdir() if p.is_file() and not p.name.startswith("."))
@@ -47,6 +55,9 @@ def deduplicate_and_freeze_corpus(
     for idx, src in enumerate(raw_files):
         data = src.read_bytes()
         h = hashlib.sha256(data).hexdigest()
+        if h in excluded:
+            excluded_overlap += 1
+            continue
         if h in seen_hashes:
             continue
         seen_hashes.add(h)
@@ -63,7 +74,8 @@ def deduplicate_and_freeze_corpus(
         "frozen": True,
         "raw_files_seen": len(raw_files),
         "deduplicated_count": len(entries),
-        "duplicates_removed": len(raw_files) - len(entries),
+        "duplicates_removed": len(raw_files) - len(entries) - excluded_overlap,
+        "excluded_overlap_count": excluded_overlap,
         "total_bytes": sum(e["bytes"] for e in entries),
         "corpus_sha256": corpus_digest,
         "metadata": dict(metadata or {}),

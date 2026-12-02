@@ -191,7 +191,10 @@ def run(args):
             config=LLMConfig(base_url=args.base_url,model=args.model,api_key=key,timeout=args.api_timeout,
                 usage_path=str(out/'deepseek-usage.json'),source_authorized=True,reasoning_effort=getattr(args,'reasoning_effort','high'),
                 budget_usd=getattr(args,'api_budget_usd',0),max_requests=getattr(args,'max_agent_calls',12),
-                concurrency=getattr(args,'api_concurrency',2),stream=getattr(args,'api_stream',False),max_tokens=getattr(args,'api_max_tokens',4096),retries=getattr(args,'api_retries',2))
+                concurrency=getattr(args,'api_concurrency',2),stream=getattr(args,'api_stream',False),max_tokens=getattr(args,'api_max_tokens',4096),retries=getattr(args,'api_retries',2),
+                cache_dir=str(getattr(args,'api_cache_dir')) if getattr(args,'api_cache_dir',None) else None)
+            from .llm import get_client as _init_llm_client
+            _init_llm_client(config)
     contract = json.loads(args.contract.read_text()) if getattr(args,'contract',None) else None
     crate_config = None
     if (roots['rust']/'Cargo.toml').is_file() or getattr(args,'cargo_manifest',None):
@@ -256,25 +259,39 @@ def run(args):
                 candidates=rank(cf,pool,min(len(pool),args.k*(iteration+1)),hints.get(identity(cf),[]),c_index=ci,rust_index=ri)
                 row.setdefault('expanded_candidate_rounds',[]).append(candidates)
             trials=[]
-            if config:
+            llm_only_unresolved=bool(getattr(args,'llm_only_unresolved',False))
+            should_run_llm_match=bool(config) and (not llm_only_unresolved or iteration>0 or row['matching_decision']['status']=='ABSTAIN')
+            if should_run_llm_match:
                 can_call=False
                 with state_lock:
                     if agent_calls+2<=args.max_agent_calls:
                         agent_calls+=2;can_call=True
                 if can_call:
                     try:
-                        config.task='difficult' if row['matching_decision']['status']=='ABSTAIN' else 'matching'
+                        import copy as _copy
+                        from .llm import get_client as _get_client
+                        _get_client(config)
+                        task_cfg=_copy.copy(config)
+                        task_cfg.task='difficult' if row['matching_decision']['status']=='ABSTAIN' else 'matching'
                         relations={}
-                        if records_enabled:
-                            for candidate in candidates:
-                                rid=candidate['rust_id'];rf=rust[rid]
-                                options=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
+                        for candidate in candidates:
+                            rid=candidate['rust_id'];rf=rust[rid]
+                            options=[]
+                            if advanced_memory_enabled:
+                                own_rel=detect_ownership_relation(cf,rf)
+                                if own_rel is not None:options.append(own_rel)
+                                io_rel=detect_io_relation(cf,rf)
+                                if io_rel is not None:options.append(io_rel)
+                            if records_enabled:
+                                options+=record_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
                                 options+=state_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
                                 options+=record_return_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag,advanced_memory=advanced_memory_enabled)
                                 if advanced_memory_enabled:
                                     options+=heap_graph_proposals(cf,rf,roots['c'],roots['rust'],args.permutations,loop_bound,c_flags=args.c_flag)
-                                if options:relations[rid]=options
-                        proposal=propose(cf,c,r,candidates,config,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
+                            if string_bound:
+                                options+=string_proposals(cf,rf,string_bound,args.permutations,loop_bound)
+                            if options:relations[rid]=options
+                        proposal=propose(cf,c,r,candidates,task_cfg,feedback,memory_bound=memory_bound,loop_bound=loop_bound,relation_hypotheses=relations)
                         row['agent_proposals'].append(proposal)
                         if proposal['status']=='proposed':trials.append((proposal['rust_entry'],proposal['argument_mapping'],'agent',proposal['rust_region']))
                     except Exception as exc:
@@ -441,6 +458,36 @@ def run(args):
                     with state_lock:
                         verified_candidates+=1
             if proved or budget_hit:break
+        if config and getattr(args,'llm_contract_gen',False) and not proved and not contract and row['attempts']:
+            scalar_fail=next((a for a in row['attempts'] if isinstance(a.get('argument_mapping'),list) and a.get('verification',{}).get('status') in {'UNKNOWN','DIFFERENT'}),None)
+            if scalar_fail is not None:
+                can_contract_call=False
+                with state_lock:
+                    if agent_calls+1<=args.max_agent_calls:
+                        agent_calls+=1;can_contract_call=True
+                if can_contract_call:
+                    from .semantic_agent import propose_contract
+                    rid=scalar_fail['rust_entry'];mapping=scalar_fail['argument_mapping']
+                    try:
+                        c_props=propose_contract(cf,rust[rid],scalar_fail['verification'],config,loop_bound=loop_bound,max_proposals=2)
+                    except Exception as exc:
+                        c_props=[];row.setdefault('agent_contract_proposals',[]).append({'status':'SKIPPED','reason':f'{type(exc).__name__}: {exc}'})
+                    for cp in c_props:
+                        with state_lock:
+                            if checks>=args.max_checks:break
+                            checks+=1;chk_id=checks
+                        c_attempt={'rust_entry':rid,'rust_region':scalar_fail.get('rust_region',[]),'argument_mapping':mapping,'origin':'agent-scoped-contract','proposed_contract':cp['contract'],'proposal_rationale':cp['rationale'],'artifact_directory':f'checks/{chk_id:05d}'}
+                        try:
+                            c_out=verify_pair(cf,rust[rid],mapping,roots['c'],roots['rust'],out/c_attempt['artifact_directory'],timeout_s=args.timeout,c_flags=args.c_flag,crate_config=crate_config,contract=cp['contract'],scalar_loop_bound=loop_bound)
+                        except Exception as exc:
+                            c_out={'status':'UNKNOWN','reason':type(exc).__name__+' in contract verification backend'}
+                        c_attempt['verification']=c_out
+                        row['attempts'].append(c_attempt)
+                        row.setdefault('agent_contract_proposals',[]).append({'contract_sha256':cp['validated_sha256'],'rationale':cp['rationale'],'verified_status':c_out.get('status')})
+                        if c_out.get('status')=='PROVED_SCOPED':
+                            proved.append(c_attempt);proved_rids.add(rid)
+                            with state_lock:verified_candidates+=1
+                            break
         if proved:
             row['status']='PROVED_SCOPED_CANDIDATE'
             row['correspondence']='AMBIGUOUS_VERIFIED_CANDIDATES' if len(proved)>1 else 'ONE_VERIFIED_CANDIDATE_WITHIN_BUDGET'
@@ -568,6 +615,9 @@ def main(argv=None):
     p.add_argument('--api-retries',type=int,default=2)
     p.add_argument('--api-concurrency',type=int,default=2)
     p.add_argument('--api-stream',action='store_true')
+    p.add_argument('--api-cache-dir',type=Path,default=None,help='Optional content-addressed response cache directory to optimize API consumption')
+    p.add_argument('--llm-only-unresolved',action='store_true',default=False,help='Invoke LLM matching only when deterministic ranking abstains or fails to prove')
+    p.add_argument('--llm-contract-gen',action='store_true',default=False,help='Allow LLM to propose machine-validated scalar integer_ranges contracts for unresolved pairs (independently SMT-verified)')
     p.add_argument('--diagnose-unknown',action='store_true')
     p.add_argument('--max-diagnoses',type=int,choices=range(1,9),default=2)
     p.add_argument('--k',type=int,default=6);p.add_argument('--max-functions',type=int,default=20);p.add_argument('--max-checks',type=int,default=80);p.add_argument('--max-agent-calls',type=int,default=12);p.add_argument('--rounds',type=int,default=2);p.add_argument('--permutations',type=int,default=6);p.add_argument('--timeout',type=int,default=20)

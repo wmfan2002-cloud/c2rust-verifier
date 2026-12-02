@@ -1,0 +1,16 @@
+{
+  "name": "tiny_regex_c",
+  "category": "regex_engine",
+  "origin": "kokke/tiny-regex-c (C2Rust/Laertes/formal-verification C regex engine, upstream tests/test1.c)",
+  "c_sources": ["re.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["re.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "tiny_regex_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 96,
+  "max_corpus": 350
+}

@@ -421,6 +421,7 @@ int main(int argc, char **argv) {
     const char *seed_dir = NULL;
     const char *out_json = NULL;
     const char *mismatch_dir = NULL;
+    const char *per_test_out = NULL;
     size_t iters = 5000;
     size_t max_len = 4096;
     size_t max_corpus = 2000;
@@ -432,6 +433,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--seed-dir") == 0 && i + 1 < argc) { seed_dir = argv[++i]; }
         else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) { out_json = argv[++i]; }
         else if (strcmp(argv[i], "--mismatch-dir") == 0 && i + 1 < argc) { mismatch_dir = argv[++i]; }
+        else if (strcmp(argv[i], "--per-test-out") == 0 && i + 1 < argc) { per_test_out = argv[++i]; }
         else if (strcmp(argv[i], "--iters") == 0 && i + 1 < argc) { iters = (size_t)strtoull(argv[++i], NULL, 10); }
         else if (strcmp(argv[i], "--max-len") == 0 && i + 1 < argc) { max_len = (size_t)strtoull(argv[++i], NULL, 10); }
         else if (strcmp(argv[i], "--max-corpus") == 0 && i + 1 < argc) { max_corpus = (size_t)strtoull(argv[++i], NULL, 10); }
@@ -547,6 +549,7 @@ int main(int argc, char **argv) {
         DiffOutcome r_out;
     } FailureRecord;
     FailureRecord failures[25];
+    FILE *ptf = per_test_out ? fopen(per_test_out, "w") : NULL;
 
     for (size_t i = 0; i < corpus.count; i++) {
         const InputEntry *inp = &corpus.items[i];
@@ -558,6 +561,11 @@ int main(int argc, char **argv) {
 
         if (c_out.status != DIFF_OK) {
             c_ub_skips++;
+            if (ptf) {
+                fprintf(ptf, "{\"file\": ");
+                json_escape(ptf, inp->name);
+                fprintf(ptf, ", \"verdict\": \"C_ORACLE_UB_SKIPPED\", \"input_len\": %zu}\n", inp->len);
+            }
             continue;
         }
         commit_coverage(&total_edges);
@@ -565,7 +573,9 @@ int main(int argc, char **argv) {
         DiffOutcome r_out;
         run_guarded(diff_rust_candidate, inp->data, inp->len, &r_out);
 
+        const char *verdict_str = "PASS";
         if (r_out.status != DIFF_OK) {
+            verdict_str = "RUST_MEMORY_OR_PANIC";
             rust_violations++;
             if (logged_failures < MAX_LOGGED) {
                 FailureRecord *fr = &failures[logged_failures++];
@@ -581,6 +591,7 @@ int main(int argc, char **argv) {
                 write_file_bytes(p, inp->data, inp->len);
             }
         } else if (c_out.ret_code != r_out.ret_code || c_out.out_len != r_out.out_len || c_out.out_hash != r_out.out_hash) {
+            verdict_str = "SEMANTIC_MISMATCH";
             mismatches++;
             if (logged_failures < MAX_LOGGED) {
                 FailureRecord *fr = &failures[logged_failures++];
@@ -598,7 +609,25 @@ int main(int argc, char **argv) {
         } else {
             passed++;
         }
+
+        if (ptf) {
+            fprintf(ptf, "{\"file\": ");
+            json_escape(ptf, inp->name);
+            fprintf(ptf, ", \"verdict\": \"%s\", \"input_len\": %zu, \"c_ret\": %" PRId64 ", \"r_ret\": %" PRId64
+                         ", \"c_out_len\": %u, \"r_out_len\": %u",
+                    verdict_str, inp->len, c_out.ret_code, r_out.ret_code, c_out.out_len, r_out.out_len);
+            if (strcmp(verdict_str, "PASS") != 0) {
+                fprintf(ptf, ", \"c_preview\": ");
+                write_hex(ptf, c_out.preview, c_out.out_len);
+                fprintf(ptf, ", \"r_preview\": ");
+                write_hex(ptf, r_out.preview, r_out.out_len);
+                fprintf(ptf, ", \"r_note\": ");
+                json_escape(ptf, r_out.note);
+            }
+            fprintf(ptf, "}\n");
+        }
     }
+    if (ptf) fclose(ptf);
 
     double elapsed = now_sec() - t0;
     size_t valid_tests = passed + mismatches + rust_violations;

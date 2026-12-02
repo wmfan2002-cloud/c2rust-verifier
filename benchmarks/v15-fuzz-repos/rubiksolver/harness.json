@@ -1,0 +1,16 @@
+{
+  "name": "rubiksolver",
+  "category": "combinatorial_cube_hash_heap",
+  "origin": "Real-world Rubik's cube solver + hash/heap data structures (frozen-development / CRUST-bench)",
+  "c_sources": ["rubik_model.c", "hash/hash.c", "heap/heap.c"],
+  "c_includes": [".", "hash", "heap"],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["rubik_model.c", "hash.c", "heap.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "rubiksolver_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 256,
+  "max_corpus": 400
+}
