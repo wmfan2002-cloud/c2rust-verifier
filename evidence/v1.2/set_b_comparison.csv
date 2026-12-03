@@ -1,6 +1,0 @@
-config,bzip2_proved,chtrie_proved,csyncmers_proved,kd3_proved,lib2bit_proved,libvcd_proved,quadtree_proved,rect_pack_h_proved,rubiksolver_proved,total_proved,total_functions,coverage_pct,checks_proved,checks_attempted,check_proof_rate_pct,compositional_proofs,heap_or_vec_proofs,solver_seconds,total_seconds
-v1.1,1,0,2,6,2,0,0,0,3,14,188,7.4,18,74,24.3,0,0,0.0,615.9
-v1.2-base,1,0,2,6,2,0,0,0,3,14,188,7.4,15,63,23.8,0,0,14.0668,398.26
-v1.2-compositional,1,0,2,6,2,0,0,0,3,14,188,7.4,15,63,23.8,0,0,14.0592,394.99
-v1.2-memory,1,0,2,9,2,0,4,1,3,22,188,11.7,25,97,25.8,0,7,21.3672,667.74
-v1.2-full,1,0,2,9,2,0,4,1,3,22,188,11.7,25,97,25.8,3,7,21.2984,660.29

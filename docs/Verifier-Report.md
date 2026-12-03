@@ -116,9 +116,9 @@ To expand real-world diversity without cherry-picking easy wins, we constructed 
 export DEEPSEEK_BASE_URL=https://desktop4025.host:3443/v1
 export DEEPSEEK_MODEL=DeepSeek-Flash
 export DEEPSEEK_API_KEY=<your-key>
-python work/v15-development/scripts/evaluate_v17_realworld.py \
+python scripts/evaluate_v17_realworld.py \
   --repos csyncmers kd3 lib2bit inih rect_pack_h libvcd \
   --max-rounds 9 --max-llm-calls 12 --max-token-budget 360000 \
   --max-tokens-per-call 32768 --no-cache
-python work/v15-development/scripts/soundness_audit_v17.py outputs/v17-fuzz-repair/soundness_audit_v17.json
+python scripts/soundness_audit_v17.py evidence/v1.7/soundness_audit_v17.json
 ```

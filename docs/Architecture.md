@@ -1,103 +1,46 @@
-# Implementation and project integration
+# Architecture and Project Integration (v1.7)
 
-The verifier receives original C and translated Rust source trees. It does not
-require function pairs or provenance from the transpiler. Candidate discovery
-proposes hypotheses; the build and verification stages establish only the
-recorded candidate contract. Intended correspondence and caller contract
-satisfaction remain separate obligations.
+C2Rust Equivalence Verifier operates directly on original C and translated Rust source trees without requiring transpiler provenance or pre-matched function pairs. It combines **repository-level differential fuzzing**, **call-graph-aware fault localization**, **fail-closed executable C-oracle unit-test adjudication**, **dependency-coupled multi-function repair**, and **bounded/compositional `cvc5` SMT verification**.
 
-## Implementation map
+## End-to-End v1.7 Pipeline
+
+1. **Disjoint Differential Fuzzing (`automatch/diff_fuzz.py`, `automatch/fuzz_corpus.py`, `automatch/vendor/sancov_fuzzer.c`)**:
+   - Compiles the unmodified C repository with SanitizerCoverage (`-fsanitize-coverage=trace-pc-guard`) + ASan/UBSan as the behavioral oracle.
+   - Generates two strictly SHA-256-disjoint corpora (`repair_val_corpus` and sealed `eval_holdout_corpus`, verified `overlap_count == 0`) with exact target-filtered `llvm-cov` C line and branch coverage (`>= 80%`).
+   - Evaluates the transpiled Rust crate inside a `std::panic::catch_unwind` `staticlib` bridge; all fuzz-validated outcomes strictly carry `formally_proved: false`.
+2. **Call-Graph & Ochiai SBFL Fault Localization (`automatch/fuzz_localize.py`)**:
+   - Collects per-test Rust LLVM coverage (`-C instrument-coverage`) over failing and passing validation inputs, extracts cross-file C and Rust call graphs, clusters failing inputs with decoded excerpts, and computes partial-agreement scores alongside function/line Ochiai rankings.
+   - Builds **Tier 1** focused contexts (top suspect + up to 3 direct callees + paired C callees) and **Tier 2** `dependency_coupled_cluster` contexts (2–5 coupled functions across files along failing call paths).
+3. **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudication (`automatch/test_adjudicator.py`)**:
+   - Triggered only *after* Gate 2 confirms strict differential-fuzzing improvement on a candidate patch and never on compile errors.
+   - Extracts failing Rust `#[test]` functions verbatim, synthesizes standalone C probes calling the real C repository symbol (statically rejecting symbol redefinition, `#define` overrides, hardcoded `C_ACTUAL`, and dangerous syscalls), and runs them under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`.
+   - Confirms a translator test contradiction only if execution is ASan/UBSan clean, `C_ACTUAL != RUST_TEST_EXPECTED`, and `C_ACTUAL == PATCHED_RUST_ACTUAL`, then re-validates via `cargo test -- --exact --skip <exact_path>` without editing `#[cfg(test)]`.
+4. **Monotonic Multi-Stage & Coupled Repair (`automatch/fuzz_repair.py`)**:
+   - Runs strictly in isolated sandbox copies (`original_sources_unchanged: true`), evaluating `atomic_bundle`, per-file, and single-hunk patch groups.
+   - Supports fine-grained multi-stage progression (via strict partial-agreement or new-function execution gains) while keeping `best_committed_rust` strictly monotonic on validation `passed_tests`.
+5. **Parallel, Cached SMT Formal Verification (`automatch/pipeline.py`, `automatch/vendor/`)**:
+   - Proposes typed C/Rust function and contract hypotheses, verifies them via LLVM IR symbolic execution + `cvc5` with DAG-wave parallelization (`--jobs N`), SHA-256 persistent `ProofCache`, incremental `pre` stack reuse, bounded UNSAT path pruning, and adaptive timeouts.
+
+## Module Map
 
 | Module | Responsibility |
-|---|---|
-| `automatch/pipeline.py` | Source snapshots, inventories, search budgets, typed preflight, DAG-wave scheduling (`--jobs N`), optional fuzzing-first stage, proof caching, and coverage |
-| `automatch/extract.py` | Clang C extraction and conservative Rust source scanning |
-| `automatch/correspondence.py` | Indexed retrieval using types, multiplicity, normalized operations/constants and bounded call neighborhoods |
+| :--- | :--- |
+| `automatch/pipeline.py` | End-to-end orchestration, snapshots, inventories, DAG-wave scheduling (`--jobs N`), optional fuzzing stage, and proof caching |
+| `automatch/diff_fuzz.py`, `fuzz_corpus.py` | ASan/UBSan C-oracle differential fuzzing, SHA-256 disjoint corpus freezing (`overlap_count == 0`), and exact `llvm-cov` coverage |
+| `automatch/fuzz_localize.py` | Per-test Rust LLVM Ochiai SBFL, cross-file C/Rust call graphs, failing-input clustering, partial-agreement scoring, Tier 1 & Tier 2 cluster context builders |
+| `automatch/test_adjudicator.py` | Fail-closed executable ASan/UBSan C-oracle unit-test adjudicator with static anti-cheating guards and exact-path `--exact --skip` verification |
+| `automatch/fuzz_repair.py` | Offline deterministic repair, equal-budget Direct LLM baseline, and v1.7 coupled/multi-stage verifier-assisted repair |
+| `automatch/llm.py`, `deepseek.py`, `semantic_agent.py` | OpenAI-compatible HTTPS client, token/cost budget accounting, streaming reasoning support, and isolated agent helpers |
+| `automatch/extract.py`, `correspondence.py` | Clang C extraction, conservative Rust scanning, and typed correspondence retrieval |
 | `automatch/contracts.py`, `string_contracts.py`, `ownership_contracts.py`, `io_contracts.py` | Scalar, C-string/byte-slice, bounded `Box`/heap ownership (`check_no_heap_leak=True`), and deterministic `Cursor` stream-I/O contracts |
 | `automatch/memory.py`, `buffer.py`, `records.py`, `heap_graph.py` | Typed region relations, logical-record bijections, aliasing/nullability, and bounded heap-graph reasoning |
-| `automatch/compositional.py`, `unbounded_proof.py` | Memory-aware verified function summaries, transitive invalidation, `QF_ABV` unbounded loop induction, and Verus obligation scaffold export |
-| `automatch/parallel.py`, `proof_cache.py`, `adaptive_timeout.py` | Call-graph DAG-wave parallelization, SHA-256 content-addressed persistent proof cache, and complexity-aware adaptive SMT timeout planning |
-| `automatch/diff_fuzz.py`, `fuzz_corpus.py`, `fuzz_repair.py` | SanitizerCoverage + ASan/UBSan C-oracle differential fuzzing, SHA-256 frozen corpora with exact `llvm-cov` coverage, and 3-gate offline/DeepSeek repair |
-| `automatch/cbuild.py`, `link_c.py` | Supported compilation-database settings and separately compiled C units |
-| `automatch/crate.py` | Selected complete Cargo library crate, features, dependencies, locked shared `CARGO_TARGET_DIR`, and module-local adapter |
-| `automatch/verify.py` | Fixed adapters, compiler invocation, isolated workers and evidence validation |
-| `automatch/vendor/` | Restricted LLVM execution (incremental `cvc5` `pre` stack, bounded UNSAT path pruning, bounded `realloc` & same-alloc pointer subtraction), PBT pre-filter, `sancov_fuzzer.c`, and native replay |
-| `automatch/diagnostics.py`, `rustc_repair.py`, `repair.py` | Failure categories, function-level coverage, span-scoped `rustc` diagnostic fixing, and counterexample-guided iterative repair |
-| `automatch/integration.py` | Asynchronous post-translation entry point and conservative phase status |
-| `distribution_cli.py` | Standalone launcher template (`c2rust_verifier.py`), environment checks and automated acceptance checks |
+| `automatch/compositional.py`, `unbounded_proof.py` | Memory-aware verified function summaries, transitive invalidation, `QF_ABV` unbounded loop induction, and Verus scaffold export |
+| `automatch/parallel.py`, `proof_cache.py`, `adaptive_timeout.py` | Call-graph DAG-wave parallelization, SHA-256 content-addressed proof cache, and adaptive SMT timeouts |
+| `automatch/cbuild.py`, `link_c.py`, `crate.py`, `verify.py` | Compilation databases, linked C units, Cargo crate contexts with locked shared `CARGO_TARGET_DIR`, isolated workers, and evidence validation |
+| `automatch/vendor/` | Restricted LLVM IR interpreter + `cvc5` backend (`realloc`, same-alloc pointer subtraction, incremental `pre`, UNSAT pruning), PBT pre-filter, `sancov_fuzzer.c`, and native replay |
+| `automatch/diagnostics.py`, `rustc_repair.py`, `repair.py` | Failure taxonomy, coverage accounting, span-scoped `rustc` diagnostic fixing, and counterexample-guided SMT repair |
+| `distribution_cli.py` | Standalone launcher template (`c2rust_verifier.py`), environment checks, and self-test runner |
 
-## Integrate after translation
+## Post-Translation Integration
 
-Run the standalone file using the same Python environment that has cvc5
-installed. Resolve all paths and use a new output directory outside both input
-trees. Check the process status and saved run status separately from candidate
-verification results.
-
-```python
-import json
-from pathlib import Path
-import subprocess
-import sys
-
-verifier = Path("/path/to/c2rust_verifier.py")
-c_root = Path("/path/to/original-c")
-rust_root = Path("/path/to/translated-library-crate")
-evidence = Path("/path/to/new-evidence-directory")
-completed = subprocess.run([
-    sys.executable, str(verifier),
-    "--project", "my-project",
-    "--c-root", str(c_root), "--rust-root", str(rust_root),
-    "--out", str(evidence),
-    "--memory-max-elements", "3", "--loop-bound", "16",
-    "--timeout", "60",
-], check=False)
-if completed.returncode != 0:
-    raise RuntimeError(f"Verifier run failed: exit {completed.returncode}")
-run = json.loads((evidence / "results.json").read_text())
-candidates = json.loads((evidence / "verification/results.json").read_text())
-coverage = json.loads((evidence / "verification/verification-coverage.json").read_text())
-print(run["run_status"], coverage)
-# Inspect each candidate's observation_contract, assumptions and replay evidence.
-# A completed run or scoped candidate proof cannot certify the repository.
-```
-
-Source integrations may call the asynchronous
-`automatch.integration.post_translation_verify` entry point. Its signature and
-docstring define the current parameters. Build roots, Cargo options, C settings,
-memory bounds, linking mode and record-contract inference can be passed through.
-The returned `can_accept_verified` flag remains false: the integration does not
-certify an entire translation phase.
-
-## Reading results
-
-`PROVED_SCOPED_CANDIDATE` is a function-level aggregate; successful attempts
-contain `verification.status = PROVED_SCOPED`. The saved observation contract
-defines the input and final-state domain. `CANDIDATE_DIFFERENCES` requires
-diagnosis of the candidate identity, argument/field relation and translation.
-`UNKNOWN` retains build problems, unsupported behavior, safety/termination
-failures, resource limits or invalid evidence. A difference must replay through
-the native compiled artifacts before it is accepted.
-
-Retain `verification/results.json`, `verification/verification-coverage.json`,
-`verification/function-coverage.csv`, `verification/diagnoses.json`, contracts,
-source/build hashes and per-check solver/native replay artifacts. Coverage
-denominators include unproved inventory functions. Inventory completeness is
-unestablished, and test coverage is a separate metric.
-
-Optional coverage input is a JSON list of `{file, start_line, end_line, count}`
-records. Zero-count regions receive search priority; this does not prove their
-callers or discharge a whole uncovered path. Optional model assistance proposes
-untrusted candidates. Set credentials only in the environment; none are needed
-for the default source-analysis pipeline.
-
-## Reproduction
-
-The repository includes fixture sources and the release's sanitized MacBook
-evidence. Personal paths in the evidence are replaced by placeholders. Embedded
-raw artifact hashes identify the original unredacted artifacts; `MANIFEST.json`
-hashes the actual submitted files. Native binaries are not bundled. Rebuild them
-with the recorded toolchains and rerun the supplied commands. External repository
-datasets are supplied separately with `--dataset-root`.
-
-See [Verifier-Report.pdf](Verifier-Report.pdf) for measured results, exact bounds,
-trusted components and limitations.
+Invoke either the installed package (`python -m automatch.pipeline`) or the standalone distribution (`python c2rust_verifier.py`) using the Python environment containing `cvc5==1.3.1`. Always pass an output directory outside both input source trees and inspect `formally_proved` separately from differential-fuzz pass counts.

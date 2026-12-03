@@ -3,6 +3,8 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
+.pytest_cache/
+.mypy_cache/
 build/
 dist/
 target/
@@ -13,10 +15,15 @@ target/
 automatch/config.json
 fresh-*/
 verifier-results*/
+eval_run/
 eval_runs/
 eval_proof_cache/
+outputs/
+_api_cache/
 _shared_fuzz_targets/
 _shared_cargo_target/
+_shared_cargo_targets/
 pdf_preview/
 *.profraw
 *.profdata
+*.log

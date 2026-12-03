@@ -1,30 +1,14 @@
 # C2Rust Equivalence Verifier (v1.7)
 
-Version 1.7 research release — **Real-World Fuzzing-Driven C-to-Rust Verification, Executable ASan/UBSan C-Oracle Unit-Test Adjudication, Dependency-Coupled Multi-Function Repair, and SMT-Assisted Formal Equivalence Checking** using SanitizerCoverage C oracles, LLVM IR, and `cvc5`.
+Research-grade **fuzzing-driven verification, fail-closed executable C-oracle unit-test adjudication, dependency-coupled automated repair, and SMT-assisted formal equivalence checking** for real-world C-to-Rust transpilation, built on ASan/UBSan SanitizerCoverage C oracles, LLVM IR, and `cvc5`.
 
-`PROVED_SCOPED`, `DIFFERENT`, `UNKNOWN`, and `DIFFERENTIAL_FUZZ_PASS_UNPROVED` remain strictly distinct. Passing differential fuzzing **never** produces a formal equivalence proof (`formally_proved: false`). Original frozen C and Rust trees (including `#[cfg(test)]`) remain SHA-256 byte-identical (`original_sources_unchanged: true`). Optional LLM assistance remains strictly isolated behind executable C-oracle, fuzz, unit-test, and formal SMT acceptance gates and never counts as formal evidence.
+> **Soundness Principle**: `PROVED_SCOPED`, `DIFFERENT`, `UNKNOWN`, and `DIFFERENTIAL_FUZZ_PASS_UNPROVED` are strictly distinct. Passing differential fuzzing **never** claims formal equivalence (`formally_proved: false`). Original frozen C and Rust trees (including `#[cfg(test)]`) are never mutated (`original_sources_unchanged: true`). LLM outputs never count as formal proof and are strictly isolated behind executable C-oracle, unit-test, differential-fuzz, and SMT acceptance gates.
 
-## What's New in v1.7
+---
 
-See [V1.7.md](V1.7.md), [docs/Verifier-Report.md](docs/Verifier-Report.md), and [docs/Verifier-Report.pdf](docs/Verifier-Report.pdf) for full release notes, equal-budget evaluation results, and the 20-probe adversarial soundness audit (see [V1.5.md](V1.5.md) and [docs/v1.6/](docs/v1.6/) for prior formal SMT & v1.6 baseline releases).
+## Key Results (v1.7 Equal-Budget Real-World Evaluation)
 
-1. **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudicator (`automatch/test_adjudicator.py`)**:
-   - Detects and independently adjudicates translator-generated Rust unit tests that contradict the original C semantics without weakening Gate 1 or mutating `#[cfg(test)]`.
-   - Synthesizes a statically verified standalone C probe calling the real C repository symbol, compiles and executes it under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`, and skips confirmed conflicts strictly via exact-path `cargo test -- --exact --skip <path>`.
-   - Independently confirmed **3 C-oracle conflicts** (`csyncmers`, `rect_pack_h`, `libvcd`) while fail-closed rejecting legitimate regressions (`rect_pack_h`'s `test_packer_page_count` even at `179/180` validation pass).
-2. **Call-Graph Localization & Dependency-Coupled Multi-Function Repair (`automatch/fuzz_localize.py`, `automatch/fuzz_repair.py`)**:
-   - Extracts cross-file C and Rust call graphs, ranks suspects with Rust LLVM (`-C instrument-coverage`) Ochiai SBFL + partial-agreement scoring + decoded failing-input clusters, and escalates from compact single-function + direct-callee subtasks (Tier 1) to 2–5 function `dependency_coupled_cluster` repair (Tier 2) with atomic-bundle + per-file + single-hunk evaluation and fine-grained multi-stage progression.
-   - Repaired coupled multi-function defects in `lib2bit` (`31 -> 226/226 = 100.00%`, atomic 2-hunk endianness cluster) and `kd3` (`98 -> 236/236 = 100.00%`, inverted subtree predicate cluster) with zero unit-test regressions.
-3. **Equal-Budget Real-World Evaluation & Transparent OSS-Fuzz Screening (`scripts/evaluate_v17_realworld.py`, `scripts/prepare_v17_ossfuzz_repos.py`)**:
-   - Screened 6 newly built official OSS-Fuzz / security-conference C repositories (`inih`, `picohttpparser`, `libcsv`, `tiny_regex_c`, `heatshrink`, `qoi`); strictly excluded the 5 repos already at `99.56%–100.00%` baseline and added Google OSS-Fuzz `benhoyt/inih` (`98.81%` exact `llvm-cov` C line cov, `64.53%` baseline -> `100.00%` repaired in `8.15×` fewer tokens than Equal-Budget Direct LLM).
-4. **Full Soundness & Zero-Regression Preservation**:
-   - **20/20** adversarial soundness probes pass (`scripts/soundness_audit_v17.py`, adding P20 fail-closed C-oracle adjudication audit).
-   - **369/369** regression tests pass across all **50 test modules** (`0` failures, `0` errors, `0` skips).
-   - All v1.5 formal SMT capabilities (DAG-wave `--jobs N`, SHA-256 `ProofCache`, incremental `cvc5`, `realloc`/`Box` ownership, `Cursor` stream I/O, C-string/heap-graph contracts, unbounded QF_ABV induction) remain fully intact.
-
-## Controlled Equal-Budget Real-World Evaluation (`v1.6` → `v1.7`)
-
-Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`overlap_count == 0`, RNG seeds `0x51A1D701` / `0xE7A17702`) across **6 unsolved real-world repositories** (`95.84%` mean exact `llvm-cov` C line coverage) under identical LLM budgets (`DeepSeek-Flash`, `max_llm_calls=12`, `max_token_budget=360,000`, `max_tokens_per_call=32,768`):
+Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`overlap_count == 0`, RNG seeds `0x51A1D701` / `0xE7A17702`) across **6 unsolved real-world repositories** (`95.84%` mean exact `llvm-cov` C line coverage) under identical LLM budgets (`DeepSeek-Flash`, `12` LLM calls, `360,000` tokens/repo):
 
 | Repository | C Line / Branch Cov | 1. Baseline | 2. Offline Verifier | 3. Direct LLM (Eq-Budget) | 4. Verifier v1.7 | Delta vs. Base / Off / Dir | v1.6 Pass Rate | Cargo Tests (Pass/Adj/Fail) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -36,8 +20,36 @@ Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`
 | **`libvcd`** | `94.74% / 82.67%` | `7/220` (`3.18%`) | `7/220` (`3.18%`) | `7/220` (`3.18%`) | **`42/220` (`19.09%`)** | **`+35` / `+35` / `+35`** | `12.84%` | `65 / 1 / 0` |
 | **Total (6 Repos)** | **`95.84% / 83.73%`** | **`480/1,358` (`35.35%`)** | **`492/1,358` (`36.23%`)** | **`563/1,358` (`41.46%`)** | **`1,074/1,358` (`79.09%`)** | **`+594` / `+582` / `+511`** | **`32.62%` (5-core)** | **`275 / 3 / 0`** |
 
-- **5 Shared Core v1.6 Repos**: **`32.62%` (`368/1,128`) → `74.73%` (`840/1,124`, `+42.11 pp`)**; **5/5** improved (vs. 2/5 in v1.6).
-- **Token Efficiency**: Verifier v1.7 spent **`1,092.3` tokens/recovered test** (`648,831` tokens, est. \$0.5833 -> `+594` tests) vs. Direct LLM's **`6,381.8` tokens/recovered test** (`529,689` tokens, est. \$0.4341 -> `+83` tests, improving only `1/6` repos) — **5.84× more token-efficient**.
+- **v1.6 → v1.7 Jump**: **`32.62%` (`368/1,128`) → `79.09%` (`1,074/1,358`, `+46.47 pp`, `2.42×`)** across all 6 repos (**`74.73%`** / `840/1,124` on the 5 shared v1.6 core repos); **6/6** repos improved and **4/6** reached **100.00%**.
+- **Token Efficiency**: Verifier v1.7 spent **`1,092.3` tokens/recovered test** (`648,831` tokens, est. \$0.5833 → `+594` tests) vs. Direct LLM's **`6,381.8` tokens/recovered test** (`529,689` tokens, est. \$0.4341 → `+83` tests, improving only `1/6` repos) — **5.84× more token-efficient**.
+- **Verification & Hygiene**: **20/20** adversarial soundness probes pass (`docs/Soundness-Audit.md`), **369/369** regression tests pass across **50 modules** (`0` failures, `0` skips), **0** Rust memory/panic violations, and **0** credential leaks.
+
+---
+
+## Core Capabilities
+
+1. **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudicator** (`automatch/test_adjudicator.py`): Synthesizes statically audited C probes calling the real C repository symbol, executes them under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`, confirms genuine C-oracle contradictions (`C_ACTUAL != RUST_TEST_EXPECTED` and `C_ACTUAL == PATCHED_RUST_ACTUAL`), and excludes confirmed conflicts solely via `cargo test -- --exact --skip <path>` without mutating `#[cfg(test)]`.
+2. **Call-Graph Localization & Dependency-Coupled Repair** (`automatch/fuzz_localize.py`, `automatch/fuzz_repair.py`): Combines per-test Rust LLVM Ochiai SBFL, partial-agreement scoring, failing-input clustering, and cross-file C/Rust call graphs to escalate from Tier 1 (function + direct callees) to Tier 2 (`dependency_coupled_cluster`, 2–5 functions) with atomic-bundle + per-file + single-hunk evaluation and multi-stage progression.
+3. **Repository-Level Differential Fuzzing** (`automatch/diff_fuzz.py`, `automatch/fuzz_corpus.py`, `automatch/vendor/sancov_fuzzer.c`): Portable SanitizerCoverage + ASan/UBSan C-oracle fuzzer with SHA-256 disjoint validation/holdout splits (`overlap_count == 0`) and exact target-filtered `llvm-cov` line & branch coverage (`>= 80%`).
+4. **Parallel, Cached, SMT-Assisted Formal Verification** (`automatch/pipeline.py`, `automatch/vendor/`): Call-graph DAG-wave parallelization (`--jobs N`), SHA-256 persistent `ProofCache`, incremental `cvc5` `pre` stack, bounded UNSAT path pruning, adaptive timeouts, C-string/byte-slice contracts, bounded heap-graph & `realloc`/`Box` ownership checks, deterministic `Cursor` stream I/O, and unbounded `QF_ABV` array-loop induction.
+
+---
+
+## Repository Structure
+
+| Path | Purpose |
+| :--- | :--- |
+| [`automatch/`](automatch/README.md) | Core verifier package (differential fuzzing, SBFL localization, C-oracle adjudicator, coupled repair, SMT backend) |
+| [`benchmarks/`](benchmarks/v15-fuzz-repos/manifest.json) | Real-world fuzzing harnesses & upstream seed corpora (`v15-fuzz-repos/`) plus formal SMT benchmark suites (`v12`–`v15`) |
+| [`docs/`](docs/Verifier-Report.md) | Current v1.7 [Evaluation Report (MD)](docs/Verifier-Report.md), [Publication Report (PDF)](docs/Verifier-Report.pdf), [Architecture](docs/Architecture.md), and [Soundness Audit](docs/Soundness-Audit.md) |
+| [`evidence/`](evidence/README.md) | Curated, path-sanitized machine-readable evaluation JSON/CSV artifacts (`v1.7/`, `v1.6/`, `v1.5/`) |
+| [`examples/`](examples/) | Minimal self-contained C/Rust fixtures for integration and CLI self-tests |
+| [`scripts/`](scripts/) | Reproducible evaluation, soundness audit (`P01–P20`), OSS-Fuzz prep, report consolidation, PDF generation, and distribution build scripts |
+| [`tests/`](tests/) | Complete 50-module regression & soundness unit test suite (`369` tests) |
+| [`c2rust_verifier.py`](c2rust_verifier.py) | Standalone single-file distribution built verbatim from source via `scripts/build_distribution.py` |
+| [`CHANGELOG.md`](CHANGELOG.md) | Version history from `v1.1.0` through `v1.7.0` |
+
+---
 
 ## Setup & Reproduction
 
@@ -47,7 +59,7 @@ Requires Python 3.11+ (3.12 tested), `cvc5==1.3.1`, Clang (with `llvm-profdata`/
 python3.12 -m venv .venv
 .venv/bin/python -m pip install cvc5==1.3.1
 
-# 1. Run complete regression suite (369 tests across 50 modules, 0 skips)
+# 1. Run complete 50-module regression suite (369 tests, 0 skips)
 PYTHONPATH=.:tests .venv/bin/python -m unittest discover -s tests -v
 
 # 2. Run 20-probe executable adversarial soundness audit (P01-P20)
@@ -62,7 +74,7 @@ export DEEPSEEK_API_KEY=<your-key>
   --max-rounds 9 --max-llm-calls 12 --max-token-budget 360000 \
   --max-tokens-per-call 32768 --no-cache
 
-# 4. Run formal SMT verification (v1.5 parallel + cache + adaptive timeout stack)
+# 4. Run formal SMT verification (parallel + proof cache + adaptive timeout stack)
 .venv/bin/python -m automatch.pipeline --project example \
   --c-root /path/to/c --rust-root /path/to/rust-crate \
   --out /path/to/fresh-results --max-checks 120 --timeout 60 \
@@ -70,7 +82,7 @@ export DEEPSEEK_API_KEY=<your-key>
   --compositional --advanced-memory --pbt-prefilter \
   --unbounded-induction --export-verus
 
-# 5. Verify standalone single-file distribution (v1.7.0)
+# 5. Verify standalone distribution & reproduce publication PDF from archived evidence
 .venv/bin/python scripts/build_distribution.py --out c2rust_verifier.py --check
-.venv/bin/python c2rust_verifier.py --check-env
+python3 scripts/generate_v17_pdf.py docs/Verifier-Report.pdf
 ```

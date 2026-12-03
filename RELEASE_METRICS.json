@@ -29,9 +29,9 @@
     "passed_probes": 20,
     "all_passed": true
   },
-  "executable_embedded_files": 180,
-  "executable_bytes": 2701082,
-  "executable_sha256": "f4c166841df5a3b911a107a7dddc1bb7f2cb4ce3b19c24fbd547612df1ef1d99",
+  "executable_embedded_files": 171,
+  "executable_bytes": 2486636,
+  "executable_sha256": "f473f6196829ec06e4c999811ebf62b0392eb6677de558741d6535ecfeab9918",
   "benchmarks": {
     "set_f_real_differential_fuzzing": {
       "repos_evaluated": 7,
