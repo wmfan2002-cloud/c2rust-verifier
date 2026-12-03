@@ -2,6 +2,8 @@
 
 C2Rust Equivalence Verifier operates directly on original C and translated Rust source trees without requiring transpiler provenance or pre-matched function pairs. It combines **repository-level differential fuzzing**, **call-graph-aware fault localization**, **fail-closed executable C-oracle unit-test adjudication**, **dependency-coupled multi-function repair**, and **bounded/compositional `cvc5` SMT verification**.
 
+![C2Rust Equivalence Verifier v1.7 Architecture and Usage Guide](architecture-diagram.svg)
+
 ## End-to-End v1.7 Pipeline
 
 1. **Disjoint Differential Fuzzing (`automatch/diff_fuzz.py`, `automatch/fuzz_corpus.py`, `automatch/vendor/sancov_fuzzer.c`)**:

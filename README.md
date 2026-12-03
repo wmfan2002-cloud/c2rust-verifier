@@ -6,6 +6,14 @@ Research-grade **fuzzing-driven verification, fail-closed executable C-oracle un
 
 ---
 
+## Architecture & How to Use It
+
+![C2Rust Equivalence Verifier v1.7 Architecture and Usage Guide](docs/architecture-diagram.svg)
+
+*(See [`docs/Architecture.md`](docs/Architecture.md) for module-level details and [`docs/Verifier-Report.pdf`](docs/Verifier-Report.pdf) for the full 4-page evaluation report.)*
+
+---
+
 ## Key Results (v1.7 Equal-Budget Real-World Evaluation)
 
 Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`overlap_count == 0`, RNG seeds `0x51A1D701` / `0xE7A17702`) across **6 unsolved real-world repositories** (`95.84%` mean exact `llvm-cov` C line coverage) under identical LLM budgets (`DeepSeek-Flash`, `12` LLM calls, `360,000` tokens/repo):

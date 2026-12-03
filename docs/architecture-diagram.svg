@@ -1,0 +1,314 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1100" width="1440" height="1100" role="img" aria-label="C2Rust Equivalence Verifier v1.7 Architecture and Usage Guide">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7FAFC"/>
+      <stop offset="100%" stop-color="#EEF4F8"/>
+    </linearGradient>
+    <linearGradient id="headerGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D2B3E"/>
+      <stop offset="58%" stop-color="#14435E"/>
+      <stop offset="100%" stop-color="#1B6B7D"/>
+    </linearGradient>
+    <linearGradient id="trackAGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#136F63"/>
+      <stop offset="100%" stop-color="#1B7A8C"/>
+    </linearGradient>
+    <linearGradient id="trackBGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#224870"/>
+      <stop offset="100%" stop-color="#345E8C"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F293A" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrowNavy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#14435E"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#16727A"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2A5480"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309"/>
+    </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+      .sec-label { font-size: 12px; font-weight: 700; letter-spacing: 0.9px; fill: #14435E; }
+      .card-title { font-size: 13.5px; font-weight: 700; fill: #FFFFFF; }
+      .body { font-size: 11.6px; fill: #1E2E3B; }
+      .body-b { font-size: 11.6px; font-weight: 700; fill: #103247; }
+      .muted { font-size: 10.6px; fill: #4E6475; }
+      .mono-sm { font-size: 9.7px; fill: #445B6C; }
+      .code-setup { font-size: 10.1px; fill: #E6F4F8; }
+      .code-setup-dim { font-size: 9.8px; fill: #8FB6C9; }
+      .code-dark { font-size: 9.5px; fill: #E6F4F8; }
+      .code-dim { font-size: 9.2px; fill: #8FB6C9; }
+      .code-kw { font-size: 9.5px; fill: #6EE7B7; font-weight: 600; }
+      .pill { font-size: 10.8px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect x="0" y="0" width="1440" height="1100" fill="url(#bgGrad)"/>
+
+  <!-- ==================== HEADER BANNER ==================== -->
+  <rect x="24" y="18" width="1392" height="84" rx="12" fill="url(#headerGrad)" filter="url(#cardShadow)"/>
+  <text x="48" y="52" class="sans" font-size="24" font-weight="800" fill="#FFFFFF">C2Rust Equivalence Verifier v1.7 — Architecture &amp; Usage Guide</text>
+  <text x="48" y="79" class="sans" font-size="13.5" fill="#CFE6EE">Fuzzing-Driven Verification, Executable ASan/UBSan C-Oracle Unit-Test Adjudication, Coupled Repair &amp; cvc5 SMT Proof Engine</text>
+
+  <!-- Top-right metric badges -->
+  <rect x="936" y="34" width="152" height="52" rx="8" fill="#FFFFFF" fill-opacity="0.12" stroke="#8AD8D0" stroke-opacity="0.5"/>
+  <text x="1012" y="56" text-anchor="middle" class="sans" font-size="17" font-weight="800" fill="#6EE7B7">79.09%</text>
+  <text x="1012" y="75" text-anchor="middle" class="sans" font-size="10.5" fill="#E3F5F8">1,074/1,358 Unseen Pass</text>
+
+  <rect x="1100" y="34" width="144" height="52" rx="8" fill="#FFFFFF" fill-opacity="0.12" stroke="#93C5FD" stroke-opacity="0.5"/>
+  <text x="1172" y="56" text-anchor="middle" class="sans" font-size="17" font-weight="800" fill="#93C5FD">20 / 20</text>
+  <text x="1172" y="75" text-anchor="middle" class="sans" font-size="10.5" fill="#E3F5F8">Soundness Audit Probes</text>
+
+  <rect x="1256" y="34" width="140" height="52" rx="8" fill="#FFFFFF" fill-opacity="0.12" stroke="#FCD34D" stroke-opacity="0.5"/>
+  <text x="1326" y="56" text-anchor="middle" class="sans" font-size="17" font-weight="800" fill="#FDE68A">369 / 369</text>
+  <text x="1326" y="75" text-anchor="middle" class="sans" font-size="10.5" fill="#E3F5F8">Regression Tests Pass</text>
+
+  <!-- ==================== STEP 1: INPUTS & ONE-TIME SETUP ==================== -->
+  <rect x="24" y="116" width="1392" height="122" rx="10" fill="#FFFFFF" stroke="#C5D8E4" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="24" y="116" width="8" height="122" rx="4" fill="#14435E"/>
+  <rect x="44" y="126" width="24" height="22" rx="11" fill="#14435E"/>
+  <text x="56" y="141" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">1</text>
+  <text x="76" y="141" class="sans sec-label">STEP 1 — INPUTS &amp; ONE-TIME ENVIRONMENT SETUP</text>
+
+  <!-- Input boxes (left half) -->
+  <rect x="44" y="156" width="208" height="68" rx="8" fill="#F2F8FB" stroke="#BDD4E2"/>
+  <text x="56" y="175" class="sans body-b">Original C Repository</text>
+  <text x="56" y="193" class="mono mono-sm">c/ (*.c, *.h, compile_cmds)</text>
+  <text x="56" y="210" class="sans muted">ASan/UBSan behavioral oracle</text>
+
+  <rect x="264" y="156" width="210" height="68" rx="8" fill="#F2F8FB" stroke="#BDD4E2"/>
+  <text x="276" y="175" class="sans body-b">Transpiled Rust Crate</text>
+  <text x="276" y="193" class="mono mono-sm">rust/ (Cargo.toml, src/, tests)</text>
+  <text x="276" y="210" class="sans muted">Frozen read-only (never mutated)</text>
+
+  <rect x="486" y="156" width="228" height="68" rx="8" fill="#F2F8FB" stroke="#BDD4E2"/>
+  <text x="498" y="175" class="sans body-b">Optional Harness &amp; LLM Key</text>
+  <text x="498" y="193" class="mono mono-sm">benchmarks/v15-fuzz-repos/&lt;r&gt;/</text>
+  <text x="498" y="210" class="mono mono-sm">DEEPSEEK_API_KEY (env var only)</text>
+
+  <!-- Setup terminal box (right half) -->
+  <rect x="732" y="128" width="668" height="96" rx="8" fill="#0F2230" stroke="#1E3F55"/>
+  <text x="748" y="148" class="sans" font-size="11" font-weight="700" fill="#6EE7B7">ONE-TIME SETUP (Python 3.11+, Clang w/ llvm-cov &amp; ASan/UBSan, Rust/Cargo)</text>
+  <text x="748" y="169" class="mono code-setup">$ git clone https://github.com/Mirza-Luqman/c2rust-equivalence-verifier &amp;&amp; cd c2rust-equivalence-verifier</text>
+  <text x="748" y="189" class="mono code-setup">$ python3.12 -m venv .venv &amp;&amp; .venv/bin/python -m pip install cvc5==1.3.1</text>
+  <text x="748" y="209" class="mono code-setup-dim">$ .venv/bin/python c2rust_verifier.py --check-env   # confirms clang, rustc, cargo &amp; cvc5 1.3.1</text>
+
+  <!-- Down arrows from Step 1 to Step 2 -->
+  <line x1="368" y1="238" x2="368" y2="258" stroke="#14435E" stroke-width="2" marker-end="url(#arrowNavy)"/>
+  <line x1="1060" y1="238" x2="1060" y2="258" stroke="#14435E" stroke-width="2" marker-end="url(#arrowNavy)"/>
+
+  <!-- ==================== STEP 2: DUAL-TRACK CORE ARCHITECTURE ==================== -->
+  <rect x="24" y="262" width="1392" height="432" rx="10" fill="#FFFFFF" stroke="#C5D8E4" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="24" y="262" width="8" height="432" rx="4" fill="#16727A"/>
+  <rect x="44" y="272" width="24" height="22" rx="11" fill="#16727A"/>
+  <text x="56" y="287" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">2</text>
+  <text x="76" y="287" class="sans sec-label">STEP 2 — CORE VERIFICATION &amp; AUTOMATED REPAIR ARCHITECTURE (TWO COORDINATED TRACKS)</text>
+
+  <!-- TRACK A CONTAINER -->
+  <rect x="44" y="302" width="1352" height="242" rx="9" fill="#F4FAF9" stroke="#A7D7D2" stroke-width="1.2"/>
+  <rect x="44" y="302" width="1352" height="28" rx="9" fill="url(#trackAGrad)"/>
+  <rect x="44" y="320" width="1352" height="10" fill="url(#trackAGrad)"/>
+  <text x="60" y="321" class="sans" font-size="12.5" font-weight="700" fill="#FFFFFF">TRACK A (Primary v1.7): Repository-Level Differential Fuzzing, SBFL Localization, Executable C-Oracle Adjudication &amp; Coupled Repair</text>
+
+  <!-- Track A Stage 1 -->
+  <rect x="60" y="342" width="302" height="164" rx="8" fill="#FFFFFF" stroke="#1B7A8C" stroke-width="1.3"/>
+  <rect x="60" y="342" width="302" height="30" rx="8" fill="#1B7A8C"/>
+  <rect x="60" y="362" width="302" height="10" fill="#1B7A8C"/>
+  <text x="74" y="362" class="sans card-title">A1. Disjoint Differential Fuzzing</text>
+  <text x="74" y="389" class="mono mono-sm">diff_fuzz.py | fuzz_corpus.py | sancov_fuzzer.c</text>
+  <text x="74" y="410" class="sans body">• Compiles C oracle w/ SanCov + ASan/UBSan</text>
+  <text x="74" y="430" class="sans body">• Wraps Rust crate in catch_unwind staticlib</text>
+  <text x="74" y="450" class="sans body">• Freezes SHA-256 disjoint splits (overlap = 0):</text>
+  <text x="84" y="468" class="mono mono-sm">val (0x51A1D701) vs holdout (0xE7A17702)</text>
+  <text x="74" y="490" class="sans body-b">• Enforces &gt;= 80% exact llvm-cov C line cov</text>
+
+  <!-- Arrow A1 -> A2 -->
+  <line x1="362" y1="424" x2="392" y2="424" stroke="#16727A" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+
+  <!-- Track A Stage 2 -->
+  <rect x="396" y="342" width="302" height="164" rx="8" fill="#FFFFFF" stroke="#1B7A8C" stroke-width="1.3"/>
+  <rect x="396" y="342" width="302" height="30" rx="8" fill="#17697D"/>
+  <rect x="396" y="362" width="302" height="10" fill="#17697D"/>
+  <text x="410" y="362" class="sans card-title">A2. Call-Graph &amp; SBFL Localization</text>
+  <text x="410" y="389" class="mono mono-sm">automatch/fuzz_localize.py</text>
+  <text x="410" y="410" class="sans body">• Per-test Rust LLVM -C instrument-coverage</text>
+  <text x="410" y="430" class="sans body">• Ochiai function &amp; line ranking + partial score</text>
+  <text x="410" y="450" class="sans body">• Cross-file C/Rust call graphs + fail clusters</text>
+  <text x="410" y="470" class="sans body-b">• Tier 1: Top suspect + up to 3 direct callees</text>
+  <text x="410" y="490" class="sans body-b">• Tier 2: 2–5 fn dependency_coupled_cluster</text>
+
+  <!-- Arrow A2 -> A3 -->
+  <line x1="698" y1="424" x2="728" y2="424" stroke="#16727A" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+
+  <!-- Track A Stage 3 -->
+  <rect x="732" y="342" width="322" height="164" rx="8" fill="#FFFFFF" stroke="#B45309" stroke-width="1.5"/>
+  <rect x="732" y="342" width="322" height="30" rx="8" fill="#B45309"/>
+  <rect x="732" y="362" width="322" height="10" fill="#B45309"/>
+  <text x="746" y="362" class="sans card-title">A3. Gated Repair &amp; C-Oracle Adjudicator</text>
+  <text x="746" y="389" class="mono mono-sm">fuzz_repair.py | test_adjudicator.py</text>
+  <text x="746" y="410" class="sans body">• Sandboxed patch proposals (Offline / DeepSeek)</text>
+  <text x="746" y="430" class="sans body">• Gate 2 FIRST: strict val_fuzz gain, 0 mem/panic</text>
+  <text x="746" y="450" class="sans body">• Gate 1: cargo test --offline (--no-fail-fast)</text>
+  <text x="746" y="470" class="sans body-b">• Fail-Closed C Probe under clang ASan/UBSan:</text>
+  <text x="756" y="490" class="sans muted">confirms C != test &amp; C == patch -&gt; --exact --skip</text>
+
+  <!-- Arrow A3 -> A4 -->
+  <line x1="1054" y1="424" x2="1084" y2="424" stroke="#16727A" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+
+  <!-- Track A Stage 4 -->
+  <rect x="1088" y="342" width="292" height="164" rx="8" fill="#FFFFFF" stroke="#166B47" stroke-width="1.4"/>
+  <rect x="1088" y="342" width="292" height="30" rx="8" fill="#166B47"/>
+  <rect x="1088" y="362" width="292" height="10" fill="#166B47"/>
+  <text x="1102" y="362" class="sans card-title">A4. Monotonic Commit &amp; Holdout Eval</text>
+  <text x="1102" y="389" class="mono mono-sm">scripts/evaluate_v17_realworld.py</text>
+  <text x="1102" y="410" class="sans body">• Evaluates atomic_bundle, per-file &amp; single</text>
+  <text x="1102" y="430" class="sans body">• Multi-stage progress; monotonic commit</text>
+  <text x="1102" y="450" class="sans body">• Final score ONLY on sealed eval_holdout</text>
+  <text x="1102" y="470" class="sans body-b">• Original C/Rust &amp; #[cfg(test)] unchanged</text>
+  <text x="1102" y="490" class="mono" font-size="10.4" font-weight="700" fill="#166B47">• Always sets formally_proved: false</text>
+
+  <!-- Clean feedback loop arrow + pill badge from A3 back to A2 -->
+  <path d="M 893 506 L 893 526 L 547 526 L 547 509" fill="none" stroke="#B45309" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrowAmber)"/>
+  <rect x="572" y="516" width="296" height="20" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="0.9"/>
+  <text x="720" y="530" text-anchor="middle" class="sans" font-size="10.2" font-weight="700" fill="#92400E">Panic feedback &amp; Tier 1 -&gt; Tier 2 cluster escalation</text>
+
+  <!-- TRACK B CONTAINER -->
+  <rect x="44" y="556" width="1352" height="124" rx="9" fill="#F3F6FB" stroke="#BACDE0" stroke-width="1.2"/>
+  <rect x="44" y="556" width="1352" height="26" rx="9" fill="url(#trackBGrad)"/>
+  <rect x="44" y="572" width="1352" height="10" fill="url(#trackBGrad)"/>
+  <text x="60" y="573" class="sans" font-size="12.2" font-weight="700" fill="#FFFFFF">TRACK B (Formal SMT Engine): Scoped, Compositional &amp; Unbounded Formal Equivalence Verification (cvc5 1.3.1)</text>
+
+  <!-- Track B 4 compact stages -->
+  <rect x="60" y="592" width="302" height="76" rx="7" fill="#FFFFFF" stroke="#2E5A88" stroke-width="1.1"/>
+  <text x="74" y="611" class="sans body-b">B1. Extraction &amp; Matching</text>
+  <text x="74" y="628" class="mono mono-sm">extract.py | correspondence.py | crate.py</text>
+  <text x="74" y="647" class="sans body">Clang AST + Rust scan -&gt; typed hypotheses</text>
+
+  <line x1="362" y1="630" x2="392" y2="630" stroke="#2A5480" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+
+  <rect x="396" y="592" width="302" height="76" rx="7" fill="#FFFFFF" stroke="#2E5A88" stroke-width="1.1"/>
+  <text x="410" y="611" class="sans body-b">B2. Parallel &amp; Cached Planner</text>
+  <text x="410" y="628" class="mono mono-sm">parallel | proof_cache | adaptive_timeout</text>
+  <text x="410" y="647" class="sans body">DAG waves (--jobs N), SHA-256 ProofCache</text>
+
+  <line x1="698" y1="630" x2="728" y2="630" stroke="#2A5480" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+
+  <rect x="732" y="592" width="322" height="76" rx="7" fill="#FFFFFF" stroke="#2E5A88" stroke-width="1.1"/>
+  <text x="746" y="611" class="sans body-b">B3. LLVM IR + cvc5 SMT + Tier-1 PBT</text>
+  <text x="746" y="628" class="mono mono-sm">contracts | heap_graph | ownership | io | QF_ABV</text>
+  <text x="746" y="647" class="sans body">Incremental pre, UNSAT pruning, loop induction</text>
+
+  <line x1="1054" y1="630" x2="1084" y2="630" stroke="#2A5480" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+
+  <rect x="1088" y="592" width="292" height="76" rx="7" fill="#FFFFFF" stroke="#2E5A88" stroke-width="1.1"/>
+  <text x="1102" y="611" class="sans body-b">B4. Independent SMT-LIB 2.6 Replay</text>
+  <text x="1102" y="628" class="mono mono-sm">query.smt2 | memory-safety.smt2 | sha256</text>
+  <text x="1102" y="647" class="sans body">Fresh cvc5 unsat replay + native replay</text>
+
+  <!-- Down arrows from Step 2 to Step 3 -->
+  <line x1="368" y1="694" x2="368" y2="714" stroke="#14435E" stroke-width="2" marker-end="url(#arrowNavy)"/>
+  <line x1="1060" y1="694" x2="1060" y2="714" stroke="#14435E" stroke-width="2" marker-end="url(#arrowNavy)"/>
+
+  <!-- ==================== STEP 3: HOW TO RUN & USE IT ==================== -->
+  <rect x="24" y="718" width="1392" height="222" rx="10" fill="#FFFFFF" stroke="#C5D8E4" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="24" y="718" width="8" height="222" rx="4" fill="#166B47"/>
+  <rect x="44" y="728" width="24" height="22" rx="11" fill="#166B47"/>
+  <text x="56" y="743" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">3</text>
+  <text x="76" y="743" class="sans sec-label">STEP 3 — HOW TO RUN &amp; USE IT (4 READY-TO-RUN WORKFLOWS)</text>
+
+  <!-- Mode 1 -->
+  <rect x="44" y="760" width="328" height="166" rx="8" fill="#0F2230" stroke="#1B7A8C" stroke-width="1.3"/>
+  <rect x="44" y="760" width="328" height="26" rx="8" fill="#136F63"/>
+  <rect x="44" y="776" width="328" height="10" fill="#136F63"/>
+  <text x="56" y="778" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Mode 1: Fuzz Verification &amp; Coupled Repair (v1.7)</text>
+  <text x="56" y="804" class="mono code-dim"># Configure OpenAI-compatible LLM endpoint</text>
+  <text x="56" y="821" class="mono code-kw">export DEEPSEEK_BASE_URL=https://.../v1</text>
+  <text x="56" y="837" class="mono code-kw">export DEEPSEEK_MODEL=DeepSeek-Flash</text>
+  <text x="56" y="853" class="mono code-kw">export DEEPSEEK_API_KEY=&lt;your-key&gt;</text>
+  <text x="56" y="873" class="mono code-dark">.venv/bin/python scripts/evaluate_v17_realworld.py \</text>
+  <text x="64" y="889" class="mono code-dark">--repos csyncmers kd3 lib2bit inih rect_pack_h \</text>
+  <text x="64" y="905" class="mono code-dark">libvcd --max-llm-calls 12 --no-cache</text>
+
+  <!-- Mode 2 -->
+  <rect x="386" y="760" width="328" height="166" rx="8" fill="#0F2230" stroke="#2E5A88" stroke-width="1.3"/>
+  <rect x="386" y="760" width="328" height="26" rx="8" fill="#224870"/>
+  <rect x="386" y="776" width="328" height="10" fill="#224870"/>
+  <text x="398" y="778" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Mode 2: Formal SMT Pipeline (Your Own Repo)</text>
+  <text x="398" y="804" class="mono code-dim"># Parallel, cached SMT + optional fuzz stage</text>
+  <text x="398" y="823" class="mono code-dark">.venv/bin/python -m automatch.pipeline \</text>
+  <text x="406" y="840" class="mono code-dark">--project my_proj \</text>
+  <text x="406" y="857" class="mono code-dark">--c-root /path/to/c --rust-root /path/to/rust \</text>
+  <text x="406" y="874" class="mono code-dark">--out /path/to/out --jobs 4 --proof-cache \</text>
+  <text x="406" y="891" class="mono code-dark">--adaptive-timeout --compositional \</text>
+  <text x="406" y="908" class="mono code-dark">--advanced-memory --unbounded-induction</text>
+
+  <!-- Mode 3 -->
+  <rect x="728" y="760" width="328" height="166" rx="8" fill="#0F2230" stroke="#5B6E82" stroke-width="1.3"/>
+  <rect x="728" y="760" width="328" height="26" rx="8" fill="#3B5368"/>
+  <rect x="728" y="776" width="328" height="10" fill="#3B5368"/>
+  <text x="740" y="778" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Mode 3: Single-File Standalone CLI (Zero Install)</text>
+  <text x="740" y="804" class="mono code-dim"># 1. Verify toolchain &amp; run self-test</text>
+  <text x="740" y="821" class="mono code-dark">.venv/bin/python c2rust_verifier.py --check-env</text>
+  <text x="740" y="838" class="mono code-dark">.venv/bin/python c2rust_verifier.py --self-test</text>
+  <text x="740" y="861" class="mono code-dim"># 2. Verify a C/Rust pair directly</text>
+  <text x="740" y="878" class="mono code-dark">.venv/bin/python c2rust_verifier.py \</text>
+  <text x="748" y="894" class="mono code-dark">--c-root /path/to/c --rust-root /path/to/rust \</text>
+  <text x="748" y="910" class="mono code-dark">--out /path/to/out --jobs 4 --proof-cache</text>
+
+  <!-- Mode 4 -->
+  <rect x="1070" y="760" width="326" height="166" rx="8" fill="#0F2230" stroke="#B45309" stroke-width="1.3"/>
+  <rect x="1070" y="760" width="326" height="26" rx="8" fill="#9A4D08"/>
+  <rect x="1070" y="776" width="326" height="10" fill="#9A4D08"/>
+  <text x="1082" y="778" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Mode 4: Audit, Tests &amp; PDF Reproduction</text>
+  <text x="1082" y="804" class="mono code-dim"># 20-probe adversarial soundness audit</text>
+  <text x="1082" y="821" class="mono code-dark">.venv/bin/python scripts/soundness_audit_v17.py</text>
+  <text x="1082" y="844" class="mono code-dim"># Complete 50-module regression suite (369 tests)</text>
+  <text x="1082" y="861" class="mono code-dark">PYTHONPATH=.:tests .venv/bin/python \</text>
+  <text x="1090" y="877" class="mono code-dark">-m unittest discover -s tests -v</text>
+  <text x="1082" y="897" class="mono code-dim"># Regenerate 4-page PDF from evidence/v1.7/</text>
+  <text x="1082" y="913" class="mono code-dark">python3 scripts/generate_v17_pdf.py</text>
+
+  <!-- ==================== STEP 4: OUTPUTS, VERDICTS & SOUNDNESS GUARANTEES ==================== -->
+  <rect x="24" y="954" width="1392" height="126" rx="10" fill="#FFFFFF" stroke="#C5D8E4" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="24" y="954" width="8" height="126" rx="4" fill="#103247"/>
+  <rect x="44" y="964" width="24" height="22" rx="11" fill="#103247"/>
+  <text x="56" y="979" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">4</text>
+  <text x="76" y="979" class="sans sec-label">STEP 4 — OUTPUTS, STRICTLY SEPARATED VERDICTS &amp; SOUNDNESS GUARANTEES</text>
+
+  <!-- 4 Verdict Pills -->
+  <rect x="44" y="994" width="166" height="36" rx="6" fill="#E6F6EE" stroke="#166B47"/>
+  <text x="127" y="1010" text-anchor="middle" class="mono pill" fill="#166B47">PROVED_SCOPED</text>
+  <text x="127" y="1024" text-anchor="middle" class="sans" font-size="9.8" fill="#1D5940">SMT unsat + cvc5 replay</text>
+
+  <rect x="220" y="994" width="154" height="36" rx="6" fill="#FDECEC" stroke="#A62639"/>
+  <text x="297" y="1010" text-anchor="middle" class="mono pill" fill="#A62639">DIFFERENT</text>
+  <text x="297" y="1024" text-anchor="middle" class="sans" font-size="9.8" fill="#7F1D1D">Confirmed counterexample</text>
+
+  <rect x="384" y="994" width="150" height="36" rx="6" fill="#FEF6E6" stroke="#B45309"/>
+  <text x="459" y="1010" text-anchor="middle" class="mono pill" fill="#9F5E00">UNKNOWN</text>
+  <text x="459" y="1024" text-anchor="middle" class="sans" font-size="9.8" fill="#854D0E">Fail-closed (UB / timeout)</text>
+
+  <rect x="544" y="994" width="276" height="36" rx="6" fill="#E9F4FA" stroke="#1B7A8C"/>
+  <text x="682" y="1010" text-anchor="middle" class="mono pill" fill="#104E5B">DIFFERENTIAL_FUZZ_PASS_UNPROVED</text>
+  <text x="682" y="1024" text-anchor="middle" class="sans" font-size="9.8" fill="#155E6E">Strong empirical pass | formally_proved: false</text>
+
+  <!-- Output Artifacts summary box -->
+  <rect x="836" y="994" width="560" height="36" rx="6" fill="#F4F8FB" stroke="#C5D8E4"/>
+  <text x="848" y="1010" class="sans" font-size="10.8" font-weight="700" fill="#103247">Key Outputs:</text>
+  <text x="924" y="1010" class="mono" font-size="9.7" fill="#1E2E3B">best_committed_rust/ | adjudicated-test-conflicts.json | summary.json</text>
+  <text x="848" y="1024" class="mono" font-size="9.5" fill="#4E6475">query.smt2 &amp; artifact-sha256.json | soundness_audit_v17.json | docs/Verifier-Report.pdf</text>
+
+  <!-- Bottom Soundness Strip -->
+  <rect x="44" y="1040" width="1352" height="28" rx="6" fill="#EDF5F9" stroke="#C9DCE7"/>
+  <text x="720" y="1058" text-anchor="middle" class="sans" font-size="11.2" font-weight="700" fill="#103247">
+    SOUNDNESS INVARIANTS:   SHA-256 Disjoint Splits (overlap = 0)   •   Original C/Rust &amp; #[cfg(test)] Byte-Identical   •   Fuzz Pass Never Claims Formal Proof   •   LLM Output Never Trusted Without Executable/SMT Gate
+  </text>
+</svg>
