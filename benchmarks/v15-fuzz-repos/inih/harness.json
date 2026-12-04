@@ -1,0 +1,16 @@
+{
+  "name": "inih",
+  "category": "ini_config_parser",
+  "origin": "Google OSS-Fuzz projects/inih (benhoyt/inih, upstream fuzzing/inihfuzz.c + tests/*.ini)",
+  "c_sources": ["ini.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["ini.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "inih_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 3500,
+  "max_len": 512,
+  "max_corpus": 350
+}

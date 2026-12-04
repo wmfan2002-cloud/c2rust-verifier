@@ -34,6 +34,8 @@ def c_enums(ast):
         if value['name']:out['enum '+value['name']]=value['variants']
     for n in nodes:
         if n.get('kind')!='TypedefDecl':continue
+        qt=n.get('type',{}).get('qualType','')
+        if '*' in qt or '[' in qt or '(' in qt:continue
         ids={v.get('decl',{}).get('id') or v.get('ownedTagDecl',{}).get('id') for v in _walk(n)}
         found=[records[i]['variants'] for i in ids if i in records]
         if len(found)==1:out[n['name']]=found[0]

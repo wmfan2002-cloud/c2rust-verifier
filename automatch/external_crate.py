@@ -42,7 +42,10 @@ def module_chain(root, lib, fn):
                 if attr:
                     value=json.loads(attr[1]);candidates=[path.parent/value]
                 else:
-                    directory=path.parent if path.name in {'lib.rs','main.rs','mod.rs'} else path.with_suffix('')
+                    # Cargo may name the crate root arbitrarily (e.g. root.rs).
+                    # Its out-of-line modules are siblings just as for lib.rs;
+                    # ordinary non-root foo.rs modules use the foo/ directory.
+                    directory=path.parent if path==Path(lib).resolve() or path.name in {'lib.rs','main.rs','mod.rs'} else path.with_suffix('')
                     # Inline modules add their directory name for out-of-line descendants.
                     if lo:
                         inline_names=[e['name'] for e in chain if e['parent']==path]

@@ -4,10 +4,41 @@ Free functions at file scope and inside lexical inline modules are bridged. Inac
 modules, duplicate inclusion, external workspace dependencies and unsupported
 code retain UNKNOWN. Cargo builds are offline and use a lockfile when supplied.
 """
+from contextlib import contextmanager
 from pathlib import Path
 import json
+import os
 import shutil
+import threading
 import time
+
+_TARGET_LOCKS_GUARD = threading.Lock()
+_TARGET_LOCKS: dict[str, threading.Lock] = {}
+
+
+@contextmanager
+def _shared_target_lock(target: Path):
+    key = str(target.resolve())
+    with _TARGET_LOCKS_GUARD:
+        tlock = _TARGET_LOCKS.setdefault(key, threading.Lock())
+    with tlock:
+        target.mkdir(parents=True, exist_ok=True)
+        lock_file = target / '.automatch-cargo.lock'
+        fh = lock_file.open('a+')
+        try:
+            try:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            except Exception:
+                pass
+            yield
+        finally:
+            try:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            except Exception:
+                pass
+            fh.close()
 
 def build(root, fn, bridge, out, execute, deadline, config):
     clone=out/'crate-source'
@@ -62,19 +93,47 @@ def build(root, fn, bridge, out, execute, deadline, config):
         source+='\n'+bridge
     path.write_text(source)
     (out/'cargo-metadata.json').write_text(json.dumps(meta,indent=2))
-    target=out/'cargo-target'
+    shared_cfg = config.get('shared_target_dir') or os.environ.get('AUTOMATCH_SHARED_CARGO_TARGET_DIR')
+    use_shared = bool(shared_cfg)
+    target = Path(shared_cfg).resolve() if use_shared else (out / 'cargo-target')
     cmd=[cargo,'rustc','--offline','--manifest-path',str(manifest),'-p',selected['name'],'--lib',
          '--profile',config.get('profile','release'),'--target-dir',str(target),'--crate-type','cdylib']
     if (workspace/'Cargo.lock').exists():cmd.append('--locked')
     if config.get('features'):cmd+=['--features',','.join(config['features'])]
     if config.get('no_default_features'):cmd.append('--no-default-features')
     cmd+=['--','--emit=llvm-ir,link','-C','codegen-units=1','-C','no-vectorize-loops','-C','no-vectorize-slp']
-    run(cmd,'cargo-build')
-    ir=[p for p in target.rglob('*.ll') if 'define ' in p.read_text() and '@automatch_entry(' in p.read_text()]
-    native=list(target.rglob('lib'+libs[0]['name']+('.dylib' if __import__('sys').platform=='darwin' else '.so')))
-    if len(ir)!=1 or not native:raise ValueError('Cargo selected module did not yield one bridge IR/native artifact')
-    shutil.copyfile(ir[0],out/'rust.ll')
-    shutil.copyfile(native[0],out/('rust'+native[0].suffix))
+    if use_shared:
+        with _shared_target_lock(target):
+            # Remove stale emitted artifacts for the top-level bridge crate only,
+            # preserving all compiled external dependency .rlibs cleanly.
+            crate_stem = libs[0]['name'].replace('-', '_')
+            for old_ll in target.rglob('*.ll'):
+                try:
+                    old_ll.unlink()
+                except OSError:
+                    pass
+            prof_dir = target / config.get('profile', 'release')
+            if prof_dir.is_dir():
+                for pat in (f'{crate_stem}*', f'lib{crate_stem}*'):
+                    for stale in list(prof_dir.glob(pat)) + list((prof_dir / 'deps').glob(pat) if (prof_dir / 'deps').is_dir() else []):
+                        if stale.is_file():
+                            try:
+                                stale.unlink()
+                            except OSError:
+                                pass
+            run(cmd,'cargo-build')
+            ir=[p for p in target.rglob('*.ll') if 'define ' in p.read_text() and '@automatch_entry(' in p.read_text()]
+            native=list(target.rglob('lib'+crate_stem+('.dylib' if __import__('sys').platform=='darwin' else '.so')))
+            if len(ir)!=1 or not native:raise ValueError('Cargo selected module did not yield one bridge IR/native artifact')
+            shutil.copyfile(ir[0],out/'rust.ll')
+            shutil.copyfile(native[0],out/('rust'+native[0].suffix))
+    else:
+        run(cmd,'cargo-build')
+        ir=[p for p in target.rglob('*.ll') if 'define ' in p.read_text() and '@automatch_entry(' in p.read_text()]
+        native=list(target.rglob('lib'+libs[0]['name']+('.dylib' if __import__('sys').platform=='darwin' else '.so')))
+        if len(ir)!=1 or not native:raise ValueError('Cargo selected module did not yield one bridge IR/native artifact')
+        shutil.copyfile(ir[0],out/'rust.ll')
+        shutil.copyfile(native[0],out/('rust'+native[0].suffix))
     return {'package':selected['name'],'edition':selected['edition'],'profile':config.get('profile','release'),
             'features':config.get('features',[]),'no_default_features':bool(config.get('no_default_features')),
             'manifest':config.get('manifest','Cargo.toml'),'offline':True,

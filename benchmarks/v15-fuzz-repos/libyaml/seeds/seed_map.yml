@@ -1,0 +1,11 @@
+%YAML 1.1
+---
+&anchor key: [1, 2, {a: "hello\nworld", b: 'single''quote'}]
+alias: *anchor
+block: |
+  line 1
+  line 2
+folded: >-
+  foo
+  bar
+...

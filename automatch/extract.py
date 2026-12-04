@@ -309,7 +309,8 @@ def _parse_params(args: str) -> list[Param]:
         # `::` in paths/patterns is not the parameter/type delimiter.
         colon = re.search(r"(?<!:):(?!:)", part)
         if colon:
-            params.append(Param(part[:colon.start()].strip(), part[colon.end():].strip()))
+            raw_name = re.sub(r'^mut\s+', '', part[:colon.start()].strip())
+            params.append(Param(raw_name, part[colon.end():].strip()))
         elif re.search(r"\bself\b", part):
             params.append(Param("self", part))
         else:

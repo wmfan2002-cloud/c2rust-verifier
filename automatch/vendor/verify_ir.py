@@ -34,21 +34,164 @@ def split_args(text):
 
 class Engine:
     def __init__(self, timeout=30000):
+        self._timeout_ms = int(timeout)
         self.s = cvc5.Solver()
         self.s.setLogic('ALL')
         self.s.setOption('produce-models', 'true')
-        self.s.setOption('tlimit-per', str(timeout))
+        self.s.setOption('tlimit-per', str(self._timeout_ms))
         self.s.setOption('incremental', 'true')
         self.true = self.s.mkBoolean(True)
         self.false = self.s.mkBoolean(False)
+        self.rm = self.s.mkRoundingMode(cvc5.RoundingMode.ROUND_NEAREST_TIES_TO_EVEN)
+        self._fp_bits = {}
         self.inputs = []
         self.input_types = []
         self.values = []
         self.loop_bound = 0
         self.cutoffs = []
+        self._current_path = self.true
+        self._term_cache = {}
+        self._smt_pruning_enabled = True
+        self._smt_prune_limit = 24
+        self._smt_prune_tlimit_ms = 25
+        self._prune_cache = {}
+        self._solver_stats = {
+            'terms_created': 0,
+            'terms_folded': 0,
+            'cache_hits': 0,
+            'branches_pruned': 0,
+            'smt_branches_pruned': 0,
+            'smt_prune_queries': 0,
+            'incremental_pre_reused': False,
+        }
+
+    def _is_path_smt_unsat(self, path):
+        """Sound bounded SMT check: returns True ONLY if cvc5 proves `path` UNSAT."""
+        if not self._smt_pruning_enabled or path == self.true:
+            return False
+        if path in self._prune_cache:
+            return self._prune_cache[path]
+        if self._solver_stats['smt_prune_queries'] >= self._smt_prune_limit:
+            return False
+        self._solver_stats['smt_prune_queries'] += 1
+        is_unsat = False
+        try:
+            self.s.setOption('tlimit-per', str(self._smt_prune_tlimit_ms))
+        except Exception:
+            pass
+        try:
+            self.s.push()
+            self.s.assertFormula(path)
+            res = self.s.checkSat()
+            self.s.pop()
+            is_unsat = bool(res.isUnsat())
+        except Exception:
+            try:
+                self.s.pop()
+            except Exception:
+                pass
+            is_unsat = False
+        finally:
+            try:
+                self.s.setOption('tlimit-per', str(self._timeout_ms))
+            except Exception:
+                pass
+        self._prune_cache[path] = is_unsat
+        return is_unsat
 
     def t(self, kind, *args):
-        return self.s.mkTerm(kind, *args)
+        # Soundness-preserving constant folding and identity simplification
+        if kind == K.NOT and len(args) == 1:
+            a = args[0]
+            if a == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+            if a == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if a.getKind() == K.NOT:
+                self._solver_stats['terms_folded'] += 1
+                return a[0]
+        elif kind == K.AND:
+            flat = []
+            seen = set()
+            for a in args:
+                if a == self.false:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.false
+                if a == self.true:
+                    self._solver_stats['terms_folded'] += 1
+                    continue
+                if a not in seen:
+                    seen.add(a)
+                    flat.append(a)
+            if not flat:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if len(flat) == 1:
+                self._solver_stats['terms_folded'] += 1
+                return flat[0]
+            args = tuple(flat)
+        elif kind == K.OR:
+            flat = []
+            seen = set()
+            for a in args:
+                if a == self.true:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.true
+                if a == self.false:
+                    self._solver_stats['terms_folded'] += 1
+                    continue
+                if a not in seen:
+                    seen.add(a)
+                    flat.append(a)
+            if not flat:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+            if len(flat) == 1:
+                self._solver_stats['terms_folded'] += 1
+                return flat[0]
+            args = tuple(flat)
+        elif kind == K.IMPLIES and len(args) == 2:
+            a, b = args
+            if a == self.false or b == self.true or a == b:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+            if a == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return b
+            if b == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return self.t(K.NOT, a)
+        elif kind == K.ITE and len(args) == 3:
+            c, a, b = args
+            if c == self.true:
+                self._solver_stats['terms_folded'] += 1
+                return a
+            if c == self.false:
+                self._solver_stats['terms_folded'] += 1
+                return b
+            if a == b:
+                self._solver_stats['terms_folded'] += 1
+                return a
+        elif kind == K.EQUAL and len(args) == 2:
+            if args[0] == args[1]:
+                self._solver_stats['terms_folded'] += 1
+                return self.true
+        elif kind == K.DISTINCT and len(args) == 2:
+            if args[0] == args[1]:
+                self._solver_stats['terms_folded'] += 1
+                return self.false
+        key = (kind, args)
+        cached = self._term_cache.get(key)
+        if cached is not None:
+            self._solver_stats['cache_hits'] += 1
+            return cached
+        term = self.s.mkTerm(kind, *args)
+        if len(self._term_cache) < 65536:
+            self._term_cache[key] = term
+        self._solver_stats['terms_created'] += 1
+        return term
 
     def conjunction(self, xs):
         return self.true if not xs else xs[0] if len(xs) == 1 else self.t(K.AND, *xs)
@@ -66,7 +209,9 @@ class Engine:
         raise Unsupported('Unsupported type ' + ty)
 
     def fp(self, bits):
-        return self.s.mkTerm(self.s.mkOp(K.FLOATINGPOINT_TO_FP_FROM_IEEE_BV, 11, 53), bits)
+        term = self.s.mkTerm(self.s.mkOp(K.FLOATINGPOINT_TO_FP_FROM_IEEE_BV, 11, 53), bits)
+        self._fp_bits[term] = bits
+        return term
 
     def input(self, ty, index):
         sort = self.s.mkBitVectorSort(64) if ty == 'double' else self.sort(ty)
@@ -121,7 +266,7 @@ class Engine:
             from .integer_ir import extended
         except ImportError:
             from integer_ir import extended
-        ranged=re.fullmatch(r'((?:tail )?call (?:noundef )?)range\((i\d+) (-?\d+), (-?\d+)\) (\2 @.+)',op)
+        ranged=re.fullmatch(r'((?:tail )?call (?:(?:fastcc|coldcc|cc\d+) )?(?:(?:noundef|signext|zeroext) )*)range\((i\d+) (-?\d+), (-?\d+)\) (\2 @.+)',op)
         if ranged:
             prefix,ty,lo,hi,rest=ranged.groups();width=int(ty[1:])
             value,ok=self.instruction(prefix+rest,env)
@@ -166,6 +311,11 @@ class Engine:
                      'sle': K.BITVECTOR_SLE, 'sgt': K.BITVECTOR_SGT, 'sge': K.BITVECTOR_SGE}
             if pred not in kinds or (ty == 'i1' and pred not in ['eq', 'ne']): raise Unsupported('icmp ' + pred)
             return self.t(kinds[pred], a, b), self.true
+        m = re.fullmatch(r'freeze (i\d+|double) (.+)', op)
+        if m:
+            # Sound per LLVM LangRef: freeze is identity on any non-poison/non-undef value;
+            # visit() enforces ops_np == true before freeze (never guesses a frozen poison value).
+            return self.const(m.group(1), m.group(2), env), self.true
         m = re.fullmatch(r'(zext|sext|trunc) (i\d+) (.+) to (i\d+)', op)
         if m:
             name, ty, av, dest = m.groups(); a = self.const(ty, av, env); width = int(dest[1:]); old = int(ty[1:])
@@ -180,7 +330,49 @@ class Engine:
         m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double) ([^,]+), \2 (.+)', op)
         if m:
             cond, ty, av, bv = m.groups()
-            return self.t(K.ITE, self.const('i1', cond, env), self.const(ty, av, env), self.const(ty, bv, env)), self.true
+            c_term = self.const('i1', cond, env)
+            a_term = self.const(ty, av, env)
+            b_term = self.const(ty, bv, env)
+            if ty == 'double' and a_term in self._fp_bits and b_term in self._fp_bits:
+                return self.fp(self.t(K.ITE, c_term, self._fp_bits[a_term], self._fp_bits[b_term])), self.true
+            return self.t(K.ITE, c_term, a_term, b_term), self.true
+        m = re.fullmatch(r'fneg double (.+)', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self.fp(self.t(K.BITVECTOR_XOR, self._fp_bits[a], self.s.mkBitVector(64, 1 << 63))), self.true
+            return self.t(K.FLOATINGPOINT_NEG, a), self.true
+        m = re.fullmatch(r'(fadd|fsub|fmul|fdiv) double ([^,]+), (.+)', op)
+        if m:
+            name, av, bv = m.groups()
+            kinds = {'fadd': K.FLOATINGPOINT_ADD, 'fsub': K.FLOATINGPOINT_SUB, 'fmul': K.FLOATINGPOINT_MULT, 'fdiv': K.FLOATINGPOINT_DIV}
+            return self.t(kinds[name], self.rm, self.const('double', av, env), self.const('double', bv, env)), self.true
+        m = re.fullmatch(r'(sitofp|uitofp) (i(?:8|16|32|64)) (.+) to double', op)
+        if m:
+            name, ty, av = m.groups()
+            op_kind = K.FLOATINGPOINT_TO_FP_FROM_SBV if name == 'sitofp' else K.FLOATINGPOINT_TO_FP_FROM_UBV
+            return self.s.mkTerm(self.s.mkOp(op_kind, 11, 53), self.rm, self.const(ty, av, env)), self.true
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.fabs\.f64\(double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self.fp(self.t(K.BITVECTOR_AND, self._fp_bits[a], self.s.mkBitVector(64, (1 << 63) - 1))), self.true
+            return self.t(K.FLOATINGPOINT_ABS, a), self.true
+        m = re.fullmatch(r'bitcast double (%[-\w.$]+|0x[0-9a-fA-F]+|-?[0-9.eE+-]+) to i64', op)
+        if m:
+            a = self.const('double', m.group(1), env)
+            if a in self._fp_bits:
+                return self._fp_bits[a], self.true
+            raise Unsupported('bitcast of computed non-bit-exact floating-point value requires NaN-payload policy')
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.(minnum|maxnum)\.f64\(double ([^,]+), double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            name, av, bv = m.groups()
+            a, b = self.const('double', av, env), self.const('double', bv, env)
+            return self.t(K.FLOATINGPOINT_MIN if name == 'minnum' else K.FLOATINGPOINT_MAX, a, b), self.true
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?double @llvm\.fmuladd\.f64\(double ([^,]+), double ([^,]+), double ([^)]+)\)(?: #[0-9]+)?', op)
+        if m:
+            a, b, c = (self.const('double', m.group(i), env) for i in (1, 2, 3))
+            return self.t(K.FLOATINGPOINT_FMA, self.rm, a, b, c), self.true
         # Scalar integer min/max: LLVM LangRef, llvm.{s,u}{min,max}.
         # All producers accepted here are non-poison; poison/undef and flags
         # requiring poison propagation remain rejected by the existing grammar.
@@ -226,7 +418,49 @@ class Engine:
         return env
 
     def copy_state(self, state):
-        return dict(state)
+        copied = dict(state)
+        if '__np__' in state:
+            copied['__np__'] = dict(state['__np__'])
+        return copied
+
+    def _operand_np(self, text, state):
+        np_map = state.get('__np__')
+        if not np_map:
+            return self.true
+        guards = []
+        for tok in re.findall(r'%[-\w.$]+', text):
+            g = np_map.get(tok)
+            if g is not None and g != self.true:
+                guards.append(g)
+        return self.conjunction(guards) if guards else self.true
+
+    def _is_deferrable_poison_op(self, op):
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        if re.fullmatch(r'(?:add|sub|mul|shl|lshr|ashr|or) (?:(?:nuw|nsw|exact|disjoint) )+i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'trunc (?:(?:nuw|nsw) )+i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'zext nneg i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'icmp samesign (?:eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?i(?:8|16|32|64) @llvm\.(?:ctlz|cttz|abs)\.i(?:8|16|32|64)\([^)]*, i1 true\)(?: #\d+)?', clean):
+            return True
+        return False
+
+    def _is_pure_poison_propagator(self, op):
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        if re.fullmatch(r'(?:add|sub|mul|and|or|xor|shl|lshr|ashr) i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:icmp|fcmp) \w+ (?:i\d+|double) [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:zext|sext|trunc) i\d+ .+ to i\d+', clean):
+            return True
+        if re.fullmatch(r'(?:fneg|fadd|fsub|fmul|fdiv|sitofp|uitofp|bitcast) .+', clean):
+            return True
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?(?:i\d+|double) @llvm\.(?:fabs|minnum|maxnum|fmuladd|smin|smax|umin|umax|bswap|fshl|fshr|ctpop|scmp|ucmp)\..+', clean):
+            return True
+        return False
 
     def return_obligation(self, state):
         return self.true
@@ -249,6 +483,7 @@ class Engine:
             env[symbol] = self.input(ty, i) if initialize else self.values[i]
         if types != self.input_types: raise Unsupported('input signature mismatch')
         env = self.initial_state(env)
+        env.setdefault('__np__', {})
         entry = str(max(numeric, default=-1) + 1); blocks = {}; current = entry
         for raw in self.body_lines(match.group(2)):
             line = raw.split(';')[0].strip()
@@ -261,64 +496,169 @@ class Engine:
         returns = []; steps = [0]
 
         def visit(label, predecessor, state, path, defined, history):
-            if self.s.simplify(path) == self.false: return
+            if path == self.false or self.s.simplify(path) == self.false:
+                self._solver_stats['branches_pruned'] += 1
+                return
+            if len(history) >= 3 and (steps[0] % 3 == 0) and self._is_path_smt_unsat(path):
+                self._solver_stats['branches_pruned'] += 1
+                self._solver_stats['smt_branches_pruned'] += 1
+                return
             steps[0] += 1
             if steps[0] > 10000: raise Unsupported('path budget exceeded')
             if history.count(label) > self.loop_bound:
                 if not self.loop_bound: raise Unsupported('cyclic CFG requires an invariant')
                 self.cutoffs.append(path)
+                if hasattr(self, '_record_safety'):
+                    self._record_safety('loop_bound_cutoff', f'block %{label} exceeded loop bound {self.loop_bound}', self.t(K.NOT, path))
                 return
             if label not in blocks: raise Unsupported('missing block ' + label)
             state = self.copy_state(state); history = history + (label,); old_state = self.copy_state(state)
             instructions = blocks[label]
+            # Any block terminating in LLVM `unreachable` (or a diverging `invoke` whose
+            # normal and unwind targets both terminate in `unreachable`, e.g., Rust panic!)
+            # cannot return safely; omitting it from `returns` forces safety to prove
+            # `path` infeasible for every declared input.
+            if instructions and instructions[-1] == 'unreachable':
+                if hasattr(self, '_record_safety'):
+                    self._record_safety('unreachable_reached', f'unreachable block %{label} reachable', self.t(K.NOT, path))
+                return
+            if instructions:
+                inv_m = re.search(r'\binvoke\b.+\bto label %([-\w.$]+)\s+unwind label %([-\w.$]+)$', instructions[-1])
+                if inv_m:
+                    def_both_unreach = True
+                    for tgt in (inv_m.group(1), inv_m.group(2)):
+                        cur_b = tgt
+                        reached_u = False
+                        for _ in range(3):
+                            b_insts = blocks.get(cur_b)
+                            if not b_insts:
+                                break
+                            if b_insts[-1] == 'unreachable':
+                                reached_u = True
+                                break
+                            bm_u = re.fullmatch(r'br label %([-\w.$]+)', b_insts[-1])
+                            if not bm_u:
+                                break
+                            cur_b = bm_u.group(1)
+                        if not reached_u:
+                            def_both_unreach = False
+                            break
+                    if def_both_unreach:
+                        if hasattr(self, '_record_safety'):
+                            self._record_safety('unreachable_reached', f'diverging panic/invoke block %{label} reachable', self.t(K.NOT, path))
+                        return
             # Phi nodes read predecessor values simultaneously.
-            for pos, line in enumerate(instructions):
-                if line.startswith('ret '):
-                    # Float outputs need a separately declared NaN payload /
-                    # signed-zero observation policy. This backend returns
-                    # integers/booleans only, although inputs may be IEEE f64.
-                    m = re.fullmatch(r'ret (i\d+) (.+)', line)
-                    if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
-                    returns.append((path, self.t(K.AND,defined,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
-                    return
-                m = re.fullmatch(r'br label %([-\w.$]+)', line)
-                if m:
-                    if pos != len(instructions)-1: raise Unsupported('branch not terminator')
-                    visit(m.group(1), label, state, path, defined, history); return
-                m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
-                if m:
-                    if pos != len(instructions)-1: raise Unsupported('branch not terminator')
-                    condition = self.const('i1', m.group(1), state)
-                    visit(m.group(2), label, state, self.t(K.AND, path, condition), defined, history)
-                    visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), defined, history)
-                    return
-                successors=self.terminator(line,state)
-                if successors is not None:
-                    if pos != len(instructions)-1:raise Unsupported('branch not terminator')
-                    for destination,condition in successors:
-                        visit(destination,label,state,self.t(K.AND,path,condition),defined,history)
-                    return
-                obligation=self.statement(line,state)
-                if obligation is not None:
-                    defined=self.t(K.AND,defined,obligation);continue
-                m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
-                if not m: raise Unsupported('instruction syntax: ' + line)
-                symbol, op = m.groups()
-                pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
-                if pm:
-                    incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
-                    residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
-                    selected = [v for v, pred in incoming if pred == predecessor]
-                    if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
-                    # LLVM repeats identical phi values for repeated switch edges.
-                    # Conflicting values for one predecessor are never accepted.
-                    for pred in {p for _,p in incoming}:
-                        if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
-                    state[symbol] = self.const(pm.group(1), selected[0], old_state)
-                else:
-                    value, ok = self.instruction(op, state); state[symbol] = value
-                    defined = self.t(K.AND, defined, ok)
-            raise Unsupported('missing terminator')
+            prev_path = self._current_path
+            self._current_path = path
+            try:
+                for pos, line in enumerate(instructions):
+                    if line.startswith('ret '):
+                        # Float outputs need a separately declared NaN payload /
+                        # signed-zero observation policy. This backend returns
+                        # integers/booleans only, although inputs may be IEEE f64.
+                        m = re.fullmatch(r'ret (i\d+) (.+)', line)
+                        if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
+                        ret_np = self._operand_np(m.group(2), state)
+                        returns.append((path, self.t(K.AND,defined,ret_np,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
+                        return
+                    m = re.fullmatch(r'br label %([-\w.$]+)', line)
+                    if m:
+                        if pos != len(instructions)-1: raise Unsupported('branch not terminator')
+                        visit(m.group(1), label, state, path, defined, history); return
+                    m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
+                    if m:
+                        if pos != len(instructions)-1: raise Unsupported('branch not terminator')
+                        cond_np = self._operand_np(m.group(1), state)
+                        br_def = self.t(K.AND, defined, cond_np)
+                        condition = self.const('i1', m.group(1), state)
+                        visit(m.group(2), label, state, self.t(K.AND, path, condition), br_def, history)
+                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), br_def, history)
+                        return
+                    self._last_invoke_ok = self.true
+                    successors=self.terminator(line,state)
+                    if successors is not None:
+                        if pos != len(instructions)-1:raise Unsupported('branch not terminator')
+                        term_np = self._operand_np(line, state)
+                        next_def = self.t(K.AND, defined, term_np, self._last_invoke_ok)
+                        for destination,condition in successors:
+                            visit(destination,label,state,self.t(K.AND,path,condition),next_def,history)
+                        return
+                    obligation=self.statement(line,state)
+                    if obligation is not None:
+                        stmt_np = self._operand_np(line, state)
+                        defined=self.t(K.AND,defined,stmt_np,obligation);continue
+                    m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
+                    if not m: raise Unsupported('instruction syntax: ' + line)
+                    symbol, op = m.groups()
+                    pm = re.fullmatch(r'phi (i\d+|double|ptr) (.+)', op)
+                    if pm:
+                        incoming = re.findall(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', pm.group(2))
+                        residue = re.sub(r'\[\s*([^,]+),\s*%([-\w.$]+)\s*\]', '', pm.group(2)).replace(',', '').strip()
+                        selected = [v for v, pred in incoming if pred == predecessor]
+                        if not selected or len({v.strip() for v in selected}) != 1 or residue: raise Unsupported('phi incoming mismatch')
+                        # LLVM repeats identical phi values for repeated switch edges.
+                        # Conflicting values for one predecessor are never accepted.
+                        for pred in {p for _,p in incoming}:
+                            if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
+                        sel_tok = selected[0].strip()
+                        state[symbol] = self.const(pm.group(1), sel_tok, old_state)
+                        sel_np = old_state.get('__np__', {}).get(sel_tok, self.true)
+                        if sel_np != self.true:
+                            state.setdefault('__np__', {})[symbol] = sel_np
+                        else:
+                            state.get('__np__', {}).pop(symbol, None)
+                        if '__ptr_int_syms__' in state:
+                            if sel_tok in old_state.get('__ptr_int_syms__', {}):
+                                state['__ptr_int_syms__'][symbol] = old_state['__ptr_int_syms__'][sel_tok]
+                            else:
+                                state['__ptr_int_syms__'].pop(symbol, None)
+                    else:
+                        self._last_ptr_provenance = None
+                        value, ok = self.instruction(op, state); state[symbol] = value
+                        if '__ptr_int_syms__' in state:
+                            if self._last_ptr_provenance is not None:
+                                state['__ptr_int_syms__'][symbol] = self._last_ptr_provenance
+                            else:
+                                state['__ptr_int_syms__'].pop(symbol, None)
+                        clean_op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof)\s*!\d+', '', op).strip()
+                        sel_m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double|ptr) ([^,]+), \2 (.+)', clean_op)
+                        if sel_m:
+                            c_tok, _, a_tok, b_tok = sel_m.groups()
+                            np_map = state.get('__np__', {})
+                            c_np = np_map.get(c_tok.strip(), self.true)
+                            a_np = np_map.get(a_tok.strip(), self.true)
+                            b_np = np_map.get(b_tok.strip(), self.true)
+                            if c_np == self.true and a_np == self.true and b_np == self.true:
+                                np_map.pop(symbol, None)
+                            else:
+                                c_term = self.const('i1', c_tok, state)
+                                res_np = self.t(K.AND, c_np, self.t(K.ITE, c_term, a_np, b_np))
+                                if res_np == self.true:
+                                    np_map.pop(symbol, None)
+                                else:
+                                    state.setdefault('__np__', {})[symbol] = res_np
+                            defined = self.t(K.AND, defined, ok)
+                        elif self._is_deferrable_poison_op(op):
+                            ops_np = self._operand_np(op, state)
+                            res_np = self.t(K.AND, ops_np, ok)
+                            if res_np == self.true:
+                                state.get('__np__', {}).pop(symbol, None)
+                            else:
+                                state.setdefault('__np__', {})[symbol] = res_np
+                        elif self._is_pure_poison_propagator(op):
+                            ops_np = self._operand_np(op, state)
+                            if ops_np == self.true:
+                                state.get('__np__', {}).pop(symbol, None)
+                            else:
+                                state.setdefault('__np__', {})[symbol] = ops_np
+                            defined = self.t(K.AND, defined, ok)
+                        else:
+                            ops_np = self._operand_np(op, state)
+                            state.get('__np__', {}).pop(symbol, None)
+                            defined = self.t(K.AND, defined, ops_np, ok)
+                raise Unsupported('missing terminator')
+            finally:
+                self._current_path = prev_path
 
         try:
             visit(entry, None, env, self.true, self.true, ())
@@ -327,7 +667,10 @@ class Engine:
             # destroyed. Letting cyclic GC choose their destruction order can
             # crash the cvc5 Python extension.
             visit = None
-        if not returns: raise Unsupported('no returns')
+        if not returns:
+            if self.cutoffs:
+                raise Unsupported('loop_bound_cutoff: no terminating path within loop bound')
+            raise Unsupported('no returns')
         output = returns[-1][2]
         for path, _, value in reversed(returns[:-1]): output = self.t(K.ITE, path, value, output)
         defined = self.disjunction([self.t(K.AND, path, ok) for path, ok, _ in returns])
@@ -365,33 +708,44 @@ def verify(c_ir, r_ir, name, domain='all', timeout=30000, out=None):
         c, dc, cm = e.execute(c_ir, name, initialize=True)
         r, dr, rm = e.execute(r_ir, name)
         pre = e.precondition(domain)
-        # New poison-producing forms are accepted only if every executed
-        # operation is defined throughout the declared domain (conservative).
-        safety = e.t(K.AND, pre, e.t(K.NOT,e.t(K.AND,dc,dr)))
+        # Share `pre` at the base of the incremental cvc5 solver stack across
+        # safety, feasibility, and equivalence queries while dumping full
+        # standalone queries for independent SMT2 replay.
+        safety = e.t(K.AND, pre, e.t(K.NOT, e.t(K.AND, dc, dr)))
         if out: e.dump_query(safety, out.parent/'definedness.smt2')
-        e.s.push(); e.s.assertFormula(safety); safe=e.s.checkSat(); e.s.pop()
-        result['definedness_query']=str(safe)
-        if not safe.isUnsat():
-            result['reason']='arithmetic/termination safety not established for every declared input'
-            return result
-        # Require a nonempty C-defined domain before querying equivalence.
-        e.s.push(); e.s.assertFormula(e.t(K.AND, pre, dc)); feasible = e.s.checkSat(); e.s.pop()
-        result.update(c=cm, rust=rm, feasibility=str(feasible), input_types=e.input_types)
-        if not feasible.isSat():
-            result['reason'] = 'domain feasibility not established'
-            return result
-        query = e.conjunction([pre, dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))])
-        if out: e.dump_query(query, out)
-        e.s.assertFormula(query); answer = e.s.checkSat(); result['solver_result'] = str(answer)
-        if answer.isUnsat():
-            result['status'] = 'PROVED_SCOPED'
-        elif answer.isSat():
-            result['status'] = 'COUNTEREXAMPLE_MODEL'
-            result['input_bits'] = [int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
-            result['c_result'] = str(e.s.getValue(c)); result['rust_result'] = str(e.s.getValue(r))
-            result['rust_defined'] = e.s.getValue(dr).getBooleanValue()
-        else:
-            result['reason'] = str(answer)
+        e.s.push()
+        e.s.assertFormula(pre)
+        e._solver_stats['incremental_pre_reused'] = True
+        try:
+            e.s.push(); e.s.assertFormula(e.t(K.NOT, e.t(K.AND, dc, dr))); safe = e.s.checkSat(); e.s.pop()
+            result['definedness_query'] = str(safe)
+            result['solver_stats'] = dict(e._solver_stats)
+            if not safe.isUnsat():
+                result['reason'] = 'arithmetic/termination safety not established for every declared input'
+                return result
+            # Require a nonempty C-defined domain before querying equivalence.
+            e.s.push(); e.s.assertFormula(dc); feasible = e.s.checkSat(); e.s.pop()
+            result.update(c=cm, rust=rm, feasibility=str(feasible), input_types=e.input_types)
+            if not feasible.isSat():
+                result['reason'] = 'domain feasibility not established'
+                return result
+            query = e.conjunction([pre, dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))])
+            if out: e.dump_query(query, out)
+            e.s.push(); e.s.assertFormula(e.conjunction([dc, e.t(K.OR, e.t(K.NOT, dr), e.t(K.DISTINCT, c, r))]))
+            answer = e.s.checkSat(); result['solver_result'] = str(answer)
+            if answer.isUnsat():
+                result['status'] = 'PROVED_SCOPED'
+            elif answer.isSat():
+                result['status'] = 'COUNTEREXAMPLE_MODEL'
+                result['input_bits'] = [int(e.s.getValue(x).getBitVectorValue(10)) if x.getSort().isBitVector() else e.s.getValue(x).getBooleanValue() for x in e.inputs]
+                result['c_result'] = str(e.s.getValue(c)); result['rust_result'] = str(e.s.getValue(r))
+                result['rust_defined'] = e.s.getValue(dr).getBooleanValue()
+            else:
+                result['reason'] = str(answer)
+            e.s.pop()
+        finally:
+            e.s.pop()
+            result['solver_stats'] = dict(e._solver_stats)
     except Unsupported as exc:
         result['reason'] = str(exc)
     finally:

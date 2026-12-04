@@ -1,0 +1,16 @@
+{
+  "name": "csyncmers",
+  "category": "bioinformatics_kmer",
+  "origin": "Real-world bioinformatics closed-syncmer k-mer extractor (frozen-development / CRUST-bench)",
+  "c_sources": [],
+  "c_includes": ["src"],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["closed_syncmers.h"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "csyncmers_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 256,
+  "max_corpus": 400
+}

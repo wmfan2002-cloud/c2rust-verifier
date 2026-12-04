@@ -14,8 +14,25 @@ import shlex
 import time
 
 
+def missing_local_headers(root):
+    """A bounded build-preparation trigger, not a generated-header substitute."""
+    import re
+    from .extract import _excluded_file
+    root=Path(root).resolve()
+    if not any((root/name).is_file() for name in ['Makefile','makefile']):return []
+    missing=[]
+    for path in sorted(root.rglob('*')):
+        if path.suffix not in {'.c','.h'} or _excluded_file(path,root):continue
+        for header in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"',path.read_text(errors='replace'),re.M):
+            candidates=[path.parent/header,root/header,root/'include'/header]
+            if not any(p.is_file() for p in candidates):
+                missing.append({'source':path.relative_to(root).as_posix(),'header':header})
+                if len(missing)>=64:return missing
+    return missing
+
+
 def prepare_c(root,out,execute,deadline,command=None):
-    root=Path(root).resolve();out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    root=Path(root).resolve();out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True)
     from .verify import _tree_hashes
     before=_tree_hashes(root);clang=shutil.which('clang')
     if not clang:raise ValueError('clang required for build preparation')
@@ -38,7 +55,7 @@ raise SystemExit(subprocess.call([CLANG,*args]))
     commands=[]
     def run(argv,label):
         # env(1) assigns only the compiler variable; secrets are not serialized.
-        result=execute(['env','CC='+shlex.quote(str(wrapper)),*argv],deadline-time.monotonic(),out/(label+'.log'),cwd=root)
+        result=execute(['env','CC='+str(wrapper),*argv],deadline-time.monotonic(),out/(label+'.log'),cwd=root)
         commands.append(result);return result
     if command[0]=='cmake' and command[1:2]==['--build']:
         setup=run(['cmake','-S',str(root),'-B',str(root/'build'),'-DCMAKE_EXPORT_COMPILE_COMMANDS=ON','-DCMAKE_C_COMPILER='+str(wrapper)],'configure')
@@ -59,7 +76,7 @@ raise SystemExit(subprocess.call([CLANG,*args]))
 
 def cargo_dependencies(root,out,execute,deadline,fetch=False,manifest='Cargo.toml'):
     """Resolve only declared dependencies. Network fetching is explicit."""
-    root=Path(root).resolve();out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    root=Path(root).resolve();out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True)
     cargo=shutil.which('cargo')
     if not cargo:return {'status':'build_failed','reason':'Cargo unavailable'}
     args=[cargo,'fetch','--manifest-path',str(root/manifest)]

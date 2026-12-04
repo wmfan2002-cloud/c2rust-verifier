@@ -1,0 +1,16 @@
+{
+  "name": "bzip2",
+  "category": "oss_fuzz_compression",
+  "origin": "OSS-Fuzz flagship codec (bzip2 1.0.6, core codec BZ_NO_STDIO)",
+  "c_sources": ["blocksort.c", "huffman.c", "crctable.c", "randtable.c", "compress.c", "decompress.c", "bzlib.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11", "-DBZ_NO_STDIO", "-Wno-unused-value"],
+  "coverage_files": ["blocksort.c", "huffman.c", "compress.c", "decompress.c", "bzlib.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "bzip2",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 4096,
+  "max_corpus": 400
+}

@@ -1,0 +1,19 @@
+benchmark_set,kind,version,functions_total,functions_proved,coverage_pct,functions_different,functions_unknown,false_proofs,solver_seconds,total_seconds
+"Set A (Real 3-Repo, 52 fns)",real,v1.4,52,11,21.15,2,39,0,8.4283,244.06
+"Set A (Real 3-Repo, 52 fns)",real,v1.5_cold_j4,52,11,21.15,2,39,0,5.0354,60.94
+"Set A (Real 3-Repo, 52 fns)",real,v1.5_warm_cache,52,11,21.15,2,39,0,5.0354,5.93
+"Set B (Real 9-Repo, 188 fns)",real,v1.4,188,26,13.83,3,159,0,24.5511,918.83
+"Set B (Real 9-Repo, 188 fns)",real,v1.5_cold_j4,188,26,13.83,3,159,0,14.0167,262.88
+"Set C (Synth v1.2, 23 fns)",synthetic,v1.4,23,15,65.22,2,6,0,1.6401,136.82
+"Set C (Synth v1.2, 23 fns)",synthetic,v1.5_cold_j4,23,15,65.22,2,6,0,0.8117,54.22
+"Set C (Synth v1.2, 23 fns)",synthetic,v1.5_warm_cache,23,15,65.22,2,6,0,0.349,0.39
+"Set D (Synth v1.3, 27 fns)",synthetic,v1.4,27,17,62.96,5,5,0,5.0777,253.9
+"Set D (Synth v1.3, 27 fns)",synthetic,v1.5_cold_j4,27,17,62.96,5,5,0,2.5214,91.17
+"Set D (Synth v1.3, 27 fns)",synthetic,v1.5_warm_cache,27,17,62.96,5,5,0,0.7455,1.56
+"Set E (Synth v1.4, 26 fns)",synthetic,v1.4,26,17,65.38,8,1,0,23.8373,461.62
+"Set E (Synth v1.4, 26 fns)",synthetic,v1.5_cold_j4,26,17,65.38,8,1,0,9.0356,113.74
+"Set E (Synth v1.4, 26 fns)",synthetic,v1.5_warm_cache,26,17,65.38,8,1,0,6.0427,0.87
+"Set G (Synth v1.5, 18 fns)",synthetic,v1.4,18,2,11.11,1,15,0,0.2063,34.72
+"Set G (Synth v1.5, 18 fns)",synthetic,v1.5_cold_j1,18,11,61.11,5,2,0,0.7476,56.24
+"Set G (Synth v1.5, 18 fns)",synthetic,v1.5_cold_j4,18,11,61.11,5,2,0,0.6672,14.2
+"Set G (Synth v1.5, 18 fns)",synthetic,v1.5_warm_cache,18,11,61.11,5,2,0,0.6672,0.05

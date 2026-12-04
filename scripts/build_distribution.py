@@ -7,8 +7,11 @@ from pathlib import Path
 
 def build(root):
     files = {}
-    for directory, pattern in [('automatch', '*.py'), ('tests', '*.py'),
-                               ('scripts', '*.py'), ('examples', '*')]:
+    for directory, pattern in [('automatch', '*'), ('tests', '*.py'),
+                               ('scripts', '*.py'), ('examples', '*'),
+                               ('benchmarks/v12-suite/comp_suite', '*'),
+                               ('benchmarks/v13-suite/heap_graph_suite', '*'),
+                               ('benchmarks/v15-extended-suite', '*')]:
         for path in sorted((root / directory).rglob(pattern)):
             relative = path.relative_to(root)
             if any(part in {'target', '__pycache__', '.git'} for part in relative.parts):

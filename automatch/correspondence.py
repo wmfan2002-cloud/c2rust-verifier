@@ -255,7 +255,10 @@ def propose(c,cs,rs,candidates,config,feedback=None,max_context_chars=55000,memo
     rust_ids=set()
     for row in candidates:rust_ids.update(ri.region(rust[row['rust_id']])['members'])
     # A truncated body can hide effects. Refuse oversize context explicitly.
-    payload={'c_region':c_reg,'c_functions':list(selected.values()),'rust_functions':[rust[i] for i in sorted(rust_ids)],'candidate_entries':[r['rust_id'] for r in candidates],'verification_feedback':feedback or []}
+    _strip = {'build_cache', 'project_compile_flags', 'compile_flags', 'auto_link', 'link_units', 'source_sha256'}
+    def _slim(fn):
+        return {k: v for k, v in fn.items() if k not in _strip}
+    payload={'c_region':c_reg,'c_functions':[_slim(x) for x in selected.values()],'rust_functions':[_slim(rust[i]) for i in sorted(rust_ids)],'candidate_entries':[r['rust_id'] for r in candidates],'verification_feedback':feedback or []}
     from .memory import proposals as memory_proposals
     relations={row['rust_id']:memory_proposals(c,rust[row['rust_id']],memory_bound,6,loop_bound) for row in candidates} if memory_bound else {}
     relations.update(relation_hypotheses or {})

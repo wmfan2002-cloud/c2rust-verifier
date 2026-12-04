@@ -1,0 +1,16 @@
+{
+  "name": "picohttpparser",
+  "category": "http1_protocol_parser",
+  "origin": "H2O/Fastly production HTTP/1.1 parser (OSS-Fuzz projects/h2o & USENIX Security/CCS HTTP smuggling)",
+  "c_sources": ["picohttpparser.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["picohttpparser.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "picohttpparser_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 512,
+  "max_corpus": 350
+}

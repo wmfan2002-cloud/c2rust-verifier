@@ -1,52 +1,96 @@
-# C2Rust Verifier
+# C2Rust Equivalence Verifier (v1.7)
 
-Version 1.0 submission edition, 14 November 2026.
+Research-grade **fuzzing-driven verification, fail-closed executable C-oracle unit-test adjudication, dependency-coupled automated repair, and SMT-assisted formal equivalence checking** for real-world C-to-Rust transpilation, built on ASan/UBSan SanitizerCoverage C oracles, LLVM IR, and `cvc5`.
 
-Independent C/Rust correspondence proposals and scoped equivalence verification using original source, complete Rust crates, LLVM and cvc5. Optional DeepSeek assistance supports matching, diagnosis and isolated repairs. PROVED_SCOPED, DIFFERENT and UNKNOWN remain distinct. Individual function proofs do not establish repository equivalence.
+> **Soundness Principle**: `PROVED_SCOPED`, `DIFFERENT`, `UNKNOWN`, and `DIFFERENTIAL_FUZZ_PASS_UNPROVED` are strictly distinct. Passing differential fuzzing **never** claims formal equivalence (`formally_proved: false`). Original frozen C and Rust trees (including `#[cfg(test)]`) are never mutated (`original_sources_unchanged: true`). LLM outputs never count as formal proof and are strictly isolated behind executable C-oracle, unit-test, differential-fuzz, and SMT acceptance gates.
 
-## Downloads and documentation
+---
 
-- [Report and worked KD3 walkthrough (PDF)](docs/Verifier-Report.pdf)
-- [Execution results and limitations](docs/Verifier-Report.md)
-- [Configuration, verification, repair and transpiler integration](docs/DeepSeek-Integration.md)
-- [Standalone Python verifier](c2rust_verifier.py)
-- [Complete submission and evidence archive](https://github.com/wmfan2002-cloud/c2rust-verifier/releases/tag/v1.0-submission-20261114)
+## Architecture & How to Use It
 
-## Setup and offline verification
+![C2Rust Equivalence Verifier v1.7 Architecture and Usage Guide](docs/architecture-diagram.svg)
 
-Requires Python 3.11+ (3.12 tested), cvc5 1.3.1, Clang and Rust/Cargo. Populate Cargo's dependency cache before offline builds.
+*(See [`docs/Architecture.md`](docs/Architecture.md) for module-level details and [`docs/Verifier-Report.pdf`](docs/Verifier-Report.pdf) for the full 4-page evaluation report.)*
+
+---
+
+## Key Results (v1.7 Equal-Budget Real-World Evaluation)
+
+Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`overlap_count == 0`, RNG seeds `0x51A1D701` / `0xE7A17702`) across **6 unsolved real-world repositories** (`95.84%` mean exact `llvm-cov` C line coverage) under identical LLM budgets (`DeepSeek-Flash`, `12` LLM calls, `360,000` tokens/repo):
+
+| Repository | C Line / Branch Cov | 1. Baseline | 2. Offline Verifier | 3. Direct LLM (Eq-Budget) | 4. Verifier v1.7 | Delta vs. Base / Off / Dir | v1.6 Pass Rate | Cargo Tests (Pass/Adj/Fail) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`csyncmers`** | `100.00% / 100.00%` | `87/206` (`42.23%`) | `87/206` (`42.23%`) | `87/206` (`42.23%`) | **`206/206` (`100.00%`)** | **`+119` / `+119` / `+119`** | `39.44%` | `44 / 1 / 0` |
+| **`kd3`** | `95.93% / 75.19%` | `98/236` (`41.53%`) | `110/236` (`46.61%`) | `98/236` (`41.53%`) | **`236/236` (`100.00%`)** | **`+138` / `+126` / `+138`** | `51.71%` | `87 / 0 / 0` |
+| **`lib2bit`** | `87.76% / 64.53%` | `31/226` (`13.72%`) | `31/226` (`13.72%`) | `31/226` (`13.72%`) | **`226/226` (`100.00%`)** | **`+195` / `+195` / `+195`** | `14.35%` | `37 / 0 / 0` |
+| **`inih`** *(OSS-Fuzz)* | `98.81% / 85.11%` | `151/234` (`64.53%`) | `151/234` (`64.53%`) | `234/234` (`100.00%`) | **`234/234` (`100.00%`)** | **`+83` / `+83` / `+0`** | *(new)* | `10 / 0 / 0` |
+| **`rect_pack_h`** | `97.78% / 94.87%` | `106/236` (`44.92%`) | `106/236` (`44.92%`) | `106/236` (`44.92%`) | **`130/236` (`55.08%`)** | **`+24` / `+24` / `+24`** | `42.92%` | `32 / 1 / 0` |
+| **`libvcd`** | `94.74% / 82.67%` | `7/220` (`3.18%`) | `7/220` (`3.18%`) | `7/220` (`3.18%`) | **`42/220` (`19.09%`)** | **`+35` / `+35` / `+35`** | `12.84%` | `65 / 1 / 0` |
+| **Total (6 Repos)** | **`95.84% / 83.73%`** | **`480/1,358` (`35.35%`)** | **`492/1,358` (`36.23%`)** | **`563/1,358` (`41.46%`)** | **`1,074/1,358` (`79.09%`)** | **`+594` / `+582` / `+511`** | **`32.62%` (5-core)** | **`275 / 3 / 0`** |
+
+- **v1.6 → v1.7 Jump**: **`32.62%` (`368/1,128`) → `79.09%` (`1,074/1,358`, `+46.47 pp`, `2.42×`)** across all 6 repos (**`74.73%`** / `840/1,124` on the 5 shared v1.6 core repos); **6/6** repos improved and **4/6** reached **100.00%**.
+- **Token Efficiency**: Verifier v1.7 spent **`1,092.3` tokens/recovered test** (`648,831` tokens, est. \$0.5833 → `+594` tests) vs. Direct LLM's **`6,381.8` tokens/recovered test** (`529,689` tokens, est. \$0.4341 → `+83` tests, improving only `1/6` repos) — **5.84× more token-efficient**.
+- **Verification & Hygiene**: **20/20** adversarial soundness probes pass (`docs/Soundness-Audit.md`), **369/369** regression tests pass across **50 modules** (`0` failures, `0` skips), **0** Rust memory/panic violations, and **0** credential leaks.
+
+---
+
+## Core Capabilities
+
+1. **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudicator** (`automatch/test_adjudicator.py`): Synthesizes statically audited C probes calling the real C repository symbol, executes them under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`, confirms genuine C-oracle contradictions (`C_ACTUAL != RUST_TEST_EXPECTED` and `C_ACTUAL == PATCHED_RUST_ACTUAL`), and excludes confirmed conflicts solely via `cargo test -- --exact --skip <path>` without mutating `#[cfg(test)]`.
+2. **Call-Graph Localization & Dependency-Coupled Repair** (`automatch/fuzz_localize.py`, `automatch/fuzz_repair.py`): Combines per-test Rust LLVM Ochiai SBFL, partial-agreement scoring, failing-input clustering, and cross-file C/Rust call graphs to escalate from Tier 1 (function + direct callees) to Tier 2 (`dependency_coupled_cluster`, 2–5 functions) with atomic-bundle + per-file + single-hunk evaluation and multi-stage progression.
+3. **Repository-Level Differential Fuzzing** (`automatch/diff_fuzz.py`, `automatch/fuzz_corpus.py`, `automatch/vendor/sancov_fuzzer.c`): Portable SanitizerCoverage + ASan/UBSan C-oracle fuzzer with SHA-256 disjoint validation/holdout splits (`overlap_count == 0`) and exact target-filtered `llvm-cov` line & branch coverage (`>= 80%`).
+4. **Parallel, Cached, SMT-Assisted Formal Verification** (`automatch/pipeline.py`, `automatch/vendor/`): Call-graph DAG-wave parallelization (`--jobs N`), SHA-256 persistent `ProofCache`, incremental `cvc5` `pre` stack, bounded UNSAT path pruning, adaptive timeouts, C-string/byte-slice contracts, bounded heap-graph & `realloc`/`Box` ownership checks, deterministic `Cursor` stream I/O, and unbounded `QF_ABV` array-loop induction.
+
+---
+
+## Repository Structure
+
+| Path | Purpose |
+| :--- | :--- |
+| [`automatch/`](automatch/README.md) | Core verifier package (differential fuzzing, SBFL localization, C-oracle adjudicator, coupled repair, SMT backend) |
+| [`benchmarks/`](benchmarks/v15-fuzz-repos/manifest.json) | Real-world fuzzing harnesses & upstream seed corpora (`v15-fuzz-repos/`) plus formal SMT benchmark suites (`v12`–`v15`) |
+| [`docs/`](docs/Verifier-Report.md) | Current v1.7 [Evaluation Report (MD)](docs/Verifier-Report.md), [Publication Report (PDF)](docs/Verifier-Report.pdf), [v1.0 → v1.7 Upgrade & Verification Report](docs/v1.7-Upgrade-and-Verification-Report.md), [Architecture](docs/Architecture.md), and [Soundness Audit](docs/Soundness-Audit.md) |
+| [`evidence/`](evidence/README.md) | Curated, path-sanitized machine-readable evaluation JSON/CSV artifacts (`v1.7/`, `v1.6/`, `v1.5/`) |
+| [`examples/`](examples/) | Minimal self-contained C/Rust fixtures for integration and CLI self-tests |
+| [`scripts/`](scripts/) | Reproducible evaluation, soundness audit (`P01–P20`), OSS-Fuzz prep, report consolidation, PDF generation, and distribution build scripts |
+| [`tests/`](tests/) | Complete 50-module regression & soundness unit test suite (`369` tests) |
+| [`c2rust_verifier.py`](c2rust_verifier.py) | Standalone single-file distribution built verbatim from source via `scripts/build_distribution.py` |
+| [`CHANGELOG.md`](CHANGELOG.md) | Version history from `v1.1.0` through `v1.7.0` |
+
+---
+
+## Setup & Reproduction
+
+Requires Python 3.11+ (3.12 tested), `cvc5==1.3.1`, Clang (with `llvm-profdata`/`llvm-cov` and ASan/UBSan), and Rust/Cargo.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install cvc5==1.3.1
-.venv/bin/python c2rust_verifier.py --check-env
-.venv/bin/python c2rust_verifier.py --project example \
+
+# 1. Run complete 50-module regression suite (369 tests, 0 skips)
+PYTHONPATH=.:tests .venv/bin/python -m unittest discover -s tests -v
+
+# 2. Run 20-probe executable adversarial soundness audit (P01-P20)
+.venv/bin/python scripts/soundness_audit_v17.py
+
+# 3. Run equal-budget v1.7 real-world differential fuzzing & automated repair evaluation
+export DEEPSEEK_BASE_URL=https://desktop4025.host:3443/v1
+export DEEPSEEK_MODEL=DeepSeek-Flash
+export DEEPSEEK_API_KEY=<your-key>
+.venv/bin/python scripts/evaluate_v17_realworld.py \
+  --repos csyncmers kd3 lib2bit inih rect_pack_h libvcd \
+  --max-rounds 9 --max-llm-calls 12 --max-token-budget 360000 \
+  --max-tokens-per-call 32768 --no-cache
+
+# 4. Run formal SMT verification (parallel + proof cache + adaptive timeout stack)
+.venv/bin/python -m automatch.pipeline --project example \
   --c-root /path/to/c --rust-root /path/to/rust-crate \
-  --out /path/to/fresh-results --max-checks 120 --timeout 60
-```
+  --out /path/to/fresh-results --max-checks 120 --timeout 60 \
+  --jobs 4 --proof-cache --adaptive-timeout \
+  --compositional --advanced-memory --pbt-prefilter \
+  --unbounded-induction --export-verus
 
-Use a new output directory outside both input trees. Supply the complete crate, its modules, dependencies and build configuration.
-
-## Optional assisted verification and repair
-
-Set DEEPSEEK_API_KEY locally. Add `--llm --authorize-source --model auto --api-budget-usd 0.50` to enable bounded source transmission. Add `--repair --repair-max-functions 1 --repair-max-patches 3` for isolated repair proposals checked by the existing proof, native replay and regression gates. Missing credentials or authorization preserve deterministic operation. API suggestions never establish proofs.
-
-## Recorded evaluation
-
-- 297 regression tests passed on macOS.
-- All 12 matched-budget comparison runs completed with original inputs preserved.
-- Assisted matching retained 7/52 scoped candidate proofs, with no improvement over the existing v1.0 baseline in this development comparison.
-- Repair raised the combined count to 8/52, but the offline repair control achieved the same gain. That increase cannot be attributed to DeepSeek.
-- A separate live DeepSeek-generated KD3 patch passed scoped verification and improved a post-discovery native regression suite from 165/300 to 300/300 agreement.
-- No unseen labeled matching dataset or new Linux validation was available. Repository equivalence remains UNKNOWN.
-
-These results describe the retained runs, not a newly rerun full paper evaluation. Full evidence is attached to the release. Review copies normalize local workspace paths; see [submission notes](docs/Submission-Notes.txt).
-
-## Reproduce checks
-
-```sh
-.venv/bin/python -m unittest discover -s tests -v
+# 5. Verify standalone distribution & reproduce publication PDF from archived evidence
 .venv/bin/python scripts/build_distribution.py --out c2rust_verifier.py --check
+python3 scripts/generate_v17_pdf.py docs/Verifier-Report.pdf
 ```
-
-The [v0.7 documentation](docs/v0.7/README.md) and pre-existing evidence are historical. Use the v1.0 report for the current submission.

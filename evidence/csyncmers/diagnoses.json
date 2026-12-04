@@ -1,9 +1,0 @@
-{
-  "counts": {
-    "build_or_configuration": 1
-  },
-  "details": {
-    "dependency_resolution": 1
-  },
-  "classification": "Candidate differences cannot uniquely distinguish wrong matches from translation bugs."
-}

@@ -1,0 +1,16 @@
+{
+  "name": "heatshrink",
+  "category": "lzss_streaming_codec",
+  "origin": "atomicobject/heatshrink (embedded LZSS streaming encoder & decoder, AFL++/security benchmarks)",
+  "c_sources": ["heatshrink_encoder.c", "heatshrink_decoder.c"],
+  "c_includes": ["."],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["heatshrink_encoder.c", "heatshrink_decoder.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "heatshrink_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 3500,
+  "max_len": 256,
+  "max_corpus": 350
+}

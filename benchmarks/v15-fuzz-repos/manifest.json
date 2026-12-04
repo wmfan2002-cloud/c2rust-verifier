@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "benchmark_set": "Real-World Differential Fuzzing Harnesses & Upstream Seed Corpora (v1.5 Set F + v1.7 Equal-Budget Benchmark & OSS-Fuzz Screening)",
+  "coverage_policy": "Active repair benchmark repositories require >= 80% exact llvm-cov C line coverage on target C sources (harness & fuzzer driver excluded) AND genuine baseline semantic mismatches.",
+  "soundness_policy": "Unmodified C implementation compiled with ASan/UBSan serves as behavioral oracle. Passing 100% of held-out fuzz tests yields DIFFERENTIAL_FUZZ_PASS_UNPROVED (formally_proved: false) and is never equated with formal SMT equivalence proof.",
+  "repos": [
+    {
+      "name": "csyncmers",
+      "harness_dir": "csyncmers",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "Real-world bioinformatics closed-syncmer k-mer extractor (CRUST-bench / frozen-development)"
+    },
+    {
+      "name": "kd3",
+      "harness_dir": "kd3",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "Real-world 3D k-d tree spatial search (CRUST-bench / v1.5 Set F)"
+    },
+    {
+      "name": "lib2bit",
+      "harness_dir": "lib2bit",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "UCSC .2bit binary genomic file I/O parser (CRUST-bench / v1.5 Set F)"
+    },
+    {
+      "name": "inih",
+      "harness_dir": "inih",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "Google OSS-Fuzz projects/inih (benhoyt/inih, upstream fuzzing/inihfuzz.c + tests/*.ini)"
+    },
+    {
+      "name": "rect_pack_h",
+      "harness_dir": "rect_pack_h",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "2D rectangle bin-packing library (CRUST-bench / v1.5 Set F)"
+    },
+    {
+      "name": "libvcd",
+      "harness_dir": "libvcd",
+      "role": "v1.7_benchmark",
+      "source_benchmark": "IEEE 1364 VCD waveform parser (CRUST-bench / frozen-development)"
+    },
+    {
+      "name": "picohttpparser",
+      "harness_dir": "picohttpparser",
+      "role": "v1.7_screened_excluded_100pct_baseline",
+      "source_benchmark": "H2O/Fastly HTTP/1.1 parser (OSS-Fuzz projects/h2o & USENIX Security/CCS)"
+    },
+    {
+      "name": "libcsv",
+      "harness_dir": "libcsv",
+      "role": "v1.7_screened_excluded_100pct_baseline",
+      "source_benchmark": "Google OSS-Fuzz projects/libcsv (rgamble/libcsv 3.0.3)"
+    },
+    {
+      "name": "tiny_regex_c",
+      "harness_dir": "tiny_regex_c",
+      "role": "v1.7_screened_excluded_near_100pct_baseline",
+      "source_benchmark": "kokke/tiny-regex-c (C2Rust/Laertes/formal-verification C regex engine)"
+    },
+    {
+      "name": "heatshrink",
+      "harness_dir": "heatshrink",
+      "role": "v1.7_screened_excluded_100pct_baseline",
+      "source_benchmark": "atomicobject/heatshrink (embedded LZSS streaming codec, AFL++/security benchmarks)"
+    },
+    {
+      "name": "qoi",
+      "harness_dir": "qoi",
+      "role": "v1.7_screened_excluded_100pct_baseline",
+      "source_benchmark": "Google OSS-Fuzz projects/qoi (phoboslab/qoi lossless RGB/RGBA image codec)"
+    },
+    {
+      "name": "bzip2",
+      "harness_dir": "bzip2",
+      "role": "v1.5_set_f_prior_100pct_baseline",
+      "source_benchmark": "OSS-Fuzz flagship codec (bzip2 1.0.6)"
+    },
+    {
+      "name": "xxhash",
+      "harness_dir": "xxhash",
+      "role": "v1.5_set_f_prior_100pct_baseline",
+      "source_benchmark": "OSS-Fuzz & FuzzBench flagship library (xxHash v0.8.3)"
+    },
+    {
+      "name": "quadtree",
+      "harness_dir": "quadtree",
+      "role": "v1.5_set_f_prior_100pct_baseline",
+      "source_benchmark": "Real-world 2D spatial heap tree (v1.5 Set F)"
+    },
+    {
+      "name": "chtrie",
+      "harness_dir": "chtrie",
+      "role": "v1.5_set_f_prior_solved",
+      "source_benchmark": "Real-world coordinate hash trie heap library (solved in v1.5 Set F)"
+    },
+    {
+      "name": "libyaml",
+      "harness_dir": "libyaml",
+      "role": "prior_excluded_100pct_baseline",
+      "source_benchmark": "Upstream OSS-Fuzz/ClusterFuzz YAML parser"
+    },
+    {
+      "name": "rubiksolver",
+      "harness_dir": "rubiksolver",
+      "role": "prior_excluded_100pct_baseline",
+      "source_benchmark": "CRUST-bench Rubik's cube solver"
+    }
+  ]
+}

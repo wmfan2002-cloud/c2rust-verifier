@@ -1,0 +1,16 @@
+{
+  "name": "libvcd",
+  "category": "waveform_file_parser",
+  "origin": "Real-world IEEE 1364 VCD waveform parser (frozen-development / CRUST-bench)",
+  "c_sources": ["src/vcd.c"],
+  "c_includes": ["src"],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["vcd.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "libvcd_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 3000,
+  "max_len": 256,
+  "max_corpus": 350
+}

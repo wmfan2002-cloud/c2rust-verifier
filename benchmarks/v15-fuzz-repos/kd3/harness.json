@@ -1,0 +1,16 @@
+{
+  "name": "kd3",
+  "category": "spatial_tree_3d",
+  "origin": "C2Rust / frozen-development real repo (3D k-d tree spatial search)",
+  "c_sources": ["kd3/kdtree.c"],
+  "c_includes": ["kd3"],
+  "c_flags": ["-std=c11"],
+  "coverage_files": ["kdtree.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "kd3_rs",
+  "seed_dir": "seeds",
+  "fuzz_iters": 6000,
+  "max_len": 512,
+  "max_corpus": 600
+}

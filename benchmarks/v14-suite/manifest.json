@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "suite": "v14-cross-paper-suite",
+  "description": "Set E: Cross-paper ground-truth benchmark suite derived from RustAssure (ASE 2025) and VERT (ASE 2025), kept strictly separate from frozen real-repository corpora (Sets A & B) and frozen v1.2/v1.3 synthetic suites (Sets C & D).",
+  "projects": [
+    {
+      "name": "rustassure_strings_suite",
+      "source_paper": "RustAssure (Bai & Palit, ASE 2025)",
+      "c_root": "rustassure_strings_suite/c",
+      "rust_root": "rustassure_strings_suite/rust",
+      "ground_truth": {
+        "u8fold_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Fig. 3"},
+        "u8next_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Fig. 1 (fixed)"},
+        "u8next_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "RustAssure Fig. 1 (invalid UTF-8 state reset bug)"},
+        "cstr_len_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure C-string strlen <-> &str"},
+        "cstr_ends_gz_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "bzip2recover/RustAssure strlen suffix check"},
+        "csv_set_blk_size_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Fig. 7 (fixed)"},
+        "csv_set_blk_size_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "RustAssure Fig. 7 (spurious guard bug)", "repairable": true},
+        "csv_set_delim_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Table IV (fixed)"},
+        "csv_set_delim_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "RustAssure Table IV (spurious guard bug)", "repairable": true},
+        "csv_write2_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Table IV (fixed nullable slice)"},
+        "csv_write2_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "RustAssure Table IV (null-branch returns 0 bug)"},
+        "scan_decimal_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "RustAssure Table IV (fixed interior ptr offset)"},
+        "scan_decimal_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "RustAssure Table IV (returns digit prefix bug)"}
+      }
+    },
+    {
+      "name": "vert_pointer_suite",
+      "source_paper": "VERT (Yang et al., ASE 2025)",
+      "c_root": "vert_pointer_suite/c",
+      "rust_root": "vert_pointer_suite/rust",
+      "ground_truth": {
+        "avl_minvalue_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 (avl_minvalue)"},
+        "avl_rotate_left_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 & 4 (avl_rotate: Kani timeout & Verus failed)"},
+        "brotli_parse_int_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 & 4 (brotli_parse_int: Kani timeout, 92 LoC Verus)"},
+        "brotli_parse_int_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "VERT brotli_parse_int off-by-one bug", "repairable": true},
+        "buffer_new_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 (buffer_new: Kani timeout)"},
+        "ht_hashkey_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 (ht_hashkey)", "unbounded_induction": true},
+        "libcsv_get_opts_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 (libcsv_get_opts: VERT PBT failed)"},
+        "libtree_is_sorted_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Table 3 & 4 (libtree: Kani timeout, manual Verus)", "unbounded_induction": true},
+        "libtree_is_sorted_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "VERT libtree strict-inequality bug", "repairable": true},
+        "unique_paths_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "VERT Fig. 1 (fixed)"},
+        "unique_paths_bug": {"expected": "CANDIDATE_DIFFERENCES", "ref": "VERT Fig. 1 (transpiled operator bug)", "repairable": true},
+        "unbounded_xor_ok": {"expected": "PROVED_SCOPED_CANDIDATE", "ref": "Unbounded array reduction", "unbounded_induction": true},
+        "collatz_cutoff_unknown": {"expected": "UNKNOWN", "ref": "Non-inductive loop cutoff -> Verus scaffold export", "verus_export": true}
+      }
+    }
+  ]
+}

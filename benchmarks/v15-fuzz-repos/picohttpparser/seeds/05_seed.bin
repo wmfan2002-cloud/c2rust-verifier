@@ -1,0 +1,5 @@
+POST /api/v1/items HTTP/1.1
+Host: a.b
+Content-Length: 42
+X-Custom: val
+

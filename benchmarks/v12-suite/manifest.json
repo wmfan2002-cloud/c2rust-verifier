@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "suite": "v12-dedicated-suite",
+  "description": "Controlled C-to-Rust benchmark suite for evaluating v1.2 compositional verification and advanced memory/pointer verification with known ground-truth labels.",
+  "projects": {
+    "comp_suite": {
+      "c_root": "comp_suite/c",
+      "rust_root": "comp_suite/rust",
+      "expected": {
+        "clamp_scalar": "PROVED_SCOPED_CANDIDATE",
+        "mix_step": "PROVED_SCOPED_CANDIDATE",
+        "abs_diff": "PROVED_SCOPED_CANDIDATE",
+        "normalize_pair": "PROVED_SCOPED_CANDIDATE",
+        "hash_quad": "PROVED_SCOPED_CANDIDATE",
+        "manhattan_clamped": "PROVED_SCOPED_CANDIDATE",
+        "score_window": "PROVED_SCOPED_CANDIDATE",
+        "caller_buggy_combine": "CANDIDATE_DIFFERENCES",
+        "unverified_oracle": "UNKNOWN",
+        "caller_unverified_dep": "UNKNOWN"
+      }
+    },
+    "mem_suite": {
+      "c_root": "mem_suite/c",
+      "rust_root": "mem_suite/rust",
+      "expected": {
+        "update_alias_safe": "PROVED_SCOPED_CANDIDATE",
+        "update_alias_bug": "CANDIDATE_DIFFERENCES",
+        "nullable_inc": "PROVED_SCOPED_CANDIDATE",
+        "nullable_pair_add": "PROVED_SCOPED_CANDIDATE",
+        "unchecked_null_deref": "UNKNOWN",
+        "ptr_eq_branch": "PROVED_SCOPED_CANDIDATE",
+        "select_ptr_write": "PROVED_SCOPED_CANDIDATE",
+        "array_offset_sum": "PROVED_SCOPED_CANDIDATE",
+        "array_oob_read": "UNKNOWN",
+        "struct_ptr_swap": "PROVED_SCOPED_CANDIDATE",
+        "heap_alloc_compute_free": "PROVED_SCOPED_CANDIDATE",
+        "alloc_uninit_pair": "UNKNOWN",
+        "heap_uninit_read": "UNKNOWN"
+      }
+    }
+  }
+}

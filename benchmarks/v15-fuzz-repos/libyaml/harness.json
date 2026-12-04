@@ -1,0 +1,22 @@
+{
+  "name": "libyaml",
+  "category": "yaml_parser_oss_fuzz",
+  "origin": "OSS-Fuzz & FuzzBench flagship (libyaml 0.2.5 vs dtolnay/unsafe-libyaml, upstream fuzz/fuzz_targets/{scan,parse,load}.rs)",
+  "c_sources": ["src/api.c", "src/reader.c", "src/scanner.c", "src/parser.c", "src/loader.c"],
+  "c_includes": ["include", "src"],
+  "c_flags": [
+    "-std=c11",
+    "-DYAML_VERSION_MAJOR=0",
+    "-DYAML_VERSION_MINOR=2",
+    "-DYAML_VERSION_PATCH=5",
+    "-DYAML_VERSION_STRING=\"0.2.5\""
+  ],
+  "coverage_files": ["api.c", "reader.c", "scanner.c", "parser.c", "loader.c"],
+  "c_harness": "c_harness.c",
+  "rust_bridge": "rust_bridge.rs",
+  "rust_crate_name": "unsafe-libyaml",
+  "seed_dir": "seeds",
+  "fuzz_iters": 4000,
+  "max_len": 512,
+  "max_corpus": 300
+}

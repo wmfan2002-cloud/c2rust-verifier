@@ -8,5 +8,7 @@
   "max_requests": 12,
   "max_tokens": 4096,
   "retries": 2,
-  "concurrency": 2
+  "concurrency": 2,
+  "cache_dir": null,
+  "note": "Set base_url (e.g. https://your-openai-compatible-host/v1) and model (e.g. DeepSeek-Flash) via CLI flags or environment variables; never hardcode API keys in config files."
 }

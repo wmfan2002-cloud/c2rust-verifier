@@ -1,8 +1,0 @@
-[
-  {
-    "language": "rust",
-    "file": "src/utils.rs",
-    "code": "macros_not_expanded",
-    "message": "Macro-generated definitions require compiler expansion; the lexical inventory does not include them."
-  }
-]

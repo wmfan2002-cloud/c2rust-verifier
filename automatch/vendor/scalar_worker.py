@@ -76,6 +76,7 @@ def _worker(spec_path):
         sys.path[:0] = spec.get('python_paths', [])
         sys.path.insert(0, str(HERE))
         from memory_ir import MemoryEngine, verify_memory
+        from pbt_prefilter import make_scalar_pbt_callback
         import cvc5
         function = spec['function']
         name, types, ret = spec['symbol'], function['inputs'], function['output']
@@ -88,20 +89,37 @@ def _worker(spec_path):
                 if any(part != 'ieee' for part in mode.split(',')):
                     raise ValueError('non-IEEE denormal mode requires an explicit floating-point contract')
         domain={'ranges':spec['input_ranges'],'types':types} if spec.get('input_ranges') else 'all'
-        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain)
+        callee_summaries = spec.get('callee_summaries') or []
+        subject = spec.get('subject')
+        advanced_memory = spec.get('advanced_memory', True)
+        pbt_enabled = bool(spec.get('pbt_prefilter', True))
+        libraries = None; natives = None; pbt_cb = None
+        if pbt_enabled:
+            libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]
+            natives = [getattr(lib, name) for lib in libraries]
+            for fn in natives:
+                fn.argtypes = [TYPE_INFO[ty][1] for ty in types]
+                fn.restype = TYPE_INFO[ret][1]
+            pbt_cb = make_scalar_pbt_callback(natives, types, ret, TYPE_INFO, _bits_to_native, _normalize_output, input_ranges=spec.get('input_ranges'))
+        proof = verify_memory(irs[0], irs[1], name, [], spec['timeout_ms'], directory / 'query.smt2', spec.get('loop_bound',16), domain=domain, callee_summaries=callee_summaries, subject=subject, advanced_memory=advanced_memory, pbt_callback=pbt_cb)
         _write(directory / 'solver-result.json', proof)
         output['solver'] = proof
+        if proof.get('pbt_prefilter'):
+            output['pbt_prefilter'] = proof['pbt_prefilter']
         output['ir_sha256'] = {language: _hash(directory / (language + '.ll')) for language in ['c', 'rust']}
         if proof['status'] == 'UNKNOWN':
             output['reason'] = proof.get('reason', 'unsupported scalar IR')
+            if proof.get('safety_violations'):
+                output['safety_violations'] = proof['safety_violations']
             _write(directory / 'worker-result.json', output)
             return
-        libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]
-        natives = [getattr(lib, name) for lib in libraries]
-        for fn in natives:
-            fn.argtypes = [TYPE_INFO[ty][1] for ty in types]
-            fn.restype = TYPE_INFO[ret][1]
-        engine = MemoryEngine([],spec['timeout_ms'],spec.get('loop_bound',16))
+        if natives is None:
+            libraries = [ctypes.CDLL(str(directory / (language + spec['extension']))) for language in ['c', 'rust']]
+            natives = [getattr(lib, name) for lib in libraries]
+            for fn in natives:
+                fn.argtypes = [TYPE_INFO[ty][1] for ty in types]
+                fn.restype = TYPE_INFO[ret][1]
+        engine = MemoryEngine([],spec['timeout_ms'],spec.get('loop_bound',16),callee_summaries=callee_summaries,subject=subject,advanced_memory=advanced_memory)
         expressions = [engine.execute(ir, name, initialize=(i == 0))[0] for i, ir in enumerate(irs)]
         rng = random.Random(725271)
         patterns = [0, 1, 0xffffffffffffffff, 0x8000000000000000, 0x7fffffffffffffff,
@@ -136,13 +154,15 @@ def _worker(spec_path):
                 if model_expected != observed or observed[0] == observed[1]:
                     raise ValueError('solver counterexample did not replay as a mismatch')
                 replay = {'confirmed': True, 'input_bits': vector, 'inputs': [repr(x) for x in inputs],
-                          'c_output_bits': observed[0], 'rust_output_bits': observed[1]}
+                          'c_output_bits': observed[0], 'rust_output_bits': observed[1],
+                          'discovery_tier': proof.get('discovery_tier', 'smt_cvc5')}
         output['native_validation'] = {'vectors': len(cases), 'language_checks': 2 * len(cases), 'all_agree': True}
         # Reparse the actual archived SMT text; do not re-create its formula.
+        replay_target = proof.get('query_replay_target', 'query.smt2')
         solver = cvc5.Solver()
         solver.setOption('tlimit-per', str(spec['timeout_ms']))
         parser = cvc5.InputParser(solver)
-        parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(directory / 'query.smt2'))
+        parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(directory / replay_target))
         answers = []
         while not (command := parser.nextCommand()).isNull():
             answer = command.invoke(solver, parser.getSymbolManager()).strip()
@@ -152,7 +172,7 @@ def _worker(spec_path):
             raise ValueError('saved SMT query did not reproduce')
         from buffer_worker import replay_query
         replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')
-        output['query_replay'] = {'result': answers[0], 'matches': True, 'definedness':'unsat'}
+        output['query_replay'] = {'result': answers[0], 'matches': True, 'query_file': replay_target, 'definedness':'unsat'}
         del command, parser, solver
         if proof['status'] == 'PROVED_SCOPED':
             output['status'] = 'PROVED_SCOPED'
