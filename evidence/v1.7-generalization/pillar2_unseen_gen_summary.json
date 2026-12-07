@@ -1,0 +1,41 @@
+{
+  "rows": [
+    {
+      "repo": "mjson",
+      "baseline_pct": 92.82,
+      "frozen_v17_pct": 92.82,
+      "v17_gen_pct": 93.78,
+      "v17_gen_passed": 196,
+      "valid_tests": 209,
+      "tokens": 160301,
+      "seconds": 488.633,
+      "skips": [],
+      "adjudicated_conflicts": []
+    },
+    {
+      "repo": "yajl",
+      "baseline_pct": 94.66,
+      "frozen_v17_pct": 94.66,
+      "v17_gen_pct": 94.66,
+      "v17_gen_passed": 195,
+      "valid_tests": 206,
+      "tokens": 164212,
+      "seconds": 481.969,
+      "skips": [],
+      "adjudicated_conflicts": []
+    },
+    {
+      "repo": "cwalk",
+      "baseline_pct": 77.29,
+      "frozen_v17_pct": 77.29,
+      "v17_gen_pct": 77.29,
+      "v17_gen_passed": 160,
+      "valid_tests": 207,
+      "tokens": 151605,
+      "seconds": 482.227,
+      "skips": [],
+      "adjudicated_conflicts": []
+    }
+  ],
+  "formally_proved": false
+}

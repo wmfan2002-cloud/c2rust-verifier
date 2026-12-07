@@ -164,6 +164,67 @@
       "rust_memory_or_panic_violations": 0,
       "formally_proved": false,
       "original_sources_unchanged": true
+    },
+    "v17_generalization_and_ablation_study": {
+      "date": "2026-12-07",
+      "frozen_verifier_commit": "ba2f48f4aa87a91d3443f59b22affa0c87fd37c8",
+      "formally_proved": false,
+      "all_original_sources_unchanged": true,
+      "all_overlap_zero": true,
+      "pillar1_independent_unit_test_audit": {
+        "total_audited": 6,
+        "confirmed_true_positives": 6,
+        "false_positives": 0,
+        "precision_pct": 100.0,
+        "original_v17_confirmed": 3,
+        "unseen_cohort_confirmed": 3
+      },
+      "pillar3_unseen_generalization": {
+        "total_repos_screened": 54,
+        "qualified_and_evaluated": 17,
+        "excluded_already_100pct_baseline": 15,
+        "excluded_upstream_c_sanitizer_or_portability": 17,
+        "excluded_below_80pct_cov_or_transpile": 5,
+        "total_sealed_holdout_tests": 3266,
+        "baseline_passed": 2438,
+        "baseline_pct": 74.65,
+        "offline_passed": 2438,
+        "offline_pct": 74.65,
+        "direct_llm_passed": 2437,
+        "direct_llm_pct": 74.62,
+        "direct_llm_regressed_repos": 2,
+        "direct_llm_tokens": 1835830,
+        "fluorine_style_passed": 2478,
+        "fluorine_style_pct": 75.87,
+        "fluorine_style_tokens": 1832959,
+        "frozen_v17_passed": 2604,
+        "frozen_v17_pct": 79.73,
+        "frozen_v17_macro_pct": 80.24,
+        "frozen_v17_solved_repos": 3,
+        "frozen_v17_improved_repos": 7,
+        "frozen_v17_regressed_repos": 0,
+        "frozen_v17_tokens": 1653056
+      },
+      "pillar4_10repo_ablation": {
+        "repos_evaluated": 10,
+        "total_sealed_holdout_tests": 1746,
+        "baseline_pct": 51.55,
+        "full_v17_pct": 72.34,
+        "full_v17_tokens": 781531,
+        "no_coupled_pct": 60.14,
+        "no_sbfl_pct": 62.6,
+        "no_sbfl_tokens": 1169685,
+        "no_adjudication_pct": 62.66,
+        "fluorine_style_pct": 60.48,
+        "fluorine_style_tokens": 1472418
+      },
+      "pillar6_regression_and_soundness_reverified": {
+        "regression_passed": 369,
+        "regression_total": 369,
+        "regression_seconds": 801.157,
+        "soundness_probes_passed": 20,
+        "soundness_probes_total": 20
+      }
     }
   }
 }

@@ -1,0 +1,124 @@
+{
+  "cohort": "17_genuinely_unseen_realworld_repos",
+  "repos": {
+    "parg": {
+      "origin": "jibsen/parg (POSIX getopt/getopt_long/reorder CLI argument parser)",
+      "category": "cli_arg_parser",
+      "c_sha256": "7a3ea06a46ae810ede9984d0689a71f88154f7c06195383c0c85d7e859e015cc",
+      "rust_sha256": "863d1b162fbd42a0a6c3cae1470b428e297f30356d6dde955183345e7ea95b42",
+      "harness_sha256": "7745fc290b9db33e5ff9f79c9a92165c6c7e652046be57aeb9d26e79a6c3d2d8"
+    },
+    "optparse": {
+      "origin": "skeeto/optparse (POSIX/GNU portable short & long CLI option parser)",
+      "category": "cli_arg_parser",
+      "c_sha256": "111d40eb665dbf7b61ebc18f664b6bbcdbc19f8fad007af68d5bc23b227f0224",
+      "rust_sha256": "6882716c2c3f282d0a7d508d88dc0c18503eafdc7fd1772637a00725c4133648",
+      "harness_sha256": "c438c65c3b4140396d31794a669e9f61757fdff451d13b4ca1ffa46344c038cf"
+    },
+    "tinyexpr": {
+      "origin": "codeplea/tinyexpr (Recursive-descent mathematical expression compiler & evaluator)",
+      "category": "math_expr_parser",
+      "c_sha256": "2f29a12832f29d8156258a1f7119dc70859ddfc62069d4f5615590ab312b5c99",
+      "rust_sha256": "675efaa4de0c533a692e5331014982d0e25588f89e789ceff0b19a33ad7b4337",
+      "harness_sha256": "d1d29e79440297ecf954830fc8c5ccf60cd6f671bb6294921cf1d21d0903647b"
+    },
+    "semver": {
+      "origin": "h2non/semver.c (SemVer 2.0 parser, comparator, satisfier & bumper)",
+      "category": "version_parser",
+      "c_sha256": "187cf279ba0f442035fdddc0c85e508f7db197fbe3236e05a021646d325155e7",
+      "rust_sha256": "eeff8ba87ae1397a3d7cf9ca650c4fb91905834fd605c6f695bdbe42f28b265e",
+      "harness_sha256": "00857deb496680df340e5c2b6b4ca0b011fe83570e2777a5ab28d2f03ef96589"
+    },
+    "bencode": {
+      "origin": "willemt/heapless-bencode (BitTorrent Bencode binary wire-format parser)",
+      "category": "binary_wire_parser",
+      "c_sha256": "0550d2de44806a7abb0a07029db3f8bf9af2a61885e5e82104cfa8aee78cd0f8",
+      "rust_sha256": "85540137e7a77d45e71a6d66ab728fa7b58c54b8aa313b015787d174ecc4c9fe",
+      "harness_sha256": "616b5d7606a81077f25414d68f5607969cd6b381082adf6c72275fee64451cb1"
+    },
+    "cwalk": {
+      "origin": "likle/cwalk (Cross-platform POSIX/Windows path normalization & manipulation library)",
+      "category": "path_manipulation",
+      "c_sha256": "c0c99f2b7d09ca0414abb8ef3da3e85a62edbc0e7507efd58ddc881f32b6761c",
+      "rust_sha256": "4dd4d3a292018c73533739a5f3c4fdddd2d13d9fe878ef01bcdf98e0d0520c15",
+      "harness_sha256": "6059a961564e2d97b5cc01e2ccc3c5aa5d757e0bd20b52dae05f02e09da6b435"
+    },
+    "rbtree_c": {
+      "origin": "mirek/rb_tree (Red-Black balanced binary search tree + bidirectional iterator)",
+      "category": "balanced_tree",
+      "c_sha256": "1916c0cea8a5eb7f1e79f86f219793b5a9635ebbaa8c95cc5f19713fce03ffe7",
+      "rust_sha256": "16d6f90eb655fc6fc66abc152b42afb559aa672306c8fe3083c64652c81ba237",
+      "harness_sha256": "b54e24326448e4cb28e94d8723ee686cfa754ee04dbed1044e9b1b0c7cf23d8e"
+    },
+    "mjson": {
+      "origin": "cesanta/mjson (Cesanta embedded JSON parser, JSONPath lookup & base64/hex decoder)",
+      "category": "json_path_parser",
+      "c_sha256": "16e37e9ba9fd542d754bfe70acb70f2cc0f9ff8e46db08f323198f211103acdd",
+      "rust_sha256": "204a2d91d132573bba2b9f1c7f6daec3d3f27212b5b25f7b6a53b1629147a83c",
+      "harness_sha256": "10a7f4cbe7d85a9bd8cbc38762c2b1873c260011d42e3f002efd434925a37973"
+    },
+    "json_parser": {
+      "origin": "json-parser/json-parser (Google OSS-Fuzz projects/json-parser RFC 7159 JSON AST parser)",
+      "category": "json_ast_parser",
+      "c_sha256": "c6a8df6d444ccf0d5e59c333ea03b39c14f5ae304def50dc0ca03748140067c9",
+      "rust_sha256": "e269f7bf5a8bf5708dd6dd13b0e9cb5abd799b644afa4c1d81c2c9fdc272ce79",
+      "harness_sha256": "d37adad3bed1d169226956c3aa937887b13a895f8390b46c207454e810f2c9e9"
+    },
+    "hiredis_read": {
+      "origin": "Google OSS-Fuzz projects/hiredis (redis/hiredis RESP2/RESP3 protocol reader read.c)",
+      "category": "redis_resp_parser",
+      "c_sha256": "a1892abec9bf00d5e7b71e9120504352b2bd23b2ba9d0686b294421b51bbfb2a",
+      "rust_sha256": "62854a3d4d75fb0a5d0ced82af46e57191e0efe9a3f716b812717b4b1696945c",
+      "harness_sha256": "412e4558d0a89f43cbec572198afd1077017f9cee1d792a08e09bd210b22b749"
+    },
+    "expr_c": {
+      "origin": "zserge/expr (C mathematical/bitwise/logical expression compiler & AST evaluator)",
+      "category": "expression_compiler_vm",
+      "c_sha256": "956237f49f03febfc043555f8c773f6f13c2ffc9877e3363fc35b72efe06bc35",
+      "rust_sha256": "ccd4007f9b3fe6801e90696e19b5e635339abcd9cc3efd9bbe8f164d94465ec4",
+      "harness_sha256": "6c09f155655f6e9dc5aafe7458c09c7a1967afa003b57ec4a40086e90566ade5"
+    },
+    "btree_c": {
+      "origin": "tidwall/btree.c (in-memory B-tree with bulk load, CoW clone, range ascend/descend, pop & iter)",
+      "category": "ordered_btree_index",
+      "c_sha256": "4bb51aa570ffdee25dda12a1ff3f13369fbcf3a80a21987a7a75af34b878821a",
+      "rust_sha256": "9cee8a1d0f1bb52d8cecfb9378476e23de55f7c9bb662d3bdb3d736a46d899ff",
+      "harness_sha256": "6d9a447d96c79586fbc77540752a9d330e27bfa616fc1f6be6320e72147482ef"
+    },
+    "stb_c_lexer": {
+      "origin": "nothings/stb (stb_c_lexer.h production C89/C99 language lexer)",
+      "category": "c_language_lexer",
+      "c_sha256": "dc5ed2fe9255c2a7251fe9f85f8c4cf41aea928678816f9a83b128ac7ae58140",
+      "rust_sha256": "b032baf14f7001f35a22b93f5d3fd369269d1c40dc11bd169bbaf942ac2c235c",
+      "harness_sha256": "2554a3267a00c407935382a3e3d75c663745714fc2e3b734893cee47f3cd001e"
+    },
+    "rax": {
+      "origin": "antirez/rax (Redis production compressed radix tree with node split/recompress & range iterators)",
+      "category": "radix_tree",
+      "c_sha256": "e872db1292b9975ff265f000cb0dc70addd86cec21336ccba0c7e46cdd700214",
+      "rust_sha256": "e0876a4e4ccb81363a7a396249975ea0814ef1bd7c92de6b26fad632289da504",
+      "harness_sha256": "49aad2bdf27ce069e644e808e9fdd97811253bb4ccb9bddbaed622c941542e8f"
+    },
+    "sds": {
+      "origin": "antirez/sds (Redis/OSS-Fuzz binary-safe dynamic string, shell-arg splitter & formatter)",
+      "category": "dynamic_string_codec",
+      "c_sha256": "2e8d90ca56449e940924a2b0277161dc946822d989036219fd5cbdf8d59ab9cb",
+      "rust_sha256": "c1512babeeb4375b93b3877b48739bae24709813800c76de416a9e1406b779ba",
+      "harness_sha256": "9ae5bebc368901ba860e64eeaf905909ad5ddcb811fe7053a083c0267dc2ed80"
+    },
+    "tinycbor": {
+      "origin": "intel/tinycbor (Google OSS-Fuzz projects/tinycbor RFC 7049 CBOR binary wire parser)",
+      "category": "cbor_binary_parser",
+      "c_sha256": "9bc31fb7fe70372c6a6cac508ac7b46feb571e14a02af0e5bce67e0d6e30e78a",
+      "rust_sha256": "f00d6fcf0227236f4067b6fb2406f61bf54f70ec5b82d8dadfc3411846c874ac",
+      "harness_sha256": "0b782836936e1e733e2ab1f43ed4bc15b7cf71fec44fc548efc6171be172d9a4"
+    },
+    "yajl": {
+      "origin": "lloyd/yajl (Google OSS-Fuzz projects/yajl streaming JSON lexer, parser & UTF-8 validator)",
+      "category": "streaming_json_lexer_parser",
+      "c_sha256": "8c0df6ab0f9e24ead52bc1f095ed440686da189ed67dd4557cad8c50d26356c1",
+      "rust_sha256": "e4ef2135b0ee4f6d0567db40062d0b7e5efc1a2b5765745753fbf65f287f6eb5",
+      "harness_sha256": "cbcd46c5c9113f197bd48f8acc115929dd1c75f72ec7f5dcda4b5208ed13ef25"
+    }
+  }
+}

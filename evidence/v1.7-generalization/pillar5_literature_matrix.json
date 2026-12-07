@@ -1,0 +1,96 @@
+{
+  "description": "Literature comparison matrix verified directly against primary manuscripts in the local C-to-Rust research corpus.",
+  "formally_proved": false,
+  "systems": [
+    {
+      "system": "C2Rust Verifier v1.7 (Frozen Baseline \u2014 This Study)",
+      "authors_venue": "Luqman Arshad (2026); commit ba2f48f (tag v1.7.0)",
+      "verification_mechanism": "Cross-language ASan/UBSan differential fuzzing on SHA-256 disjoint splits + Ochiai SBFL & call-graph fault localization + dependency-coupled multi-function repair + executable C-oracle Rust unit-test adjudication (with immutable #[cfg(test)]) + formal soundness separation (formally_proved=false for fuzzing)",
+      "benchmark_scale": "23 real-world C repos total: 6 prior + 17 genuinely unseen (54 screened; >=80% llvm-cov C line cov, OSS-Fuzz/production libs), 3,266 unseen sealed holdout tests + 1,746 ablation tests",
+      "reported_metric": "79.73% unseen holdout pass rate (2,604/3,266, +5.08% over 74.65% baseline, 0 regressions, 3/17 solved, 7/17 improved); 79.09% on original 6 repos; 6/6 (100%) precision on adjudicated unit-test conflicts; 369/369 unit tests + 20/20 adversarial soundness probes",
+      "direct_empirical_comparison_in_this_study": "Executed head-to-head under matched budgets (8 calls / 240k tok / 480s) against Baseline, Offline Verifier, Direct LLM, and Fluorine-style Fuzz-Feedback LLM",
+      "key_gap_addressed": "Unifies SBFL localization, coupled cluster repair, and executable C-oracle adjudication to safely repair multi-file transpilation bugs while never weakening #[cfg(test)] or overclaiming formal proof"
+    },
+    {
+      "system": "Fluorine",
+      "authors_venue": "Eniser, Zhang, David, Wang, Christakis, Paulsen, Dodds, Kroening (MPI-SWS / Bristol / TU Wien / AWS, 2024)",
+      "verification_mechanism": "Cross-language differential fuzzing for I/O equivalence + iterative LLM feedback loop (compiler/fuzz counterexample feedback without SBFL localization, coupled call-graph clusters, or unit-test adjudication)",
+      "benchmark_scale": "408 extracted real-world GitHub C/Go code samples (1-25 functions, up to 598 LOC; 8,160 total runs across LLMs/strategies)",
+      "reported_metric": "Best LLM achieves 47% I/O-equivalent translation across the 408 benchmarks",
+      "direct_empirical_comparison_in_this_study": "Directly implemented and evaluated as matched-budget Fluorine-style Fuzz-Feedback LLM baseline across all 17 unseen repos (75.87%, 1.83M tok) and 10 ablation repos (60.48%, 1.47M tok vs v1.7's 72.34% with 0.78M tok)",
+      "key_gap_addressed": "C2Rust Verifier v1.7 adds SBFL+call-graph localization (-46.9% tokens on 10-repo ablation, -9.8% on 17 unseen), coupled cluster repair, and executable C-oracle unit-test adjudication (+11.86% on 10-repo ablation, +3.86% on 17 unseen)"
+    },
+    {
+      "system": "RustAssure",
+      "authors_venue": "Bai, Palit (UC Davis, 2025)",
+      "verification_mechanism": "Differential symbolic testing (comparing symbolic return-value equivalence between original C and LLM-transpiled Rust functions)",
+      "benchmark_scale": "5 real-world applications and libraries",
+      "reported_metric": "89.8% compilable Rust functions; 72% of compilable functions produce equivalent symbolic return values",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (symbolic engine unavailable in artifact); complements our dynamic differential fuzzing",
+      "key_gap_addressed": "Symbolic testing scales at function granularity and struggles with complex heap/stateful multi-function loops; v1.7 handles whole-repository stateful execution (trees, streaming parsers, binary codecs) via differential fuzzing + coupled repair"
+    },
+    {
+      "system": "VERT",
+      "authors_venue": "Yang, Takashima, Paulsen, Dodds, Kroening (CMU / AWS, 2024)",
+      "verification_mechanism": "WebAssembly-compiled rWasm Rust oracle + bounded formal equivalence verification (Bolero/Kani) with counterexample-guided LLM few-shot regeneration",
+      "benchmark_scale": "1,394 competitive-programming style benchmarks (bounded vector/primitive types)",
+      "reported_metric": "Formal bounded equivalence guarantees on finite/bounded-size inputs via Wasm-to-Rust oracle",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (rWasm/Kani bounded verifier does not scale to unbounded heap-heavy C libraries without manual harnessing)",
+      "key_gap_addressed": "VERT provides bounded formal proof on small/competitive programs; v1.7 scales to multi-file real-world C libraries while explicitly labeling fuzzing as formally_proved=false"
+    },
+    {
+      "system": "Syzygy",
+      "authors_venue": "Shetty, Jain, Godbole, Seshia, Sen (UC Berkeley, 2024)",
+      "verification_mechanism": "Dual LLM code-and-test generation guided by dynamic-analysis execution traces, translated incrementally in dependency order",
+      "benchmark_scale": "Zopfli compression library (~3,000 LOC, 98 functions -> ~4,500 LOC Rust)",
+      "reported_metric": "End-to-end test-validated translation of Zopfli (~3k LOC, 98 functions)",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (single-repo case study vs our 17 unseen real-world repos)",
+      "key_gap_addressed": "Dual code-test generation risks LLM-invented tests encoding translation errors; v1.7 explicitly solves this via ASan/UBSan executable C-oracle adjudication (6/6 confirmed contradictions)"
+    },
+    {
+      "system": "CRUST-Bench",
+      "authors_venue": "Khatry, Zhang, Shen, Wang, Chen, Durrett, Dillig (UT Austin / NYU, COLM 2025)",
+      "verification_mechanism": "Benchmark of whole C repositories paired with manually authored safe Rust interfaces and test suites",
+      "benchmark_scale": "100 real-world C repositories",
+      "reported_metric": "Best single-shot model (OpenAI o3) solves 19/100 repositories",
+      "direct_empirical_comparison_in_this_study": "Benchmark framing comparison; our study adds automated high-coverage (>=80% llvm-cov) sealed differential fuzz corpora instead of relying solely on sparse unit tests",
+      "key_gap_addressed": "Exposes translator-vs-C divergences that sparse manually written or LLM-generated Rust unit tests miss or contradict"
+    },
+    {
+      "system": "SACTOR",
+      "authors_venue": "Zhou, Zhang, Lin, Jha, Christodorescu, Levchenko, Chandrasekaran (UIUC / UW-Madison / Google, 2025)",
+      "verification_mechanism": "Two-step unidiomatic-to-idiomatic LLM translation with static analysis and FFI-based end-to-end testing",
+      "benchmark_scale": "200 programs from two public datasets + 50-sample CRUST-Bench subset + libogg library",
+      "reported_metric": "Up to 7x fewer Clippy warnings; 85% unidiomatic / 52% idiomatic average success on 50 CRUST-Bench repos; 100% unidiomatic / up to 78% idiomatic coverage on libogg (GPT-5)",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (transpiler pipeline vs standalone post-transpilation verifier/repair system)",
+      "key_gap_addressed": "v1.7 operates independently of any specific translator to verify and repair existing Rust translations against ground-truth C execution"
+    },
+    {
+      "system": "C2SaferRust",
+      "authors_venue": "Nitin, Krishna, Lemos do Valle, Ray (Columbia, 2025)",
+      "verification_mechanism": "C2Rust baseline -> neurosymbolic LLM slicing -> end-to-end test execution after each slice",
+      "benchmark_scale": "7 real-world programs (GNU Coreutils / C projects with end-to-end test cases)",
+      "reported_metric": "Reduces raw pointers by up to 38% and unsafe code by up to 28% while passing all existing end-to-end tests",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (safety refactoring over C2Rust unsafe output vs semantic verification/repair of idiomatic Rust translations)",
+      "key_gap_addressed": "Validates semantic fidelity via high-coverage differential fuzzing rather than trusting pre-existing sparse end-to-end tests alone"
+    },
+    {
+      "system": "Laertes",
+      "authors_venue": "Emre, Schroeder, Dewey, Hardekopf (UCSB / CSUN, OOPSLA 2021)",
+      "verification_mechanism": "Compiler-guided static lifetime/borrowing repair over C2Rust output (no semantic differential testing)",
+      "benchmark_scale": "Real-world C2Rust-translated C programs",
+      "reported_metric": "First empirical study of C2Rust unsafety causes and automated raw-pointer-to-reference rewriting",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (static pointer safety tool, orthogonal to LLM semantic verification)",
+      "key_gap_addressed": "Targets semantic equivalence bugs in safe/idiomatic LLM translations that rustc type-checking cannot detect"
+    },
+    {
+      "system": "Crown",
+      "authors_venue": "Zhang, David, Yu, Wang (Bristol / Open University, 2023)",
+      "verification_mechanism": "Static ownership analysis over C pointers translating into safe Rust references (no differential testing)",
+      "benchmark_scale": "Real-world C codebases (scales to 500k LOC in <10 seconds)",
+      "reported_metric": "High raw-pointer conversion rate at 500k LOC scale in <10s",
+      "direct_empirical_comparison_in_this_study": "Literature comparison (static ownership refactoring, orthogonal to semantic verification)",
+      "key_gap_addressed": "Complementary to v1.7: static pointer ownership cannot catch algorithmic/protocol semantic bugs introduced during idiomatic transpilation"
+    }
+  ]
+}

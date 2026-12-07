@@ -1,0 +1,410 @@
+{
+  "total_unseen_repos_screened": 54,
+  "counts": {
+    "qualified_and_evaluated": 17,
+    "excluded_already_100pct_at_baseline": 15,
+    "excluded_upstream_c_sanitizer_or_portability": 17,
+    "excluded_below_80pct_cov_or_incomplete_blind_transpile": 5
+  },
+  "prior_excluded_or_seen_disjoint_list": [
+    "csyncmers",
+    "inih",
+    "kd3",
+    "lib2bit",
+    "libvcd",
+    "rect_pack_h",
+    "bzip2",
+    "chtrie",
+    "onetrueawk",
+    "quadtree",
+    "rubiksolver",
+    "xxhash",
+    "libyaml",
+    "heatshrink",
+    "libcsv",
+    "picohttpparser",
+    "qoi",
+    "tiny_regex_c"
+  ],
+  "qualified": [
+    {
+      "repo": "bencode",
+      "origin": "willemt/heapless-bencode (BitTorrent Bencode binary wire-format parser)",
+      "category": "binary_wire_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 95.71,
+      "baseline_pass_rate_pct": 68.07,
+      "holdout_tests": 119
+    },
+    {
+      "repo": "btree_c",
+      "origin": "tidwall/btree.c (in-memory B-tree with bulk load, CoW clone, range ascend/descend, pop & iter)",
+      "category": "ordered_btree_index",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 83.67,
+      "baseline_pass_rate_pct": 95.28,
+      "holdout_tests": 212
+    },
+    {
+      "repo": "cwalk",
+      "origin": "likle/cwalk (Cross-platform POSIX/Windows path normalization & manipulation library)",
+      "category": "path_manipulation",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 93.75,
+      "baseline_pass_rate_pct": 77.29,
+      "holdout_tests": 207
+    },
+    {
+      "repo": "expr_c",
+      "origin": "zserge/expr (C mathematical/bitwise/logical expression compiler & AST evaluator)",
+      "category": "expression_compiler_vm",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 88.96,
+      "baseline_pass_rate_pct": 95.63,
+      "holdout_tests": 206
+    },
+    {
+      "repo": "hiredis_read",
+      "origin": "Google OSS-Fuzz projects/hiredis (redis/hiredis RESP2/RESP3 protocol reader read.c)",
+      "category": "redis_resp_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 80.27,
+      "baseline_pass_rate_pct": 99.41,
+      "holdout_tests": 169
+    },
+    {
+      "repo": "json_parser",
+      "origin": "json-parser/json-parser (Google OSS-Fuzz projects/json-parser RFC 7159 JSON AST parser)",
+      "category": "json_ast_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 84.33,
+      "baseline_pass_rate_pct": 93.81,
+      "holdout_tests": 194
+    },
+    {
+      "repo": "mjson",
+      "origin": "cesanta/mjson (Cesanta embedded JSON parser, JSONPath lookup & base64/hex decoder)",
+      "category": "json_path_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 96.41,
+      "baseline_pass_rate_pct": 92.82,
+      "holdout_tests": 209
+    },
+    {
+      "repo": "optparse",
+      "origin": "skeeto/optparse (POSIX/GNU portable short & long CLI option parser)",
+      "category": "cli_arg_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 97.29,
+      "baseline_pass_rate_pct": 73.66,
+      "holdout_tests": 186
+    },
+    {
+      "repo": "parg",
+      "origin": "jibsen/parg (POSIX getopt/getopt_long/reorder CLI argument parser)",
+      "category": "cli_arg_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 99.03,
+      "baseline_pass_rate_pct": 88.94,
+      "holdout_tests": 208
+    },
+    {
+      "repo": "rax",
+      "origin": "antirez/rax (Redis production compressed radix tree with node split/recompress & range iterators)",
+      "category": "radix_tree",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 80.14,
+      "baseline_pass_rate_pct": 12.8,
+      "holdout_tests": 211
+    },
+    {
+      "repo": "rbtree_c",
+      "origin": "mirek/rb_tree (Red-Black balanced binary search tree + bidirectional iterator)",
+      "category": "balanced_tree",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 95.4,
+      "baseline_pass_rate_pct": 15.38,
+      "holdout_tests": 195
+    },
+    {
+      "repo": "sds",
+      "origin": "antirez/sds (Redis/OSS-Fuzz binary-safe dynamic string, shell-arg splitter & formatter)",
+      "category": "dynamic_string_codec",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 81.88,
+      "baseline_pass_rate_pct": 98.07,
+      "holdout_tests": 207
+    },
+    {
+      "repo": "semver",
+      "origin": "h2non/semver.c (SemVer 2.0 parser, comparator, satisfier & bumper)",
+      "category": "version_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 95.05,
+      "baseline_pass_rate_pct": 99.34,
+      "holdout_tests": 151
+    },
+    {
+      "repo": "stb_c_lexer",
+      "origin": "nothings/stb (stb_c_lexer.h production C89/C99 language lexer)",
+      "category": "c_language_lexer",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 95.21,
+      "baseline_pass_rate_pct": 79.05,
+      "holdout_tests": 210
+    },
+    {
+      "repo": "tinycbor",
+      "origin": "intel/tinycbor (Google OSS-Fuzz projects/tinycbor RFC 7049 CBOR binary wire parser)",
+      "category": "cbor_binary_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 87.8,
+      "baseline_pass_rate_pct": 1.45,
+      "holdout_tests": 207
+    },
+    {
+      "repo": "tinyexpr",
+      "origin": "codeplea/tinyexpr (Recursive-descent mathematical expression compiler & evaluator)",
+      "category": "math_expr_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 81.18,
+      "baseline_pass_rate_pct": 93.49,
+      "holdout_tests": 169
+    },
+    {
+      "repo": "yajl",
+      "origin": "lloyd/yajl (Google OSS-Fuzz projects/yajl streaming JSON lexer, parser & UTF-8 validator)",
+      "category": "streaming_json_lexer_parser",
+      "status": "QUALIFIED_EVALUATED",
+      "c_line_cov_pct": 88.06,
+      "baseline_pass_rate_pct": 94.66,
+      "holdout_tests": 206
+    }
+  ],
+  "excluded_already_100pct": [
+    {
+      "repo": "jsmn",
+      "origin": "zserge/jsmn (minimalist JSON tokenizer)",
+      "c_line_cov_pct": 97.7,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline (zero defects to repair)"
+    },
+    {
+      "repo": "smaz",
+      "origin": "antirez/smaz (short-string compression)",
+      "c_line_cov_pct": 100.0,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "match_c",
+      "origin": "tidwall/match.c (wildcard pattern matcher)",
+      "c_line_cov_pct": 100.0,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "tiny_aes_c",
+      "origin": "kokke/tiny-AES-c (AES-128 ECB/CBC/CTR)",
+      "c_line_cov_pct": 100.0,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "tiny_bignum_c",
+      "origin": "kokke/tiny-bignum-c (arbitrary-precision integer arithmetic)",
+      "c_line_cov_pct": 97.44,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "b64_c",
+      "origin": "jwerle/b64.c (RFC 4648 Base64 codec)",
+      "c_line_cov_pct": 98.08,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "tinf",
+      "origin": "jibsen/tinf (DEFLATE/gzip/zlib decompressor)",
+      "c_line_cov_pct": 88.22,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "mustach",
+      "origin": "jobol/mustach (Mustache template engine)",
+      "c_line_cov_pct": 90.11,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "rtree_c",
+      "origin": "tidwall/rtree.c (2D spatial R-tree index)",
+      "c_line_cov_pct": 85.96,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "hashmap_c",
+      "origin": "tidwall/hashmap.c (Robin Hood hash map + SipHash/Murmur/xxHash3)",
+      "c_line_cov_pct": 93.09,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "microtar",
+      "origin": "rxi/microtar (POSIX USTAR TAR codec)",
+      "c_line_cov_pct": 90.57,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "qrcodegen",
+      "origin": "nayuki/QR-Code-generator (Google OSS-Fuzz ISO 18004 QR encoder)",
+      "c_line_cov_pct": 96.41,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "c_shquote",
+      "origin": "c-util/c-shquote (POSIX shell quoting/argv parser)",
+      "c_line_cov_pct": 96.77,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "pdjson",
+      "origin": "skeeto/pdjson (pull-streaming JSON parser)",
+      "c_line_cov_pct": 80.21,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    },
+    {
+      "repo": "brieflz",
+      "origin": "jibsen/brieflz (LZ77 bitstream codec)",
+      "c_line_cov_pct": 94.5,
+      "baseline_pass_rate_pct": 100.0,
+      "reason": "Already 100.00% pass at unmodified baseline"
+    }
+  ],
+  "excluded_upstream_sanitizer_or_portability": [
+    {
+      "repo": "fastlz",
+      "origin": "ariya/FastLZ",
+      "reason": "Upstream C UBSan violation (unaligned uint32_t cast at fastlz.c:100)"
+    },
+    {
+      "repo": "slre",
+      "origin": "cesanta/slre",
+      "reason": "Upstream C catastrophic backtracking / timeout on nested quantifiers"
+    },
+    {
+      "repo": "ccronexpr",
+      "origin": "staticlibs/ccronexpr",
+      "reason": "Upstream C stack overflow in do_prev on leap-day cron expression"
+    },
+    {
+      "repo": "url_parser",
+      "origin": "jwerle/url.h",
+      "reason": "Upstream C ASan heap-buffer-overflow under fuzzing"
+    },
+    {
+      "repo": "blowfish",
+      "origin": "B-Con/crypto-algorithms",
+      "reason": "Upstream C UBSan violation (signed int left-shift at blowfish.c:256)"
+    },
+    {
+      "repo": "des_c",
+      "origin": "B-Con/crypto-algorithms",
+      "reason": "Upstream C UBSan violation (1 << 31 signed shift at des.c:208)"
+    },
+    {
+      "repo": "snappy_c",
+      "origin": "andikleen/snappy-c",
+      "reason": "Linux-kernel macro incompatibility (put_unaligned) on macOS"
+    },
+    {
+      "repo": "libgeohash",
+      "origin": "simplegeo/libgeohash",
+      "reason": "Upstream C ASan heap-buffer-overflow (malloc(1)+strncat at geohash.c:108-110)"
+    },
+    {
+      "repo": "elk",
+      "origin": "cesanta/elk",
+      "reason": "Upstream C UBSan violation (float-to-long overflow at elk.c:817)"
+    },
+    {
+      "repo": "frozen",
+      "origin": "cesanta/frozen",
+      "reason": "Upstream C UBSan violation (non-zero offset on NULL pointer at frozen.c:924)"
+    },
+    {
+      "repo": "fe_lisp",
+      "origin": "rxi/fe",
+      "reason": "Upstream C ASan heap-buffer-overflow under fuzzing"
+    },
+    {
+      "repo": "kexpr",
+      "origin": "attractivechaos/klib (kexpr.c)",
+      "reason": "Upstream C UBSan violation (integer division by zero at kexpr.c:131)"
+    },
+    {
+      "repo": "kson",
+      "origin": "attractivechaos/klib (kson.c)",
+      "reason": "Upstream C ASan heap-buffer-overflow under fuzzing"
+    },
+    {
+      "repo": "argparse",
+      "origin": "cofyc/argparse",
+      "reason": "Calls process-terminating exit(EXIT_FAILURE) directly on invalid CLI input"
+    },
+    {
+      "repo": "c_dvar",
+      "origin": "c-util/c-dvar",
+      "reason": "Linux-specific <endian.h> header incompatible with macOS host"
+    },
+    {
+      "repo": "c_utf8",
+      "origin": "c-util/c-utf8",
+      "reason": "macOS arm64 size_t _Generic mismatch in c-stdaux macro at c-utf8.c:55"
+    },
+    {
+      "repo": "c_ini",
+      "origin": "c-util/c-ini",
+      "reason": "Depends on c-utf8.c:55 (_Generic mismatch on macOS arm64)"
+    }
+  ],
+  "excluded_cov_or_transpile": [
+    {
+      "repo": "tomlc99",
+      "origin": "cktan/tomlc99 (OSS-Fuzz TOML parser)",
+      "c_line_cov_pct": 78.41,
+      "reason": "Below strict >=80.0% C line coverage gate (eval_holdout reached 75.55%-78.41%)"
+    },
+    {
+      "repo": "http_parser",
+      "origin": "nodejs/http-parser (Google OSS-Fuzz)",
+      "c_line_cov_pct": 73.32,
+      "reason": "Below strict >=80.0% C line coverage gate (73.32%)"
+    },
+    {
+      "repo": "parson",
+      "origin": "kgabis/parson (OSS-Fuzz JSON)",
+      "c_line_cov_pct": 44.67,
+      "reason": "Below strict >=80.0% C line coverage gate (44.67%)"
+    },
+    {
+      "repo": "siphash",
+      "origin": "veorq/SipHash",
+      "c_line_cov_pct": 100.0,
+      "reason": "Blind single-pass translation failed 1 cargo test after 3 attempts (and scored 100% on fuzz holdout)"
+    },
+    {
+      "repo": "shoco",
+      "origin": "Ed-von-Schleck/shoco",
+      "c_line_cov_pct": 97.62,
+      "reason": "Blind single-pass translation exceeded output token limit on static 40KB shoco_model.h lookup tables"
+    }
+  ]
+}

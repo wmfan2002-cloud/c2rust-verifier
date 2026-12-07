@@ -34,6 +34,19 @@ Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`
 
 ---
 
+## Generalization, Ablation & Independent Audit Study (Frozen v1.7 Baseline)
+
+To evaluate whether v1.7 generalizes to genuinely unseen real-world C codebases and isolate each verifier mechanism's causal contribution, **Frozen v1.7 (`ba2f48f`)** was evaluated untouched across six pillars on fresh, SHA-256-disjoint corpora (`overlap_count == 0`, `--no-cache`, `>= 80%` `llvm-cov` C line coverage, `formally_proved: false`). Full report: [`docs/v1.7-Generalization-and-Ablation-Study.md`](docs/v1.7-Generalization-and-Ablation-Study.md) | [`docs/v1.7-Generalization-and-Ablation-Study.pdf`](docs/v1.7-Generalization-and-Ablation-Study.pdf) | [`evidence/v1.7-generalization/`](evidence/v1.7-generalization/evidence_sha256_manifest.json).
+
+- **17 Genuinely Unseen Real-World Repositories (`54` Screened, `3,266` Sealed Holdout Tests, Matched `8`-Call / `240k`-Token / `480s` Budget)**:
+  - **Frozen Verifier v1.7**: **`79.73%`** micro / **`80.24%`** macro (`2,604/3,266`, `+5.08%`, `20.05%` of baseline failures repaired, `3/17` solved, `7/17` improved, **`0` regressions**, **`1,653,056` tokens** — `10.0%` fewer tokens than Direct LLM).
+  - **Matched-Budget Baselines**: Baseline `74.65%` (`2,438/3,266`), Offline Verifier `74.65%`, Direct LLM `74.62%` (`2` regressions, `1,835,830` tokens), Fluorine-Style Fuzz-Feedback LLM `75.87%` (`2,478/3,266`, `1,832,959` tokens — v1.7 repaired `4.15x` more unseen failures).
+- **Independent ASan+UBSan C-Oracle Audit (`6/6`, `100.0%` Precision)**: Standalone C oracle drivers confirmed all `3` original v1.7 adjudicated unit tests (`csyncmers`, `rect_pack_h`, `libvcd`) plus `3` newly discovered conflicts on unseen repositories (`rbtree_c`, `expr_c`) with `0` false positives.
+- **Controlled 10-Repository Ablation (`1,746` Fresh Sealed Holdout Tests)**: Full v1.7 (`72.34%`, `781.5k` tokens, `3,329.1s`) outperformed `-Cpl` (`60.14%`, `-12.20%`), `-SBFL` (`62.60%`, `-9.74%`, `+49.7%` tokens), `-Adj` (`62.66%`, `-9.68%`), and Fluorine-Style (`60.48%`, `-11.86%`, `+88.4%` tokens, `+31.3%` time).
+- **Residual Failure Prototype (`G1+G2+G3`, Kept Isolated from Frozen v1.7)**: Lifted `rect_pack_h` from `63.22%` to `98.35%` (`+35.12%`) and `mjson` from `92.82%` to `93.78%`, while regressing `libvcd` (`23.61%` to `14.35%`) via blanket non-failing callee-cap dilution — documenting why G1+G3 should be paired with coverage-gated context expansion rather than uniform widening.
+
+---
+
 ## Core Capabilities
 
 1. **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudicator** (`automatch/test_adjudicator.py`): Synthesizes statically audited C probes calling the real C repository symbol, executes them under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`, confirms genuine C-oracle contradictions (`C_ACTUAL != RUST_TEST_EXPECTED` and `C_ACTUAL == PATCHED_RUST_ACTUAL`), and excludes confirmed conflicts solely via `cargo test -- --exact --skip <path>` without mutating `#[cfg(test)]`.
@@ -49,8 +62,8 @@ Evaluated on fresh, sealed, SHA-256-disjoint held-out fuzz evaluation corpora (`
 | :--- | :--- |
 | [`automatch/`](automatch/README.md) | Core verifier package (differential fuzzing, SBFL localization, C-oracle adjudicator, coupled repair, SMT backend) |
 | [`benchmarks/`](benchmarks/v15-fuzz-repos/manifest.json) | Real-world fuzzing harnesses & upstream seed corpora (`v15-fuzz-repos/`) plus formal SMT benchmark suites (`v12`–`v15`) |
-| [`docs/`](docs/Verifier-Report.md) | Current v1.7 [Evaluation Report (MD)](docs/Verifier-Report.md), [Publication Report (PDF)](docs/Verifier-Report.pdf), [v1.0 → v1.7 Upgrade & Verification Report](docs/v1.7-Upgrade-and-Verification-Report.md), [Architecture](docs/Architecture.md), and [Soundness Audit](docs/Soundness-Audit.md) |
-| [`evidence/`](evidence/README.md) | Curated, path-sanitized machine-readable evaluation JSON/CSV artifacts (`v1.7/`, `v1.6/`, `v1.5/`) |
+| [`docs/`](docs/Verifier-Report.md) | Current v1.7 [Evaluation Report (MD)](docs/Verifier-Report.md), [Publication Report (PDF)](docs/Verifier-Report.pdf), [Generalization & Ablation Study (MD)](docs/v1.7-Generalization-and-Ablation-Study.md) / [(PDF)](docs/v1.7-Generalization-and-Ablation-Study.pdf), [v1.0 → v1.7 Upgrade Report](docs/v1.7-Upgrade-and-Verification-Report.md), [Architecture](docs/Architecture.md), and [Soundness Audit](docs/Soundness-Audit.md) |
+| [`evidence/`](evidence/README.md) | Curated, path-sanitized machine-readable evaluation JSON/CSV artifacts (`v1.7-generalization/`, `v1.7/`, `v1.6/`, `v1.5/`) |
 | [`examples/`](examples/) | Minimal self-contained C/Rust fixtures for integration and CLI self-tests |
 | [`scripts/`](scripts/) | Reproducible evaluation, soundness audit (`P01–P20`), OSS-Fuzz prep, report consolidation, PDF generation, and distribution build scripts |
 | [`tests/`](tests/) | Complete 50-module regression & soundness unit test suite (`369` tests) |

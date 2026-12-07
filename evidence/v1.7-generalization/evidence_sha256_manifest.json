@@ -1,0 +1,48 @@
+{
+  "frozen_verifier_commit": "ba2f48f4aa87a91d3443f59b22affa0c87fd37c8",
+  "frozen_verifier_git_clean": true,
+  "formally_proved": false,
+  "file_count": 10,
+  "files": {
+    "freeze_17_unseen.json": {
+      "sha256": "eed785ae687854ab9f25fd50c433f94345cad7fa0705842952c6dba7b11c5f98",
+      "bytes": 7356
+    },
+    "pillar1_all_6_independent_audit.json": {
+      "sha256": "0cd899b30c753e74f58f58a121a7fb375fda2cc2bc583bdd46f205babe29c2fc",
+      "bytes": 8857
+    },
+    "pillar2_rect_pack_libvcd_summary.json": {
+      "sha256": "52415bfcb85294d002c71c6af34ad23fa8d3de652a79de13b1d2a9becd8829e6",
+      "bytes": 7624
+    },
+    "pillar2_unseen_gen_summary.json": {
+      "sha256": "606a5ddebb6d7effc91a5d952f501b78b1dbdc84895611229c901d4bd61714e9",
+      "bytes": 892
+    },
+    "pillar3_all_17_unseen_summary.json": {
+      "sha256": "b44bc73e681f5c33d221737dc3e21b174194e8675f92bfe6ef44bcb7bb9ef548",
+      "bytes": 60748
+    },
+    "pillar4_combined_10repo_ablation.json": {
+      "sha256": "05a74f53cf9973fe69f0de80f90da782c9d491354171d4790498fdbbb4836a57",
+      "bytes": 53577
+    },
+    "pillar5_literature_matrix.json": {
+      "sha256": "40511d04ad44bdd0f24db49c8900690ac106ef2ba46e7b8391709a94b17f2f35",
+      "bytes": 9543
+    },
+    "pillar6_regression_suite.log": {
+      "sha256": "6abf19d637e3d5b95eb64e37135770f165e26410a3c7b4ccca92d85f1da86c8f",
+      "bytes": 3483
+    },
+    "pillar6_soundness_audit_20.log": {
+      "sha256": "949f687e9fd012c9e961bf099c64ef74ea8787ccc39d5d6923a369a3065d1d28",
+      "bytes": 1655
+    },
+    "unseen_screening_manifest.json": {
+      "sha256": "d1931fe2cdc2321ca57cd5d11974c6923d04edae6ea57d51da7cb86a373b6443",
+      "bytes": 13315
+    }
+  }
+}

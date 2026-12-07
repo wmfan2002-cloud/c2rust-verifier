@@ -1,0 +1,194 @@
+{
+  "rows": [
+    {
+      "repo": "rect_pack_h",
+      "fresh_seeds": {
+        "val": "0x51A1D801",
+        "eval_holdout": "0xE7A18802"
+      },
+      "overlap_count": 0,
+      "c_line_coverage_pct": 97.78,
+      "baseline_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 135,
+        "valid_tests": 242,
+        "pass_rate_pct": 55.79,
+        "semantic_mismatches": 107,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 33,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 0,
+        "adjudicated_skips": []
+      },
+      "frozen_v17_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 153,
+        "valid_tests": 242,
+        "pass_rate_pct": 63.22,
+        "semantic_mismatches": 89,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 32,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 1,
+        "adjudicated_skips": [
+          "core::algorithm::tests::test_bin_node_split"
+        ]
+      },
+      "frozen_v17_meta": {
+        "calls": 9,
+        "adj_calls": 2,
+        "tokens": 207878,
+        "seconds": 974.919,
+        "accepted_rounds": 1,
+        "adjudicated_conflicts": [
+          {
+            "test_path": "core::algorithm::tests::test_bin_node_split",
+            "file": "src/core/algorithm.rs",
+            "verdict": "CONFIRMED_C_ORACLE_CONTRADICTION",
+            "called_c_symbol": "split_bin_tree",
+            "c_actual": "right=(60,0,40,40);down=(0,40,100,60)",
+            "rust_test_expected": "right=(60,0,40,100);down=(0,40,60,60)",
+            "patched_rust_actual": "right=(60,0,40,40);down=(0,40,100,60)",
+            "rationale": "C split_bin_tree creates right with height h (40) and down with width node->w (100), matching the patched Rust behavior. The Rust unit test expected right.height=100 and down.width=60, contradicting the real C oracle.",
+            "c_probe_stdout": "C_ACTUAL=right=(60,0,40,40);down=(0,40,100,60)\nRUST_TEST_EXPECTED=right=(60,0,40,100);down=(0,40,60,60)\nPATCHED_RUST_ACTUAL=right=(60,0,40,40);down=(0,40,100,60)\n",
+            "c_probe_sha256": "2e78129d3e22ece0a6bdca0600515a123854ce7ad4791d0533ee4f9c065752bc",
+            "c_sources_sha256": "d0cf35037f6def64477be6efb35e090db548309b7ebd68e722efa0da351df01a",
+            "asan_ubsan_clean": true
+          }
+        ],
+        "original_sources_unchanged": true
+      },
+      "v17_gen_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 238,
+        "valid_tests": 242,
+        "pass_rate_pct": 98.35,
+        "semantic_mismatches": 4,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 32,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 1,
+        "adjudicated_skips": [
+          "core::algorithm::tests::test_bin_node_split"
+        ]
+      },
+      "v17_gen_meta": {
+        "calls": 11,
+        "adj_calls": 3,
+        "tokens": 253626,
+        "seconds": 943.283,
+        "accepted_rounds": 2,
+        "adjudicated_conflicts": [
+          {
+            "test_path": "core::algorithm::tests::test_bin_node_split",
+            "file": "src/core/algorithm.rs",
+            "verdict": "CONFIRMED_C_ORACLE_CONTRADICTION",
+            "called_c_symbol": "split_bin_tree",
+            "c_actual": "right=(60,0,40,40),down=(0,40,100,60)",
+            "rust_test_expected": "right=(60,0,40,100),down=(0,40,60,60)",
+            "patched_rust_actual": "right=(60,0,40,40),down=(0,40,100,60)",
+            "rationale": "The real C split_bin_tree(0,0,100,100,60,40) creates right=(60,0,40,40) and down=(0,40,100,60). The patched Rust matches this C behavior, while the failing Rust unit test expects right=(60,0,40,100) and down=(0,40,60,60). Thus the unit test contradicts the C oracle.",
+            "c_probe_stdout": "C_ACTUAL=right=(60,0,40,40),down=(0,40,100,60)\nRUST_TEST_EXPECTED=right=(60,0,40,100),down=(0,40,60,60)\nPATCHED_RUST_ACTUAL=right=(60,0,40,40),down=(0,40,100,60)\n",
+            "c_probe_sha256": "e6dc13711d87909030d1cc231d1c20dd85d5bc66414be428bfe12a356627997f",
+            "c_sources_sha256": "d0cf35037f6def64477be6efb35e090db548309b7ebd68e722efa0da351df01a",
+            "asan_ubsan_clean": true
+          }
+        ],
+        "original_sources_unchanged": true
+      }
+    },
+    {
+      "repo": "libvcd",
+      "fresh_seeds": {
+        "val": "0x51A1D801",
+        "eval_holdout": "0xE7A18802"
+      },
+      "overlap_count": 0,
+      "c_line_coverage_pct": 94.74,
+      "baseline_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 13,
+        "valid_tests": 216,
+        "pass_rate_pct": 6.02,
+        "semantic_mismatches": 203,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 66,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 0,
+        "adjudicated_skips": []
+      },
+      "frozen_v17_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 51,
+        "valid_tests": 216,
+        "pass_rate_pct": 23.61,
+        "semantic_mismatches": 165,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 65,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 1,
+        "adjudicated_skips": [
+          "vcd::tests::test_parse_assignment"
+        ]
+      },
+      "frozen_v17_meta": {
+        "calls": 9,
+        "adj_calls": 1,
+        "tokens": 239952,
+        "seconds": 950.268,
+        "accepted_rounds": 2,
+        "adjudicated_conflicts": [
+          {
+            "test_path": "vcd::tests::test_parse_assignment",
+            "file": "src/vcd.rs",
+            "verdict": "CONFIRMED_C_ORACLE_CONTRADICTION",
+            "called_c_symbol": "parse_assignment",
+            "c_actual": "is_err=0",
+            "rust_test_expected": "is_err=1",
+            "patched_rust_actual": "is_err=0",
+            "rationale": "The C parse_assignment reads \"0@\" as value \"0\" plus signal_id \"@\"; get_signal_index(\"@\") returns 31, and since vcd->signals_count is 1, the out-of-range id is silently ignored with success. Thus C returns success, matching the patched Rust behavior and contradicting the Rust unit test's expected error.",
+            "c_probe_stdout": "C_ACTUAL=is_err=0\nRUST_TEST_EXPECTED=is_err=1\nPATCHED_RUST_ACTUAL=is_err=0\n",
+            "c_probe_sha256": "64d9c42037c1aae92d59894eb4caab370cc77d3fc28c8f7df88690ff3afc7a01",
+            "c_sources_sha256": "fca9f4f61732cb50d716676308ced02c5e7e5d715f314c94734f01e8f6b8fc32",
+            "asan_ubsan_clean": true
+          }
+        ],
+        "original_sources_unchanged": true
+      },
+      "v17_gen_holdout": {
+        "status": "DIFFERENTIAL_FUZZ_MISMATCH",
+        "formally_proved": false,
+        "passed_tests": 31,
+        "valid_tests": 216,
+        "pass_rate_pct": 14.35,
+        "semantic_mismatches": 185,
+        "rust_memory_or_panic_violations": 0,
+        "cargo_ok": true,
+        "cargo_passed": 66,
+        "cargo_failed": 0,
+        "cargo_filtered_out": 0,
+        "adjudicated_skips": []
+      },
+      "v17_gen_meta": {
+        "calls": 10,
+        "adj_calls": 3,
+        "tokens": 262674,
+        "seconds": 948.339,
+        "accepted_rounds": 1,
+        "adjudicated_conflicts": [],
+        "original_sources_unchanged": true
+      }
+    }
+  ],
+  "formally_proved": false
+}

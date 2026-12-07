@@ -2,6 +2,13 @@
 
 All notable releases of **C2Rust Equivalence Verifier**. Historical detailed reports and logs for prior releases remain preserved in Git tags (`v1.4.0`, `v1.5.0`, `v1.7.0`).
 
+### [1.7.0] Generalization, Ablation & Independent Audit Addendum — 2026-12-07
+
+- **Frozen v1.7 Baseline Unchanged**: Core verifier implementation (`automatch/`, `tests/`, `c2rust_verifier.py`) remains strictly frozen at `v1.7.0` (`ba2f48f`).
+- **17-Repository Unseen Generalization Study (`docs/v1.7-Generalization-and-Ablation-Study.{md,pdf}`, `evidence/v1.7-generalization/`)**: Screened `54` unseen real-world C repositories and evaluated `17` qualifying repositories (`>= 80%` `llvm-cov` C line coverage, ASan/UBSan clean, `3,266` fresh sealed holdout tests). Frozen v1.7 achieved **`79.73%`** micro (`80.24%` macro, `+5.08%`, `0` regressions, `1,653,056` tokens) vs. Baseline `74.65%`, Offline `74.65%`, Direct LLM `74.62%` (`2` regressions), and Fluorine-Style Fuzz-Feedback LLM `75.87%`.
+- **Independent C-Oracle Audit & 10-Repository Component Ablation**: Standalone ASan/UBSan C drivers confirmed **`6/6` (`100.0%`)** adjudicated unit-test contradictions (`3` original + `3` unseen). Controlled 10-repo ablations (`1,746` fresh sealed tests) quantified positive marginal contributions for dependency-coupled clusters (`+12.20%`), SBFL + call-graph localization (`+9.74%`, `-33.2%` tokens), and C-oracle adjudication (`+9.68%`), beating Fluorine-Style by `+11.86%` with `46.9%` fewer tokens.
+- **Re-Verified Regression & Soundness**: Confirmed `369/369` regression tests (`801.16s`) and `20/20` adversarial soundness probes (`P01`–`P20`) on untouched `v1.7.0`.
+
 ## [1.7.0] — 2026-12-02
 
 - **Fail-Closed Executable ASan/UBSan C-Oracle Unit-Test Adjudicator (`automatch/test_adjudicator.py`)**: Independently detects and adjudicates translator-generated Rust unit tests that contradict original C semantics without weakening Gate 1 or editing `#[cfg(test)]`. Statically audits synthesized C probes, executes them under `clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all`, and skips confirmed contradictions strictly via `cargo test -- --exact --skip <path>`.

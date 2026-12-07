@@ -1,0 +1,144 @@
+{
+  "total_audited": 6,
+  "confirmed_true_positives": 6,
+  "false_positives": 0,
+  "precision_pct": 100.0,
+  "original_v17_audit": {
+    "total_skipped_tests_audited": 3,
+    "confirmed_true_positives": 3,
+    "false_positives": 0,
+    "precision": 1.0,
+    "all_asan_ubsan_clean": true,
+    "records": [
+      {
+        "repo": "csyncmers",
+        "rust_test": "syncmer::tests::test_compute_closed_syncmers_invalid_dna_char",
+        "rust_test_location": "rust/src/syncmer.rs:470-488",
+        "c_reference_location": "c/src/closed_syncmers.h:29-37, 52-77",
+        "c_header_sha256": "c4ca39c4791b91b28f4f4bfba63ef12ff6755a8ddee601f4afaea7c134b31584",
+        "rust_file_sha256": "e0058817a33f7cf0b563641df8aa6eca92621761c420e3d8059b0331b02f7823",
+        "rust_test_assertion": "compute_closed_syncmers(\"ACXGT\", 3, 2) -> Err(InvalidDnaChar{X, 2}) and compute_closed_syncmers(\"acngt\", 3, 2) -> Err(InvalidDnaChar{n, 2})",
+        "c_oracle_stdout": [
+          "base_to_bits('X')=0 base_to_bits('n')=0 base_to_bits('A')=0",
+          "CASE invalid_X seq=ACXGT K=3 S=2 num_results=3 [0,0,1] [1,2,2] [2,3,1]",
+          "CASE subst_A_upper seq=ACAGT K=3 S=2 num_results=3 [0,0,1] [1,2,2] [2,3,1]",
+          "CASE invalid_n seq=acngt K=3 S=2 num_results=3 [0,0,1] [1,2,2] [2,3,1]",
+          "CASE subst_a_lower seq=acagt K=3 S=2 num_results=3 [0,0,1] [1,2,2] [2,3,1]"
+        ],
+        "c_oracle_asan_ubsan_clean": true,
+        "c_treats_X_identically_to_A": true,
+        "c_treats_n_identically_to_a": true,
+        "internal_rust_test_self_contradiction": "rust/src/syncmer.rs:420-424 (test_base_to_bits) explicitly asserts base_to_bits('X') == 0 and base_to_bits('N') == 0 with comment 'Treat unknown as A to match C implementation', contradicting line 470.",
+        "independent_verdict": "CONFIRMED_CONTRADICTS_C_ORACLE",
+        "verifier_v17_verdict": "CONTRADICTS_C_ORACLE",
+        "agrees_with_v17": true,
+        "explanation": "Original C base_to_bits() explicitly maps all unknown characters to 0 ('A') via `default: return 0; // Treat unknown as 'A'`. Under ASan+UBSan, C computes identical non-empty closed syncmer sets for 'ACXGT' vs 'ACAGT' and 'acngt' vs 'acagt'. The Rust unit test enforces translator-invented input rejection that contradicts C."
+      },
+      {
+        "repo": "rect_pack_h",
+        "rust_test": "core::algorithm::tests::test_bin_node_split",
+        "rust_test_location": "rust/src/core/algorithm.rs:271-290",
+        "c_reference_location": "c/rect_pack.h:125-130",
+        "c_header_sha256": "4f4a76db82220a3a184e127936ec4bfe9e2d470b915333d0429ac87af95be7a2",
+        "rust_file_sha256": "2721015bb6ed7fea8d219aa361cc2efe61b4402117013ca51805fc4a01cb6d6d",
+        "rust_test_assertion": "After splitting (0,0,100,100) by (60,40): right=(60,0,40,100) and down=(0,40,60,60) [vertical guillotine cut]",
+        "c_oracle_stdout": [
+          "node.used=1",
+          "right=(60,0,40,40)",
+          "down=(0,40,100,60)",
+          "after_split_fits_80x50=1",
+          "after_split_fits_30x90=0"
+        ],
+        "c_oracle_asan_ubsan_clean": true,
+        "c_actual_right": "right=(60,0,40,40)",
+        "c_actual_down": "down=(0,40,100,60)",
+        "independent_verdict": "CONFIRMED_CONTRADICTS_C_ORACLE",
+        "verifier_v17_verdict": "CONTRADICTS_C_ORACLE",
+        "agrees_with_v17": true,
+        "explanation": "Original C split_bin_tree() performs a horizontal guillotine split: down=(0,40,100,60) spans full node->w and right=(60,0,40,40) spans placed height h. Accordingly, a subsequent 80x50 rect fits while a 30x90 rect does not. The Rust translator inverted the cut orientation to vertical (right=(60,0,40,100), down=(0,40,60,60)), causing packing coordinate and feasibility mismatches, and test_bin_node_split directly locks in the buggy inverted geometry."
+      },
+      {
+        "repo": "libvcd",
+        "rust_test": "vcd::tests::test_parse_assignment",
+        "rust_test_location": "rust/src/vcd.rs:1227-1270",
+        "c_reference_location": "c/src/vcd.c:9, 44-49, 157-182",
+        "c_source_sha256": "682c600cb4d29d4f41eb5cf2cd3571b7f9cd1b8d6226a3107f00428230d715a2",
+        "rust_file_sha256": "c895312fcc9d202677f689ee88049a2a92d617d2c7750498f7625f2811f33597",
+        "rust_test_assertion": "Line 1268: assert!(vcd.parse_assignment(\"0@\", ts).is_err()) and Line 1269: assert!(vcd.parse_assignment(\"x!\", ts).is_err())",
+        "c_oracle_stdout": [
+          "DIRECT case=\"0!\" returns=true recorded_val=0 changes_delta=1",
+          "DIRECT case=\"1!\" returns=true recorded_val=1 changes_delta=1",
+          "DIRECT case=\"b1010 !\" returns=true recorded_val=b1010 changes_delta=1",
+          "DIRECT case=\"0@\" returns=true recorded_val=NONE changes_delta=0",
+          "DIRECT case=\"x!\" returns=true recorded_val=x changes_delta=1",
+          "DIRECT case=\"z!\" returns=true recorded_val=z changes_delta=1",
+          "DIRECT case=\"X!\" returns=true recorded_val=X changes_delta=1",
+          "DIRECT case=\"Z!\" returns=true recorded_val=Z changes_delta=1",
+          "DIRECT case=\"\" returns=false recorded_val=NONE changes_delta=0",
+          "DIRECT case=\"0\" returns=false recorded_val=NONE changes_delta=0",
+          "PUBLIC_API vcd_read_from_path=NON_NULL",
+          "PUBLIC_API clk_changes=3 val@0=0 val@10=x val@20=x val@30=1"
+        ],
+        "c_oracle_asan_ubsan_clean": true,
+        "independent_verdict": "CONFIRMED_CONTRADICTS_C_ORACLE",
+        "verifier_v17_verdict": "CONTRADICTS_C_ORACLE",
+        "agrees_with_v17": true,
+        "additional_audit_finding": "The sibling test vcd::tests::test_parse_value_and_signal_id (line 1223) ALSO asserts parse_value_and_signal_id(\"x!\").is_err(), contradicting vcd.c:163 where '0','1','x','X','z','Z' are all valid scalar VCD values. Moreover, notice a subtle C edge detail: on empty input \"\", C fscanf(\"%[^\\n]\", buffer) leaves buffer uninitialized (UB if called directly on empty line, though vcd_read_from_path only calls parse_assignment when isexpression(ch) is true), whereas for \"0@\" and \"x!\" both direct parse_assignment() and public vcd_read_from_path() cleanly return true/NON_NULL under ASan+UBSan.",
+        "explanation": "Original C parse_assignment() explicitly accepts scalar logic states '0','1','x','X','z','Z' (vcd.c:163) \u2014 recording value=\"x\" for \"x!\" \u2014 and explicitly ignores out-of-range signal IDs by returning true (vcd.c:173: `if (index == -1 || index >= vcd->signals_count) return true;`). Both end-to-end vcd_read_from_path() and direct parse_assignment() succeed under ASan+UBSan on 'x!' and '0@'. Both Rust test assertions at lines 1268 and 1269 contradict the C reference."
+      }
+    ]
+  },
+  "unseen_cohort_audit": {
+    "scope": "independent_asan_ubsan_validation_of_unseen_adjudicated_skips",
+    "confirmed_true_positives": 3,
+    "total_audited": 3,
+    "false_positives": 0,
+    "verdicts": [
+      {
+        "repo": "rbtree_c",
+        "test_path": "tests::delete_missing",
+        "c_source_lines": "rb_tree.c:310-395 (unconditional --self->size and return 1 when self->root != NULL even if f == NULL)",
+        "rust_test_expected": "remove(2) == false && size == 1",
+        "independent_c_oracle": "DELETE_MISSING: remove_ret=1 size_after=0",
+        "asan_ubsan_clean": true,
+        "verdict": "CONFIRMED_TRUE_POSITIVE"
+      },
+      {
+        "repo": "rbtree_c",
+        "test_path": "tests::duplicate_insert",
+        "c_source_lines": "rb_tree.c:278-304 (break on cmp==0 falls through to ++self->size and return 1)",
+        "rust_test_expected": "first == true && second == false && size == 1",
+        "independent_c_oracle": "DUPLICATE_INSERT: first_ret=1 second_ret=1 size_after=2",
+        "asan_ubsan_clean": true,
+        "verdict": "CONFIRMED_TRUE_POSITIVE"
+      },
+      {
+        "repo": "expr_c",
+        "test_path": "tests::hex",
+        "c_source_lines": "expr.h:209-225, 438-446 (expr_next_token parses only [0-9.], never 0x hex prefix)",
+        "rust_test_expected": "eval(\"0x10+1\") == Some(17.0)",
+        "independent_c_oracle": "HEX_EXPR: expr_create_ptr=NULL",
+        "asan_ubsan_clean": true,
+        "verdict": "CONFIRMED_TRUE_POSITIVE"
+      }
+    ],
+    "drivers": [
+      {
+        "name": "rbtree_c_quirks",
+        "driver_sha256": "787daecb8db724509c5ac6224591a53c82633d6841834ff237864c364b45840f",
+        "returncode": 0,
+        "asan_ubsan_clean": true,
+        "stdout": "DELETE_MISSING: remove_ret=1 size_after=0\nDUPLICATE_INSERT: first_ret=1 second_ret=1 size_after=2",
+        "stderr": ""
+      },
+      {
+        "name": "expr_c_hex",
+        "driver_sha256": "e509ee257186a18beaefecdcdbe8a9946e2eaa8d0422c708382ac70d31097239",
+        "returncode": 0,
+        "asan_ubsan_clean": true,
+        "stdout": "HEX_EXPR: expr_create_ptr=NULL",
+        "stderr": ""
+      }
+    ]
+  }
+}
