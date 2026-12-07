@@ -1,0 +1,27 @@
+  [PASS] P01_forged_summary_rejection (0.0s)
+m.c:3 h: PROVED_SCOPED_CANDIDATE
+m.c:4 g: PROVED_SCOPED_CANDIDATE
+  [PASS] P02_transitive_effect_and_source_invalidation (2.719s)
+  [PASS] P03_disjoint_callee_aliasing_violation_rejected (2.792s)
+  [PASS] P04_nonnull_callee_nullability_violation_rejected (3.239s)
+  [PASS] P05_compiler_heap_elision_closed_uaf_df_uninit (3.665s)
+  [PASS] P06_cyclic_list_cutoff_rejected (0.008s)
+  [PASS] P07_computed_fp_store_nan_policy_fail_closed (0.001s)
+  [PASS] P08_forged_arbitrary_inttoptr_rejected (0.001s)
+  [PASS] P09_shared_tail_aliasing_bug_caught (8.76s)
+  [PASS] P10_independent_sha256_and_smt2_replay (14.986s)
+  [PASS] P11_unterminated_cstring_and_non_ascii_fail_closed (0.004s)
+  [PASS] P12_pbt_ub_isolation_and_deferred_poison_fail_closed (1.125s)
+  [PASS] P13_unbounded_qfabv_induction_signed_ub_fail_closed_and_replay (0.348s)
+r.c:2 f: CANDIDATE_DIFFERENCES
+  [PASS] P14_iterative_repair_rejects_regressing_patch_and_preserves_sources (8.623s)
+  [PASS] P15_fuzz_pass_never_claims_formal_proof_and_c_ub_isolated (1.198s)
+inc.c:2 inc: PROVED_SCOPED_CANDIDATE
+inc.c:2 inc: PROVED_SCOPED_CANDIDATE
+inc.c:2 inc: CANDIDATE_DIFFERENCES
+  [PASS] P16_proof_cache_strict_invalidation_on_1byte_bug (7.734s)
+  [PASS] P17_realloc_uaf_and_ownership_leak_fail_closed (2.38s)
+  [PASS] P18_fuzz_deepseek_repair_rejects_tamper_regression_and_unproved_gate (4.327s)
+  [PASS] P19_v16_disjoint_splits_and_decomposed_repair_soundness (16.528s)
+  [PASS] P20_v17_executable_test_adjudicator_fail_closed_soundness (3.126s)
+v1.7 Soundness audit complete: 20/20 passed -> <WORK_ROOT>/outputs/v17-fuzz-repair/soundness_audit_v17.json

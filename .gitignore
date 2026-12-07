@@ -27,3 +27,4 @@ pdf_preview/
 *.profraw
 *.profdata
 *.log
+!evidence/v1.7-generalization/*.log
