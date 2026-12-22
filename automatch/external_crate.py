@@ -69,7 +69,24 @@ def insert(root,lib,fn,safe_bridge):
     path=(Path(root)/fn['file']).resolve();text=path.read_text()
     if NAME in text:raise ValueError('observation helper name collision')
     if fn.get('scope_kinds')==['impl']:
-        position=associated_scope(text,fn)['closing']+1
+        if re.fullmatch(r"\w+<'\w+>::\w+",fn.get('qualified_name','')):
+            # Only the insertion point is generic. The module-level safe bridge
+            # constructs the exact type with a locally inferred borrow lifetime.
+            from .extract import _mask_trivia, _match_brace
+            masked=_mask_trivia(text)
+            name,method=fn['qualified_name'].split('::')
+            at=sum(map(len,text.splitlines(keepends=True)[:fn['line']-1]))+fn['column']-1
+            hits=[]
+            for m in re.finditer(r"\bimpl\s*<\s*('\w+)\s*>\s*(\w+)\s*<\s*\1\s*>\s*\{",masked):
+                if m[2]+'<'+m[1]+'>'!=name:continue
+                end=_match_brace(text,m.end()-1)
+                if (m.end()<=at<end and method==fn['name']
+                        and masked[:m.start()].count('{')==masked[:m.start()].count('}')):
+                    hits.append(end+1)
+            if len(hits)!=1:raise ValueError('ambiguous lifetime-bound inherent method')
+            position=hits[0]
+        else:
+            position=associated_scope(text,fn,method_location=True)['closing']+1
     else:
         lines=text.splitlines(keepends=True)
         position=sum(map(len,lines[:fn['end_line']-1]))+fn['end_column']-1

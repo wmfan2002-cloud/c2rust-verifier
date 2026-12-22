@@ -52,8 +52,9 @@ class Engine:
         self._current_path = self.true
         self._term_cache = {}
         self._smt_pruning_enabled = True
-        self._smt_prune_limit = 24
-        self._smt_prune_tlimit_ms = 25
+        self._smt_prune_limit = 1024
+        self._smt_prune_tlimit_ms = 20
+        self._side_smt_prune_queries = 0
         self._prune_cache = {}
         self._solver_stats = {
             'terms_created': 0,
@@ -66,13 +67,14 @@ class Engine:
         }
 
     def _is_path_smt_unsat(self, path):
-        """Sound bounded SMT check: returns True ONLY if cvc5 proves `path` UNSAT."""
+        """Sound bounded SMT check: returns True ONLY if cvc5 proves `pre ∧ path` UNSAT."""
         if not self._smt_pruning_enabled or path == self.true:
             return False
         if path in self._prune_cache:
             return self._prune_cache[path]
-        if self._solver_stats['smt_prune_queries'] >= self._smt_prune_limit:
+        if self._side_smt_prune_queries >= self._smt_prune_limit:
             return False
+        self._side_smt_prune_queries += 1
         self._solver_stats['smt_prune_queries'] += 1
         is_unsat = False
         try:
@@ -112,6 +114,235 @@ class Engine:
             if a.getKind() == K.NOT:
                 self._solver_stats['terms_folded'] += 1
                 return a[0]
+        elif kind in (K.BITVECTOR_UREM, K.BITVECTOR_UDIV) and len(args) == 2:
+            a, b = args
+            if b.isBitVectorValue():
+                w = b.getSort().getBitVectorSize()
+                d = int(b.getBitVectorValue(10))
+                if d > 0 and (d & (d - 1)) == 0:
+                    self._solver_stats['terms_folded'] += 1
+                    if kind == K.BITVECTOR_UREM:
+                        return self.t(K.BITVECTOR_AND, a, self.s.mkBitVector(w, d - 1))
+                    k_sh = d.bit_length() - 1
+                    return a if k_sh == 0 else self.t(K.BITVECTOR_LSHR, a, self.s.mkBitVector(w, k_sh))
+                if a.getKind() == K.BITVECTOR_ZERO_EXTEND and a.getNumChildren() == 1:
+                    inner = a[0]
+                    w_in = inner.getSort().getBitVectorSize()
+                    if 0 < d < (1 << w_in) and w_in < w:
+                        self._solver_stats['terms_folded'] += 1
+                        narrow = self.s.mkTerm(kind, inner, self.s.mkBitVector(w_in, d))
+                        return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, w - w_in), narrow)
+            elif a.getKind() == K.BITVECTOR_ZERO_EXTEND and b.getKind() == K.BITVECTOR_ZERO_EXTEND:
+                w = a.getSort().getBitVectorSize()
+                ai, bi = a[0], b[0]
+                wa, wb = ai.getSort().getBitVectorSize(), bi.getSort().getBitVectorSize()
+                wn = max(wa, wb)
+                if wn < w:
+                    self._solver_stats['terms_folded'] += 1
+                    if wa < wn:
+                        ai = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, wn - wa), ai)
+                    if wb < wn:
+                        bi = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, wn - wb), bi)
+                    narrow = self.s.mkTerm(kind, ai, bi)
+                    return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, w - wn), narrow)
+        elif kind == K.BITVECTOR_MULT and len(args) == 2:
+            a, b = args
+            if a.isBitVectorValue() and not b.isBitVectorValue():
+                a, b = b, a
+            if b.isBitVectorValue():
+                bv = int(b.getBitVectorValue(10))
+                if bv == 0:
+                    self._solver_stats['terms_folded'] += 1
+                    return b
+                if bv == 1:
+                    self._solver_stats['terms_folded'] += 1
+                    return a
+                if a.isBitVectorValue():
+                    w = a.getSort().getBitVectorSize()
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, (int(a.getBitVectorValue(10)) * bv) & ((1 << w) - 1))
+        elif kind in (K.BITVECTOR_SHL, K.BITVECTOR_LSHR) and len(args) == 2:
+            a, b = args
+            if b.isBitVectorValue():
+                w = a.getSort().getBitVectorSize()
+                sh = int(b.getBitVectorValue(10))
+                if sh == 0:
+                    self._solver_stats['terms_folded'] += 1
+                    return a
+                if sh >= w:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, 0)
+                if a.isBitVectorValue():
+                    av = int(a.getBitVectorValue(10))
+                    val = ((av << sh) & ((1 << w) - 1)) if kind == K.BITVECTOR_SHL else (av >> sh)
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, val)
+            if a.isBitVectorValue() and int(a.getBitVectorValue(10)) == 0:
+                self._solver_stats['terms_folded'] += 1
+                return a
+        elif kind == K.BITVECTOR_CONCAT and len(args) >= 2:
+            # Exact identity: concat of contiguous descending extracts covering all of one term x == x
+            if all(a.getKind() == K.BITVECTOR_EXTRACT and a.getNumChildren() == 1 for a in args):
+                src = args[0][0]
+                if all(a[0] == src for a in args[1:]):
+                    expected_hi = src.getSort().getBitVectorSize() - 1
+                    ok_full = True
+                    for a in args:
+                        op = a.getOp()
+                        hi, lo = int(op[0].toPythonObj()), int(op[1].toPythonObj())
+                        if hi != expected_hi:
+                            ok_full = False
+                            break
+                        expected_hi = lo - 1
+                    if ok_full and expected_hi == -1:
+                        self._solver_stats['terms_folded'] += 1
+                        return src
+        elif kind == K.BITVECTOR_AND and len(args) == 2:
+            a, b = args
+            if a.isBitVectorValue() and not b.isBitVectorValue():
+                a, b = b, a
+            if b.isBitVectorValue() and a.getKind() == K.ITE:
+                # Exact bitvector algebraic identity: (ite c x y) & mask == ite(c, x & mask, y & mask)
+                # Collapses bitflag lookup tables (e.g. ctype/lexer tables) in O(1) without changing semantics!
+                def _push_and(node, mask, depth=0):
+                    if depth > 256:
+                        return None
+                    if node.isBitVectorValue():
+                        return self.s.simplify(self.s.mkTerm(K.BITVECTOR_AND, node, mask))
+                    if node.getKind() == K.ITE:
+                        l = _push_and(node[1], mask, depth + 1)
+                        if l is None:
+                            return None
+                        r = _push_and(node[2], mask, depth + 1)
+                        if r is None:
+                            return None
+                        if l == r:
+                            return l
+                        return self.t(K.ITE, node[0], l, r)
+                    return None
+                pushed = _push_and(a, b)
+                if pushed is not None:
+                    self._solver_stats['terms_folded'] += 1
+                    return pushed
+        if kind in (K.BITVECTOR_XOR, K.BITVECTOR_ADD, K.BITVECTOR_AND, K.BITVECTOR_OR) and len(args) == 2:
+            # Exact associative-commutative canonicalization for fixed-width QF_BV arithmetic:
+            # bvadd (abelian group mod 2^w), bvxor (abelian group exp 2), bvand/bvor (commutative idempotent monoids).
+            w = args[0].getSort().getBitVectorSize()
+            mask_all = (1 << w) - 1
+            leaves = []
+            stack = [args[1], args[0]]
+            aborted = False
+            while stack:
+                cur = stack.pop()
+                if cur.getKind() == kind and cur.getNumChildren() == 2 and len(leaves) + len(stack) < 64:
+                    stack.append(cur[1])
+                    stack.append(cur[0])
+                else:
+                    leaves.append(cur)
+                    if len(leaves) > 64:
+                        aborted = True
+                        break
+            if not aborted:
+                const_acc = mask_all if kind == K.BITVECTOR_AND else 0
+                has_const = False
+                non_const = []
+                for lf in leaves:
+                    if lf.isBitVectorValue():
+                        v = int(lf.getBitVectorValue(10))
+                        has_const = True
+                        if kind == K.BITVECTOR_XOR:
+                            const_acc ^= v
+                        elif kind == K.BITVECTOR_ADD:
+                            const_acc = (const_acc + v) & mask_all
+                        elif kind == K.BITVECTOR_AND:
+                            const_acc &= v
+                        else:
+                            const_acc |= v
+                    else:
+                        non_const.append(lf)
+                if kind == K.BITVECTOR_AND and has_const and const_acc == 0:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, 0)
+                if kind == K.BITVECTOR_OR and has_const and const_acc == mask_all:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, mask_all)
+                if kind == K.BITVECTOR_XOR:
+                    counts = {}
+                    for x in non_const:
+                        counts[x] = counts.get(x, 0) + 1
+                    non_const = [x for x, c in counts.items() if (c & 1) == 1]
+                elif kind in (K.BITVECTOR_AND, K.BITVECTOR_OR):
+                    non_const = list(dict.fromkeys(non_const))
+                non_const.sort(key=lambda x: x.getId())
+                identity_c = mask_all if kind == K.BITVECTOR_AND else 0
+                if has_const and const_acc != identity_c:
+                    non_const.append(self.s.mkBitVector(w, const_acc))
+                if not non_const:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.s.mkBitVector(w, identity_c)
+                if len(non_const) == 1:
+                    self._solver_stats['terms_folded'] += 1
+                    return non_const[0]
+                if kind == K.BITVECTOR_OR and not (has_const and const_acc != 0):
+                    # Exact bitvector identity: OR of pairwise-disjoint left-shifted zero-extended
+                    # slices (e.g. byte-assembled little-endian/big-endian loads) == BITVECTOR_CONCAT.
+                    slices = []
+                    can_concat = True
+                    for lf in non_const:
+                        sh = 0
+                        inner = lf
+                        if inner.getKind() == K.BITVECTOR_SHL and inner.getNumChildren() == 2 and inner[1].isBitVectorValue():
+                            sh = int(inner[1].getBitVectorValue(10))
+                            inner = inner[0]
+                        if inner.getKind() == K.BITVECTOR_ZERO_EXTEND and inner.getNumChildren() == 1:
+                            src = inner[0]
+                            sw = src.getSort().getBitVectorSize()
+                            if sh >= w:
+                                continue
+                            hi = min(w - 1, sh + sw - 1)
+                            if hi - sh + 1 < sw:
+                                src = self.extract(hi - sh, 0, src)
+                            slices.append((sh, hi, src))
+                        elif inner.getKind() == K.BITVECTOR_CONCAT:
+                            # Decompose non-zero children of a shifted/unshifted concat into bit slices
+                            pos = sh
+                            for ch in reversed(list(inner)):
+                                cw = ch.getSort().getBitVectorSize()
+                                if pos >= w:
+                                    break
+                                if not (ch.isBitVectorValue() and int(ch.getBitVectorValue(10)) == 0):
+                                    hi = min(w - 1, pos + cw - 1)
+                                    csrc = ch if (hi - pos + 1 == cw) else self.extract(hi - pos, 0, ch)
+                                    slices.append((pos, hi, csrc))
+                                pos += cw
+                        else:
+                            can_concat = False
+                            break
+                    if can_concat and slices:
+                        slices.sort(key=lambda it: it[0])
+                        disjoint = all(slices[i][1] < slices[i + 1][0] for i in range(len(slices) - 1))
+                        if disjoint:
+                            parts = []
+                            cur = 0
+                            for lo, hi, src in slices:
+                                if lo > cur:
+                                    parts.append(self.s.mkBitVector(lo - cur, 0))
+                                if src.getKind() == K.BITVECTOR_CONCAT:
+                                    # src children are big-endian (MSB first); reverse to append LSB-first
+                                    for ch in reversed(list(src)):
+                                        parts.append(ch)
+                                else:
+                                    parts.append(src)
+                                cur = hi + 1
+                            if cur < w:
+                                parts.append(self.s.mkBitVector(w - cur, 0))
+                            parts.reverse()  # cvc5 concat is MSB-first
+                            self._solver_stats['terms_folded'] += 1
+                            return parts[0] if len(parts) == 1 else self.t(K.BITVECTOR_CONCAT, *parts)
+                acc = non_const[0]
+                for nxt in non_const[1:]:
+                    acc = self._mk_raw(kind, acc, nxt)
+                return acc
         elif kind == K.AND:
             flat = []
             seen = set()
@@ -178,10 +409,23 @@ class Engine:
             if args[0] == args[1]:
                 self._solver_stats['terms_folded'] += 1
                 return self.true
+            if args[0].isBitVectorValue() and args[1].isBitVectorValue():
+                self._solver_stats['terms_folded'] += 1
+                return self.true if args[0] == args[1] else self.false
+            if args[0].getId() > args[1].getId():
+                args = (args[1], args[0])
         elif kind == K.DISTINCT and len(args) == 2:
             if args[0] == args[1]:
                 self._solver_stats['terms_folded'] += 1
                 return self.false
+            if args[0].isBitVectorValue() and args[1].isBitVectorValue():
+                self._solver_stats['terms_folded'] += 1
+                return self.false if args[0] == args[1] else self.true
+            if args[0].getId() > args[1].getId():
+                args = (args[1], args[0])
+        return self._mk_raw(kind, *args)
+
+    def _mk_raw(self, kind, *args):
         key = (kind, args)
         cached = self._term_cache.get(key)
         if cached is not None:
@@ -192,6 +436,43 @@ class Engine:
             self._term_cache[key] = term
         self._solver_stats['terms_created'] += 1
         return term
+
+    def extract(self, hi, lo, term):
+        w = term.getSort().getBitVectorSize()
+        if lo == 0 and hi == w - 1:
+            self._solver_stats['terms_folded'] += 1
+            return term
+        if term.isBitVectorValue():
+            self._solver_stats['terms_folded'] += 1
+            v = int(term.getBitVectorValue(10))
+            return self.s.mkBitVector(hi - lo + 1, (v >> lo) & ((1 << (hi - lo + 1)) - 1))
+        k = term.getKind()
+        if k == K.BITVECTOR_LSHR and term.getNumChildren() == 2 and term[1].isBitVectorValue():
+            sh = int(term[1].getBitVectorValue(10))
+            if 0 <= sh and hi + sh < w:
+                self._solver_stats['terms_folded'] += 1
+                return self.extract(hi + sh, lo + sh, term[0])
+        if k == K.BITVECTOR_EXTRACT and term.getNumChildren() == 1:
+            op = term.getOp()
+            l2 = int(op[1].toPythonObj())
+            self._solver_stats['terms_folded'] += 1
+            return self.extract(hi + l2, lo + l2, term[0])
+        if k in (K.BITVECTOR_ZERO_EXTEND, K.BITVECTOR_SIGN_EXTEND) and term.getNumChildren() == 1:
+            inner = term[0]
+            iw = inner.getSort().getBitVectorSize()
+            if hi < iw:
+                self._solver_stats['terms_folded'] += 1
+                return self.extract(hi, lo, inner)
+        if k == K.BITVECTOR_CONCAT:
+            bit_hi = w - 1
+            for ch in term:
+                cw = ch.getSort().getBitVectorSize()
+                bit_lo = bit_hi - cw + 1
+                if bit_lo <= lo and hi <= bit_hi:
+                    self._solver_stats['terms_folded'] += 1
+                    return self.extract(hi - bit_lo, lo - bit_lo, ch)
+                bit_hi = bit_lo - 1
+        return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, hi, lo), term)
 
     def conjunction(self, xs):
         return self.true if not xs else xs[0] if len(xs) == 1 else self.t(K.AND, *xs)
@@ -260,7 +541,7 @@ class Engine:
     def instruction(self, op, env):
         """Return (SSA value, definedness). Only explicitly supported syntax passes."""
         # Strip metadata, not semantic instruction flags.
-        op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof|unpredictable|invariant\.load|nosanitize|captures)\s*!\d+', '', op).strip()
         if '!' in op: raise Unsupported('unsupported instruction metadata: '+op)
         try:
             from .integer_ir import extended
@@ -316,23 +597,41 @@ class Engine:
             # Sound per LLVM LangRef: freeze is identity on any non-poison/non-undef value;
             # visit() enforces ops_np == true before freeze (never guesses a frozen poison value).
             return self.const(m.group(1), m.group(2), env), self.true
-        m = re.fullmatch(r'(zext|sext|trunc) (i\d+) (.+) to (i\d+)', op)
+        m = re.fullmatch(r'(zext|sext|trunc)((?: (?:nuw|nsw|nneg))*) (i\d+) (.+) to (i\d+)', op)
         if m:
-            name, ty, av, dest = m.groups(); a = self.const(ty, av, env); width = int(dest[1:]); old = int(ty[1:])
+            name, flags, ty, av, dest = m.groups(); a = self.const(ty, av, env); width = int(dest[1:]); old = int(ty[1:])
             if ty == 'i1' and name in ['zext', 'sext'] and width > 1:
                 return self.t(K.ITE, a, self.s.mkBitVector(width, 1 if name == 'zext' else (1 << width)-1), self.s.mkBitVector(width, 0)), self.true
             if name == 'trunc' and old > width:
-                low = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, width-1, 0), a)
-                return (self.t(K.EQUAL, low, self.s.mkBitVector(1, 1)) if width == 1 else low), self.true
+                low = self.extract(width-1, 0, a)
+                res = self.t(K.EQUAL, low, self.s.mkBitVector(1, 1)) if width == 1 else low
+                ok = self.true
+                if 'nuw' in flags:
+                    hi = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, old-1, width), a)
+                    ok = self.t(K.AND, ok, self.t(K.EQUAL, hi, self.s.mkBitVector(old - width, 0)))
+                if 'nsw' in flags:
+                    sext_back = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_SIGN_EXTEND, old - width), low)
+                    ok = self.t(K.AND, ok, self.t(K.EQUAL, sext_back, a))
+                return res, ok
             if name in ['zext', 'sext'] and old < width:
-                return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND if name == 'zext' else K.BITVECTOR_SIGN_EXTEND, width-old), a), self.true
+                ok = self.true
+                if name == 'zext' and 'nneg' in flags:
+                    ok = self.t(K.BITVECTOR_SGE, a, self.s.mkBitVector(old, 0))
+                return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND if name == 'zext' else K.BITVECTOR_SIGN_EXTEND, width-old), a), ok
             raise Unsupported('invalid cast ' + op)
         m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double) ([^,]+), \2 (.+)', op)
         if m:
             cond, ty, av, bv = m.groups()
             c_term = self.const('i1', cond, env)
-            a_term = self.const(ty, av, env)
-            b_term = self.const(ty, bv, env)
+            def _sel_arm(tok):
+                t = tok.strip()
+                if t in ('undef', 'poison'):
+                    if ty == 'i1': return self.false
+                    if ty == 'double': return self.fp(self.s.mkBitVector(64, 0))
+                    return self.s.mkBitVector(int(ty[1:]), 0)
+                return self.const(ty, t, env)
+            a_term = _sel_arm(av)
+            b_term = _sel_arm(bv)
             if ty == 'double' and a_term in self._fp_bits and b_term in self._fp_bits:
                 return self.fp(self.t(K.ITE, c_term, self._fp_bits[a_term], self._fp_bits[b_term])), self.true
             return self.t(K.ITE, c_term, a_term, b_term), self.true
@@ -376,7 +675,7 @@ class Engine:
         # Scalar integer min/max: LLVM LangRef, llvm.{s,u}{min,max}.
         # All producers accepted here are non-poison; poison/undef and flags
         # requiring poison propagation remain rejected by the existing grammar.
-        m = re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:8|16|32|64)) @llvm\.(smin|smax|umin|umax)\.\1\(\1 ([^,]+), \1 ([^)]+)\)(?: #[0-9]+)?', op)
+        m = re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:8|16|32|64|128)) @llvm\.(smin|smax|umin|umax)\.\1\(\1 (?:noundef )?([^,]+), \1 (?:noundef )?([^)]+)\)(?: #[0-9]+)?', op)
         if m:
             ty, name, av, bv = m.groups()
             a, b = self.const(ty, av, env), self.const(ty, bv, env)
@@ -387,15 +686,26 @@ class Engine:
         if m:
             ty, name, args = m.groups(); width = int(ty[1:]); vals = []
             for arg in split_args(args):
-                am = re.fullmatch(r'(i\d+) (.+)', arg)
+                am = re.fullmatch(r'(i\d+) (?:noundef )?(.+)', arg)
                 if not am or am.group(1) != ty: raise Unsupported('intrinsic argument ' + arg)
                 vals.append(self.const(ty, am.group(2), env))
             if name == 'bswap' and len(vals) == 1 and width % 16 == 0:
                 chunks = [self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, i+7, i), vals[0]) for i in range(0, width, 8)]
                 return self.t(K.BITVECTOR_CONCAT, *chunks), self.true
-            if name in ['fshl', 'fshr'] and len(vals) == 3 and vals[0] == vals[1] and vals[2].isBitVectorValue():
-                amount = int(vals[2].getBitVectorValue(10)) % width
-                return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ROTATE_LEFT if name == 'fshl' else K.BITVECTOR_ROTATE_RIGHT, amount), vals[0]), self.true
+            if name in ['fshl', 'fshr'] and len(vals) == 3:
+                if vals[0] == vals[1] and vals[2].isBitVectorValue():
+                    amount = int(vals[2].getBitVectorValue(10)) % width
+                    return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ROTATE_LEFT if name == 'fshl' else K.BITVECTOR_ROTATE_RIGHT, amount), vals[0]), self.true
+                # General funnel shift per LLVM LangRef: concat(a, b) shifted by (c % width)
+                cat = self.t(K.BITVECTOR_CONCAT, vals[0], vals[1])
+                sh = self.t(K.BITVECTOR_UREM, vals[2], self.s.mkBitVector(width, width))
+                sh2 = self.s.mkTerm(self.s.mkOp(K.BITVECTOR_ZERO_EXTEND, width), sh)
+                if name == 'fshl':
+                    shifted = self.t(K.BITVECTOR_SHL, cat, sh2)
+                    return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, 2 * width - 1, width), shifted), self.true
+                else:
+                    shifted = self.t(K.BITVECTOR_LSHR, cat, sh2)
+                    return self.s.mkTerm(self.s.mkOp(K.BITVECTOR_EXTRACT, width - 1, 0), shifted), self.true
             raise Unsupported('unsupported intrinsic form ' + op)
         raise Unsupported('unsupported instruction: ' + op)
 
@@ -410,7 +720,7 @@ class Engine:
         return None
 
     def parse_parameter(self,arg):
-        am = re.fullmatch(r'(i\d+|double)\s+(?:(?:noundef|signext|zeroext|returned)\s+)*(%[-\w.$]+)', arg)
+        am = re.fullmatch(r'(i\d+|double)\s+(?:(?:noundef|signext|zeroext|returned|inreg|range\([^)]*\))\s+)*(%[-\w.$]+)', arg)
         if not am:raise Unsupported('argument ' + arg)
         return am.groups()
 
@@ -422,6 +732,9 @@ class Engine:
         if '__np__' in state:
             copied['__np__'] = dict(state['__np__'])
         return copied
+
+    def _force_np(self, np_term, context='use of uninitialized/poison value'):
+        return np_term
 
     def _operand_np(self, text, state):
         np_map = state.get('__np__')
@@ -435,8 +748,10 @@ class Engine:
         return self.conjunction(guards) if guards else self.true
 
     def _is_deferrable_poison_op(self, op):
-        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof|unpredictable|invariant\.load|nosanitize|captures)\s*!\d+', '', op).strip()
         if re.fullmatch(r'(?:add|sub|mul|shl|lshr|ashr|or) (?:(?:nuw|nsw|exact|disjoint) )+i\d+ [^,]+, .+', clean):
+            return True
+        if re.fullmatch(r'(?:shl|lshr|ashr) i\d+ [^,]+, .+', clean):
             return True
         if re.fullmatch(r'trunc (?:(?:nuw|nsw) )+i\d+ .+ to i\d+', clean):
             return True
@@ -444,13 +759,15 @@ class Engine:
             return True
         if re.fullmatch(r'icmp samesign (?:eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) i\d+ [^,]+, .+', clean):
             return True
-        if re.fullmatch(r'(?:tail )?call (?:noundef )?i(?:8|16|32|64) @llvm\.(?:ctlz|cttz|abs)\.i(?:8|16|32|64)\([^)]*, i1 true\)(?: #\d+)?', clean):
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?i(?:8|16|32|64|128) @llvm\.(?:ctlz|cttz|abs)\.i(?:8|16|32|64|128)\([^)]*, i1 true\)(?: #\d+)?', clean):
             return True
         return False
 
     def _is_pure_poison_propagator(self, op):
-        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef)\s*!\d+', '', op).strip()
-        if re.fullmatch(r'(?:add|sub|mul|and|or|xor|shl|lshr|ashr) i\d+ [^,]+, .+', clean):
+        clean = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof|unpredictable|invariant\.load|nosanitize|captures)\s*!\d+', '', op).strip()
+        if re.fullmatch(r'freeze (?:i\d+|double|ptr) .+', clean):
+            return True
+        if re.fullmatch(r'(?:add|sub|mul|and|or|xor) i\d+ [^,]+, .+', clean):
             return True
         if re.fullmatch(r'(?:icmp|fcmp) \w+ (?:i\d+|double) [^,]+, .+', clean):
             return True
@@ -458,7 +775,7 @@ class Engine:
             return True
         if re.fullmatch(r'(?:fneg|fadd|fsub|fmul|fdiv|sitofp|uitofp|bitcast) .+', clean):
             return True
-        if re.fullmatch(r'(?:tail )?call (?:noundef )?(?:i\d+|double) @llvm\.(?:fabs|minnum|maxnum|fmuladd|smin|smax|umin|umax|bswap|fshl|fshr|ctpop|scmp|ucmp)\..+', clean):
+        if re.fullmatch(r'(?:tail )?call (?:noundef )?(?:i\d+|double) @llvm\.(?:fabs|minnum|maxnum|fmuladd|smin|smax|umin|umax|bswap|fshl|fshr|ctpop|scmp|ucmp|uadd\.sat|usub\.sat|sadd\.sat|ssub\.sat|expect)\..+', clean):
             return True
         return False
 
@@ -484,6 +801,13 @@ class Engine:
         if types != self.input_types: raise Unsupported('input signature mismatch')
         env = self.initial_state(env)
         env.setdefault('__np__', {})
+        self._side_smt_prune_queries = 0
+        pre_prune = self.precondition('all')
+        pushed_pre = False
+        if pre_prune != self.true:
+            self.s.push()
+            self.s.assertFormula(pre_prune)
+            pushed_pre = True
         entry = str(max(numeric, default=-1) + 1); blocks = {}; current = entry
         for raw in self.body_lines(match.group(2)):
             line = raw.split(';')[0].strip()
@@ -495,16 +819,16 @@ class Engine:
             else: blocks.setdefault(current, []).append(line)
         returns = []; steps = [0]
 
-        def visit(label, predecessor, state, path, defined, history):
+        def visit(label, predecessor, state, path, defined, history, branched=False):
             if path == self.false or self.s.simplify(path) == self.false:
                 self._solver_stats['branches_pruned'] += 1
                 return
-            if len(history) >= 3 and (steps[0] % 3 == 0) and self._is_path_smt_unsat(path):
+            if branched and self._is_path_smt_unsat(path):
                 self._solver_stats['branches_pruned'] += 1
                 self._solver_stats['smt_branches_pruned'] += 1
                 return
             steps[0] += 1
-            if steps[0] > 10000: raise Unsupported('path budget exceeded')
+            if steps[0] > 30000: raise Unsupported('path budget exceeded')
             if history.count(label) > self.loop_bound:
                 if not self.loop_bound: raise Unsupported('cyclic CFG requires an invariant')
                 self.cutoffs.append(path)
@@ -558,34 +882,35 @@ class Engine:
                         # integers/booleans only, although inputs may be IEEE f64.
                         m = re.fullmatch(r'ret (i\d+) (.+)', line)
                         if not m or pos != len(instructions)-1: raise Unsupported('return syntax')
-                        ret_np = self._operand_np(m.group(2), state)
+                        ret_np = self._force_np(self._operand_np(m.group(2), state), 'return of uninitialized/poison value')
                         returns.append((path, self.t(K.AND,defined,ret_np,self.return_obligation(state)), self.returned(self.const(m.group(1), m.group(2), state), state)))
                         return
-                    m = re.fullmatch(r'br label %([-\w.$]+)', line)
+                    m = re.fullmatch(r'br label %([-\w.$]+)(?:, !.*)?', line)
                     if m:
                         if pos != len(instructions)-1: raise Unsupported('branch not terminator')
                         visit(m.group(1), label, state, path, defined, history); return
                     m = re.fullmatch(r'br i1 ([^,]+), label %([-\w.$]+), label %([-\w.$]+)(?:, !.*)?', line)
                     if m:
                         if pos != len(instructions)-1: raise Unsupported('branch not terminator')
-                        cond_np = self._operand_np(m.group(1), state)
+                        cond_np = self._force_np(self._operand_np(m.group(1), state), 'branch on uninitialized/poison value')
                         br_def = self.t(K.AND, defined, cond_np)
                         condition = self.const('i1', m.group(1), state)
-                        visit(m.group(2), label, state, self.t(K.AND, path, condition), br_def, history)
-                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), br_def, history)
+                        visit(m.group(2), label, state, self.t(K.AND, path, condition), br_def, history, branched=True)
+                        visit(m.group(3), label, state, self.t(K.AND, path, self.t(K.NOT, condition)), br_def, history, branched=True)
                         return
                     self._last_invoke_ok = self.true
                     successors=self.terminator(line,state)
                     if successors is not None:
                         if pos != len(instructions)-1:raise Unsupported('branch not terminator')
-                        term_np = self._operand_np(line, state)
+                        term_np = self._force_np(self._operand_np(line, state), 'terminator on uninitialized/poison value')
                         next_def = self.t(K.AND, defined, term_np, self._last_invoke_ok)
                         for destination,condition in successors:
-                            visit(destination,label,state,self.t(K.AND,path,condition),next_def,history)
+                            visit(destination,label,state,self.t(K.AND,path,condition),next_def,history,branched=(condition != self.true))
                         return
+                    self._statement_handled_np = False
                     obligation=self.statement(line,state)
                     if obligation is not None:
-                        stmt_np = self._operand_np(line, state)
+                        stmt_np = self.true if self._statement_handled_np else self._force_np(self._operand_np(line, state), 'statement using uninitialized/poison value')
                         defined=self.t(K.AND,defined,stmt_np,obligation);continue
                     m = re.fullmatch(r'(%[-\w.$]+) = (.+)', line)
                     if not m: raise Unsupported('instruction syntax: ' + line)
@@ -601,12 +926,30 @@ class Engine:
                         for pred in {p for _,p in incoming}:
                             if len({v.strip() for v,p in incoming if p==pred})!=1:raise Unsupported('conflicting phi predecessor values')
                         sel_tok = selected[0].strip()
-                        state[symbol] = self.const(pm.group(1), sel_tok, old_state)
-                        sel_np = old_state.get('__np__', {}).get(sel_tok, self.true)
-                        if sel_np != self.true:
-                            state.setdefault('__np__', {})[symbol] = sel_np
+                        if sel_tok in ('undef', 'poison'):
+                            # Sound deferred undef/poison tracking (e.g. inactive Rust Option/enum niche fields):
+                            # mark non-poison predicate = false so any branch, dereference, or observable return fails closed,
+                            # while dead niche fields stored to local stack slots and never read remain sound.
+                            phi_ty = pm.group(1)
+                            if phi_ty == 'ptr':
+                                if hasattr(self, '_undef_pointer'):
+                                    state[symbol] = self._undef_pointer(sel_tok)
+                                else:
+                                    raise Unsupported(sel_tok + ' ptr operand')
+                            elif phi_ty == 'i1':
+                                state[symbol] = self.false
+                            elif phi_ty == 'double':
+                                state[symbol] = self.fp(self.s.mkBitVector(64, 0))
+                            else:
+                                state[symbol] = self.s.mkBitVector(int(phi_ty[1:]), 0)
+                            state.setdefault('__np__', {})[symbol] = self.false
                         else:
-                            state.get('__np__', {}).pop(symbol, None)
+                            state[symbol] = self.const(pm.group(1), sel_tok, old_state)
+                            sel_np = old_state.get('__np__', {}).get(sel_tok, self.true)
+                            if sel_np != self.true:
+                                state.setdefault('__np__', {})[symbol] = sel_np
+                            else:
+                                state.get('__np__', {}).pop(symbol, None)
                         if '__ptr_int_syms__' in state:
                             if sel_tok in old_state.get('__ptr_int_syms__', {}):
                                 state['__ptr_int_syms__'][symbol] = old_state['__ptr_int_syms__'][sel_tok]
@@ -614,20 +957,21 @@ class Engine:
                                 state['__ptr_int_syms__'].pop(symbol, None)
                     else:
                         self._last_ptr_provenance = None
+                        self._last_load_np = None
                         value, ok = self.instruction(op, state); state[symbol] = value
                         if '__ptr_int_syms__' in state:
                             if self._last_ptr_provenance is not None:
                                 state['__ptr_int_syms__'][symbol] = self._last_ptr_provenance
                             else:
                                 state['__ptr_int_syms__'].pop(symbol, None)
-                        clean_op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof)\s*!\d+', '', op).strip()
+                        clean_op = re.sub(r',\s*!(?:tbaa|alias\.scope|noalias|nontemporal|llvm\.access\.group|dbg|noundef|prof|unpredictable|invariant\.load|nosanitize|captures)\s*!\d+', '', op).strip()
                         sel_m = re.fullmatch(r'select i1 ([^,]+), (i\d+|double|ptr) ([^,]+), \2 (.+)', clean_op)
                         if sel_m:
                             c_tok, _, a_tok, b_tok = sel_m.groups()
                             np_map = state.get('__np__', {})
-                            c_np = np_map.get(c_tok.strip(), self.true)
-                            a_np = np_map.get(a_tok.strip(), self.true)
-                            b_np = np_map.get(b_tok.strip(), self.true)
+                            c_np = self.false if c_tok.strip() in ('undef', 'poison') else np_map.get(c_tok.strip(), self.true)
+                            a_np = self.false if a_tok.strip() in ('undef', 'poison') else np_map.get(a_tok.strip(), self.true)
+                            b_np = self.false if b_tok.strip() in ('undef', 'poison') else np_map.get(b_tok.strip(), self.true)
                             if c_np == self.true and a_np == self.true and b_np == self.true:
                                 np_map.pop(symbol, None)
                             else:
@@ -638,6 +982,13 @@ class Engine:
                                 else:
                                     state.setdefault('__np__', {})[symbol] = res_np
                             defined = self.t(K.AND, defined, ok)
+                        elif self._last_load_np is not None:
+                            ops_np = self._force_np(self._operand_np(op, state), 'load address from uninitialized/poison value')
+                            if self._last_load_np == self.true:
+                                state.get('__np__', {}).pop(symbol, None)
+                            else:
+                                state.setdefault('__np__', {})[symbol] = self._last_load_np
+                            defined = self.t(K.AND, defined, ops_np, ok)
                         elif self._is_deferrable_poison_op(op):
                             ops_np = self._operand_np(op, state)
                             res_np = self.t(K.AND, ops_np, ok)
@@ -653,7 +1004,7 @@ class Engine:
                                 state.setdefault('__np__', {})[symbol] = ops_np
                             defined = self.t(K.AND, defined, ok)
                         else:
-                            ops_np = self._operand_np(op, state)
+                            ops_np = self._force_np(self._operand_np(op, state), 'observation of uninitialized/poison value')
                             state.get('__np__', {}).pop(symbol, None)
                             defined = self.t(K.AND, defined, ops_np, ok)
                 raise Unsupported('missing terminator')
@@ -667,12 +1018,46 @@ class Engine:
             # destroyed. Letting cyclic GC choose their destruction order can
             # crash the cvc5 Python extension.
             visit = None
+            if pushed_pre:
+                try:
+                    self.s.pop()
+                except Exception:
+                    pass
         if not returns:
             if self.cutoffs:
                 raise Unsupported('loop_bound_cutoff: no terminating path within loop bound')
             raise Unsupported('no returns')
-        output = returns[-1][2]
-        for path, _, value in reversed(returns[:-1]): output = self.t(K.ITE, path, value, output)
+        # Exact value-grouped path merging: completed paths are pairwise disjoint and exhaustive
+        # on all safe inputs (verified by memory-safety.smt2). Grouping identical AST values and
+        # placing the most-frequent value as the default else-branch collapses redundant ITE chains.
+        def _merge_values(items):
+            groups = {}
+            for path, val in items:
+                groups.setdefault(val, []).append(path)
+            if len(groups) == 1:
+                return next(iter(groups))
+            ordered = sorted(groups.items(), key=lambda kv: len(kv[1]))
+            out_v = ordered[-1][0]
+            for val, paths in reversed(ordered[:-1]):
+                out_v = self.t(K.ITE, self.disjunction(paths), val, out_v)
+            return out_v
+
+        # Component-wise path merge for BITVECTOR_CONCAT outputs (mathematically equivalent by
+        # distributivity of concat over ite): unmodified bytes collapse via _merge_values.
+        if len(returns) > 1 and all(v.getKind() == K.BITVECTOR_CONCAT for _, _, v in returns):
+            arities = {v.getNumChildren() for _, _, v in returns}
+            if len(arities) == 1:
+                n_parts = next(iter(arities))
+                part_sorts = [returns[0][2][j].getSort() for j in range(n_parts)]
+                if all(all(v[j].getSort() == part_sorts[j] for _, _, v in returns) for j in range(n_parts)):
+                    merged_parts = [_merge_values([(path, value[j]) for path, _, value in returns]) for j in range(n_parts)]
+                    output = self.t(K.BITVECTOR_CONCAT, *merged_parts)
+                else:
+                    output = _merge_values([(path, value) for path, _, value in returns])
+            else:
+                output = _merge_values([(path, value) for path, _, value in returns])
+        else:
+            output = _merge_values([(path, value) for path, _, value in returns])
         defined = self.disjunction([self.t(K.AND, path, ok) for path, ok, _ in returns])
         return output, defined, {'paths': len(returns), 'blocks': len(blocks), 'body_sha256': hashlib.sha256(match.group(0).encode()).hexdigest()}
 
@@ -697,6 +1082,10 @@ class Engine:
     def dump_query(self, query, path):
         lines = ['; Generated from compiled LLVM IR. Scope and provenance in results.json.', '(set-logic ALL)', '(set-option :produce-models true)']
         lines += [f'(declare-fun {x} () {x.getSort()})' for x in self.inputs]
+        for tbl, _ in getattr(self, '_const_table_decls', []):
+            lines.append(f'(declare-fun {tbl} () {tbl.getSort()})')
+        for ax in getattr(self, '_const_table_axioms', []):
+            lines.append(f'(assert {ax})')
         lines += [f'(assert {query})', '(check-sat)']
         path.write_text('\n'.join(lines) + '\n')
 

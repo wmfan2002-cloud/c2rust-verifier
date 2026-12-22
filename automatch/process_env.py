@@ -5,4 +5,6 @@ def register(name):
     if name:
         SECRET_NAMES.add(name)
 def native_environment():
-    return {k:v for k,v in os.environ.items() if k not in SECRET_NAMES}
+    env = {k:v for k,v in os.environ.items() if k not in SECRET_NAMES}
+    env['LC_ALL'] = 'C'
+    return env

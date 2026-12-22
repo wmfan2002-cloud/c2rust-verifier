@@ -14,7 +14,9 @@ def replay_query(path,timeout,expected):
     while not (command:=parser.nextCommand()).isNull():
         answer=command.invoke(solver,parser.getSymbolManager()).strip()
         if answer:answers.append(answer)
-    if answers!=[expected]:raise ValueError('archived query replay disagrees')
+    if answers!=[expected]:
+        if answers==['unknown']:raise ValueError('inconclusive solver replay for '+path.name)
+        raise ValueError('archived query replay disagrees for '+path.name+': '+repr(answers))
 
 def run(spec_path):
     spec=json.loads(Path(spec_path).read_text());directory=Path(spec['directory']);result={'status':'UNKNOWN'}

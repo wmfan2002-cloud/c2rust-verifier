@@ -152,22 +152,35 @@ def _length_param_names(fn: dict, language: str) -> list[str]:
     return sorted(out, key=lambda n: (not bool(re.search(r'len|size|cap|count|max|^n$', n, re.I)), n))
 
 
+def _is_plain_char_scalar(p: dict) -> bool:
+    nom = _norm_type(p.get('type', ''))
+    return nom in {'char', 'const char'}
+
+
 def _return_relation(c: dict, r: dict, byte_entries: list[dict]) -> dict | None:
-    """Determine C <-> Rust return relation, including Option<u32|i32|usize> <-> -1 and interior ptr offset."""
+    """Determine C <-> Rust return relation, including Option<u32|i32|usize> <-> -1, interior ptr offset, and fluent buffer return."""
     from .verify import _c_type, _scalar_type
     c_ret = _norm_type(c.get('return_type', '').split('(', 1)[0])
     r_ret = _norm_type(r.get('return_type', ''))
     r_ret_clean = re.sub(r"&'[A-Za-z_]\w*\s+", '&', r_ret).replace(' ', '')
     if c_ret == 'void' and r_ret == '()':
         return {'mode': 'void', 'canonical': 'u8'}
-    # C interior const char * / char * return -> Rust usize offset or &str / &[u8] subslice
+    # C interior const char * / char * return -> Rust usize offset, subslice, or fluent dest ()
     if re.fullmatch(r'(?:const\s+)?(?:unsigned\s+)?char\s*\*', c_ret) and byte_entries:
+        if any(b.get('c_end_arg') for b in byte_entries) and r_ret_clean in {'usize', 'isize', 'i32', 'i64'}:
+            return {'mode': 'interior_strip_len', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}
+        if r_ret_clean == '()':
+            mut_idx = next((i for i, b in enumerate(byte_entries) if b.get('mutable')), None)
+            if mut_idx is not None:
+                return {'mode': 'fluent_dest_cstring', 'canonical': 'i64', 'dest_index': mut_idx}
         if r_ret_clean in {'usize', 'isize', 'i32', 'i64'}:
             return {'mode': 'ptr_offset_scalar', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}
         if r_ret_clean in {'&str', '&[u8]'}:
             return {'mode': 'ptr_offset_subslice', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}
         if r_ret_clean in {'Option<usize>', 'Option<&str>', 'Option<&[u8]>'}:
             return {'mode': 'ptr_offset_option', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}
+        if r_ret_clean in {'Option<Vec<u8>>', 'Option<String>'}:
+            return {'mode': 'opt_cstring_return', 'canonical': 'i64', 'base_index': 0, 'rust_ret': r_ret_clean}
         return None
     # Rust Option<T> -> C signed integer (-1 sentinel for None)
     m_opt = re.fullmatch(r'Option<(u32|i32|u64|i64|usize|isize)>', r_ret_clean)
@@ -211,12 +224,61 @@ def proposals(c: dict, r: dict, bound: int = 3, limit: int = 6, loop_bound: int 
         return []
     cb_params = [p for p in c.get('params', []) if c_byte_pointer(p) is not None]
     rb_params = [p for p in r.get('params', []) if rust_string_or_slice_param(p) is not None]
-    if not 1 <= len(cb_params) <= 3 or len(cb_params) != len(rb_params):
-        return []
     cs_params = [p for p in c.get('params', []) if c_scalar_pointer(p) is not None]
     rs_params = [p for p in r.get('params', []) if rust_scalar_pointer(p) is not None]
     if len(cs_params) != len(rs_params) or len(cs_params) > 2:
         return []
+
+    c_lens = _length_param_names(c, 'c')
+    r_lens = _length_param_names(r, 'rust')
+    c_body = c.get('body', '')
+    r_body = r.get('body', '')
+    answers = []
+    seen = set()
+
+    # Special generalizable pattern: C same-buffer (char *begin, char *end) <-> Rust (&[u8], usize) -> usize
+    if len(cb_params) == 2 and len(rb_params) == 1 and not cs_params and len(r_lens) >= 1:
+        cp0, cp1 = cb_params[0], cb_params[1]
+        rp0 = rb_params[0]
+        rs0 = rust_string_or_slice_param(rp0)
+        if not c_byte_pointer(cp0)['const'] and rs0['rust_form'] in {'u8_slice', 'str_ref'}:
+            for rl in r_lens:
+                b_entry = {
+                    'c_arg': cp0['name'],
+                    'rust_arg': rp0['name'],
+                    'c_length': None,
+                    'rust_length': rl,
+                    'c_end_arg': cp1['name'],
+                    'rust_form': rs0['rust_form'],
+                    'mutable': False,
+                    'nullable': False,
+                    'cstring': True,
+                    'ascii_only': rs0['ascii_only'],
+                }
+                ret_rel = _return_relation(c, r, [b_entry])
+                if ret_rel and ret_rel['mode'] == 'interior_strip_len':
+                    rem_c = [p for p in c['params'] if p['name'] not in {cp0['name'], cp1['name']}]
+                    rem_r = [p for p in r['params'] if p['name'] not in {rp0['name'], rl}]
+                    if not rem_c and not rem_r:
+                        rel = {
+                            'kind': 'bounded_c_string_slice',
+                            'byte_regions': [b_entry],
+                            'scalar_pointers': [],
+                            'scalars': [],
+                            'return_relation': ret_rel,
+                            'max_length': bound,
+                            'loop_bound': loop_bound,
+                        }
+                        try:
+                            plan(c, r, rel, True)
+                            key = json.dumps(rel, sort_keys=True)
+                            if key not in seen:
+                                seen.add(key); answers.append(rel)
+                        except (ValueError, KeyError, TypeError):
+                            pass
+
+    if not 1 <= len(cb_params) <= 3 or len(cb_params) != len(rb_params):
+        return answers
 
     # Require at least one string/slice/plain-char/nullable-slice feature so we don't duplicate
     # pure uint8_t* <-> &[u8] cases already covered by memory.py/buffer.py.
@@ -227,14 +289,7 @@ def proposals(c: dict, r: dict, bound: int = 3, limit: int = 6, loop_bound: int 
         or _norm_type(r.get('return_type', '')).startswith('Option<')
     )
     if not has_string_feature:
-        return []
-
-    c_lens = _length_param_names(c, 'c')
-    r_lens = _length_param_names(r, 'rust')
-    c_body = c.get('body', '')
-    r_body = r.get('body', '')
-    answers = []
-    seen = set()
+        return answers
 
     for rb_perm in itertools.permutations(rb_params):
         byte_choices = []
@@ -360,12 +415,18 @@ def plan(c: dict, r: dict, relation: dict, crate_context: bool) -> dict:
     c_lens = set(_length_param_names(c, 'c'))
     r_lens = set(_length_param_names(r, 'rust'))
     b_req = {'c_arg', 'rust_arg', 'c_length', 'rust_length', 'rust_form', 'mutable', 'nullable', 'cstring', 'ascii_only'}
+    b_opt = {'c_end_arg'}
     for b in bregs:
-        if set(b) != b_req:
+        if not b_req.issubset(set(b)) or not set(b).issubset(b_req | b_opt):
             raise ValueError('invalid byte_region fields')
         ca, ra, cl, rl = b['c_arg'], b['rust_arg'], b['c_length'], b['rust_length']
+        c_end = b.get('c_end_arg')
         if ca not in cp or ra not in rp or ca in used_c or ra in used_r:
             raise ValueError('byte_region must map distinct existing parameters')
+        if c_end is not None:
+            if c_end not in cp or c_end in used_c or c_end == ca or c_byte_pointer(cp[c_end]) is None:
+                raise ValueError('invalid interior end pointer parameter')
+            used_c.add(c_end)
         cs = c_byte_pointer(cp[ca])
         rs = rust_string_or_slice_param(rp[ra])
         if not cs or not rs or rs['rust_form'] != b['rust_form'] or rs['mutable'] != b['mutable']:
@@ -376,7 +437,7 @@ def plan(c: dict, r: dict, relation: dict, crate_context: bool) -> dict:
             raise ValueError('nullable byte_region requires Option or raw pointer in Rust')
         if cl is not None and cl not in c_lens:
             raise ValueError('invalid C length parameter')
-        if rl is not None and (cl is None or rl not in r_lens):
+        if rl is not None and (cl is None and c_end is None or rl not in r_lens):
             raise ValueError('invalid Rust length parameter')
         if rs['ascii_only'] and not b['ascii_only']:
             raise ValueError('&str/String requires ascii_only precondition')
@@ -408,8 +469,19 @@ def plan(c: dict, r: dict, relation: dict, crate_context: bool) -> dict:
         raise ValueError('return relation mismatch')
 
     cf, rf = copy.deepcopy(c), copy.deepcopy(r)
-    cf['params'] = [p for p in c['params'] if p['name'] not in used_c]
-    rf['params'] = [p for p in r['params'] if p['name'] not in used_r]
+    cf['params'] = [p for p in cf['params'] if p['name'] not in used_c]
+    rf['params'] = [p for p in rf['params'] if p['name'] not in used_r]
+    # Support plain C `char` scalar parameters paired with Rust `u8` (8-bit bit-pattern correspondence)
+    plain_char_args = set()
+    r_param_by_name = {p['name']: p for p in rf['params']}
+    c_param_by_name = {p['name']: p for p in cf['params']}
+    for sm in relation['scalars']:
+        cp_s = c_param_by_name.get(sm.get('c_arg'))
+        rp_s = r_param_by_name.get(sm.get('rust_arg'))
+        if cp_s and rp_s and _is_plain_char_scalar(cp_s) and _norm_type(rp_s.get('type', '')) == 'u8':
+            cp_s['type'] = 'uint8_t'
+            cp_s['desugared_type'] = 'unsigned char'
+            plain_char_args.add(sm['c_arg'])
     # Normalize return type to canonical scalar for _signature checking of remaining scalar params
     canon = ret_rel['canonical']
     from .verify import C_CANONICAL
@@ -427,7 +499,8 @@ def plan(c: dict, r: dict, relation: dict, crate_context: bool) -> dict:
         'output': output,
         'permutation': permutation,
         'return_relation': ret_rel,
-        'ptr_count': len(bregs) + len(sptrs),
+        'ptr_count': len(bregs) + len(sptrs) + (1 if ret_rel['mode'] == 'opt_cstring_return' else 0),
+        'plain_char_args': sorted(plain_char_args),
     }
 
 
@@ -436,14 +509,21 @@ def topologies(relation: dict) -> list[dict]:
     bregs = relation['byte_regions']
     sptrs = relation['scalar_pointers']
     max_len = relation['max_length']
+    ret_mode = relation.get('return_relation', {}).get('mode', '')
 
     # Group lengths: C-strings share bounded sweep; explicit length params sweep 0..max_len.
-    # To avoid Cartesian blowup when 2-3 byte buffers exist, cap total non-null length combos.
+    # For fluent_dest_cstring (C NUL-terminated dest buffer of capacity >= 1), sweep dest cap in {1, 2, max_len+1}.
     if len(bregs) == 1:
         len_combos = [(L,) for L in range(max_len + 1)]
     elif len(bregs) == 2:
-        step_lens = sorted({0, 1, max_len})
-        len_combos = [(a, b) for a in step_lens for b in step_lens]
+        if ret_mode == 'fluent_dest_cstring':
+            d_idx = relation['return_relation']['dest_index']
+            caps = sorted({1, 2, max_len + 1})
+            srcs = sorted({0, 1, max_len})
+            len_combos = [(a, b) if d_idx == 0 else (b, a) for a in caps for b in srcs]
+        else:
+            step_lens = sorted({0, 1, max_len})
+            len_combos = [(a, b) for a in step_lens for b in step_lens]
     else:
         step_lens = sorted({0, 1, max_len})
         len_combos = [(a, b, c) for a in step_lens for b in step_lens for c in step_lens]
@@ -471,11 +551,13 @@ def topologies(relation: dict) -> list[dict]:
         bcs = []
         for idx, (b, L) in enumerate(zip(bregs, combo)):
             aid = len(allocs)
+            is_fluent_dest = (ret_mode == 'fluent_dest_cstring' and idx == relation['return_relation'].get('dest_index'))
+            is_interior_strip = (ret_mode == 'interior_strip_len' and idx == 0)
             # Allocate L+1 bytes when cstring or when C may write/read a NUL terminator
-            alloc_bytes = (L + 1) if (b['cstring'] or b['mutable']) else max(1, L)
-            allocs.append({'bytes': alloc_bytes, 'elements': alloc_bytes, 'element': 'u8', 'mutable': b['mutable']})
+            alloc_bytes = L if is_fluent_dest else ((L + 1) if (b['cstring'] or b['mutable']) else max(1, L))
+            allocs.append({'bytes': alloc_bytes, 'elements': alloc_bytes, 'element': 'u8', 'mutable': b['mutable'] or is_interior_strip})
             pmap.append({'kind': 'allocation', 'allocation': aid})
-            if b['cstring']:
+            if b['cstring'] and not is_fluent_dest:
                 bcs.append({'allocation': aid, 'kind': 'cstring', 'payload_length': L, 'ascii_only': b['ascii_only']})
             elif b['ascii_only'] and L > 0:
                 bcs.append({'allocation': aid, 'kind': 'ascii_bytes', 'payload_length': L, 'nonzero': False})
@@ -562,6 +644,12 @@ def topologies(relation: dict) -> list[dict]:
             'byte_constraints': bcs,
         })
 
+    if ret_mode == 'opt_cstring_return':
+        out_sz = max_len + 1
+        for row in results:
+            aid = len(row['allocations'])
+            row['allocations'].append({'bytes': out_sz, 'elements': out_sz, 'element': 'u8', 'mutable': True})
+            row['pointer_map'].append({'kind': 'allocation', 'allocation': aid})
     return results
 
 
@@ -620,6 +708,8 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
         cin[b['c_arg']] = name
         cparams.append(f'uint8_t *{name}')
         rparams.append(f'{name}: *mut u8')
+        if b.get('c_end_arg'):
+            cin[b['c_end_arg']] = f'({name} + {L})'
         if b['c_length'] is not None:
             cin[b['c_length']] = '0' if i in null_bytes else str(L)
         if b['rust_length'] is not None:
@@ -696,6 +786,11 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
         rsetup.append(f'let spreg{j} = unsafe {{ {expr} }};')
         rin[sp['rust_arg']] = f'spreg{j}'
 
+    # 2b. Optional observable return buffer for opt_cstring_return
+    if ret_rel['mode'] == 'opt_cstring_return':
+        cparams.append('uint8_t *out_ret')
+        rparams.append('out_ret: *mut u8')
+
     # 3. Remaining scalar parameters
     cparams += [f'{C_CANONICAL[t]} arg{i}' for i, t in enumerate(ct)]
     rparams += [f'arg{i}: {t}' for i, t in enumerate(ct)]
@@ -710,6 +805,34 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
         cbody = f'return ({ccall}) ? 1 : 0;'
     elif ret_rel['mode'] == 'option_neg1':
         cbody = f'return (int64_t)({ccall});'
+    elif ret_rel['mode'] == 'interior_strip_len':
+        bidx = ret_rel['base_index']
+        max_scan = lengths[bidx]
+        cbody = (
+            f'char *res_p = (char *)({ccall});\n'
+            f'if (res_p != (char *)sbuf{bidx}) return -1;\n'
+            f'int64_t out_len = -2;\n'
+            f'for (int64_t off_i = 0; off_i <= {max_scan}; off_i++) {{\n'
+            f'    if (sbuf{bidx}[off_i] == 0) {{ out_len = off_i; break; }}\n'
+            f'}}\n'
+            f'if (out_len < 0) return -2;\n'
+            f'for (int64_t off_j = out_len; off_j <= {max_scan}; off_j++) {{ sbuf{bidx}[off_j] = 0; }}\n'
+            f'return out_len;'
+        )
+    elif ret_rel['mode'] == 'fluent_dest_cstring':
+        didx = ret_rel['dest_index']
+        dcap = lengths[didx]
+        cbody = (
+            f'char *res_p = (char *)({ccall});\n'
+            f'if (res_p != (char *)sbuf{didx}) return -1;\n'
+            f'int64_t out_len = -2;\n'
+            f'for (int64_t off_i = 0; off_i < {dcap}; off_i++) {{\n'
+            f'    if (sbuf{didx}[off_i] == 0) {{ out_len = off_i; break; }}\n'
+            f'}}\n'
+            f'if (out_len < 0) return -2;\n'
+            f'for (int64_t off_j = out_len; off_j < {dcap}; off_j++) {{ sbuf{didx}[off_j] = 0; }}\n'
+            f'return out_len;'
+        )
     elif ret_rel['mode'] in {'ptr_offset_scalar', 'ptr_offset_subslice', 'ptr_offset_option'}:
         bidx = ret_rel['base_index']
         max_scan = lengths[bidx]
@@ -720,6 +843,17 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
             f'    if (res_p == ((const char *)sbuf{bidx}) + off_i) return off_i;\n'
             f'}}\n'
             f'return -2;'
+        )
+    elif ret_rel['mode'] == 'opt_cstring_return':
+        max_ret = relation['max_length']
+        cbody = (
+            f'const char *res_p = (const char *)({ccall});\n'
+            f'for (int64_t _rk = 0; _rk <= {max_ret}; _rk++) out_ret[_rk] = 0;\n'
+            f'if (!res_p) return -1;\n'
+            f'int64_t _rlen = 0;\n'
+            f'while (_rlen < {max_ret} && res_p[_rlen] != 0) {{ out_ret[_rlen] = (uint8_t)res_p[_rlen]; _rlen++; }}\n'
+            f'if (res_p[_rlen] != 0) return -2;\n'
+            f'return _rlen;'
         )
     else:
         raise ValueError(f'unsupported return mode: {ret_rel["mode"]}')
@@ -740,6 +874,25 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
         ret_code = f'let _r = if {rcall} {{ 1u8 }} else {{ 0u8 }};\n' + '\n'.join(rpost) + '\n_r'
     elif ret_rel['mode'] == 'option_neg1':
         ret_code = f'let _r: i64 = match {rcall} {{ Some(v) => v as i64, None => -1i64 }};\n' + '\n'.join(rpost) + '\n_r'
+    elif ret_rel['mode'] == 'interior_strip_len':
+        bidx = ret_rel['base_index']
+        max_scan = lengths[bidx]
+        ret_code = (
+            f'let _r = ({rcall}) as usize;\n'
+            f'let _out_sl = unsafe {{ core::slice::from_raw_parts_mut(sbuf{bidx}, {max_scan + 1}) }};\n'
+            f'for _j in 0..={max_scan}usize {{ if _j >= _r {{ _out_sl[_j] = 0; }} }}\n'
+            f'_r as i64'
+        )
+    elif ret_rel['mode'] == 'fluent_dest_cstring':
+        didx = ret_rel['dest_index']
+        dcap = lengths[didx]
+        ret_code = (
+            f'let _ = {rcall};\n'
+            f'let _vlen = sreg{didx}.len();\n'
+            f'let _out_sl = unsafe {{ core::slice::from_raw_parts_mut(sbuf{didx}, {dcap}) }};\n'
+            f'for _k in 0..{dcap}usize {{ _out_sl[_k] = if _k < _vlen {{ sreg{didx}[_k] }} else {{ 0 }}; }}\n'
+            f'if _vlen < {dcap} {{ _vlen as i64 }} else {{ -2i64 }}'
+        )
     elif ret_rel['mode'] == 'ptr_offset_scalar':
         ret_code = f'let _r = ({rcall}) as i64;\n' + '\n'.join(rpost) + '\n_r'
     elif ret_rel['mode'] == 'ptr_offset_subslice':
@@ -772,6 +925,26 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
                 f'    }}\n'
                 f'}}'
             )
+    elif ret_rel['mode'] == 'opt_cstring_return':
+        max_ret = relation['max_length']
+        as_bytes_expr = '_v.as_bytes()' if ret_rel['rust_ret'] == 'Option<String>' else '_v.as_slice()'
+        ret_code = (
+            f'let _opt = {rcall};\n'
+            + '\n'.join(rpost) + '\n'
+            f'let _out_sl = unsafe {{ core::slice::from_raw_parts_mut(out_ret, {max_ret + 1}) }};\n'
+            f'for _rk in 0..={max_ret}usize {{ _out_sl[_rk] = 0; }}\n'
+            f'match _opt {{\n'
+            f'    None => -1i64,\n'
+            f'    Some(_v) => {{\n'
+            f'        let _vb: &[u8] = {as_bytes_expr};\n'
+            f'        if _vb.len() > {max_ret} {{ -2i64 }}\n'
+            f'        else {{\n'
+            f'            for _rk in 0.._vb.len() {{ _out_sl[_rk] = _vb[_rk]; }}\n'
+            f'            _vb.len() as i64\n'
+            f'        }}\n'
+            f'    }}\n'
+            f'}}'
+        )
     else:
         raise ValueError(f'unsupported rust return mode: {ret_rel["mode"]}')
 
@@ -796,7 +969,7 @@ def adapters(c: dict, r: dict, cpath: Path, rpath: Path, relation: dict, topolog
     }
 
 
-def verify(c: dict, r: dict, relation: dict, croot: Path, rroot: Path, out: Path, timeout_s: float, c_flags=None, crate_config=None) -> dict:
+def verify(c: dict, r: dict, relation: dict, croot: Path, rroot: Path, out: Path, timeout_s: float, c_flags=None, crate_config=None, *, _expanded=False) -> dict:
     """Verify a bounded_c_string_slice relation across all length and nullable topologies."""
     from .verify import verify_pair, _write, _tree_hashes
     out = Path(out).resolve()
@@ -822,6 +995,8 @@ def verify(c: dict, r: dict, relation: dict, croot: Path, rroot: Path, out: Path
         result['excludes'] = ['unbounded string lengths', 'non-ASCII UTF-8 for &str parameters', 'locale-dependent C char ops > 127', 'whole-repository equivalence']
         before = [_tree_hashes(Path(p)) for p in [croot, rroot]]
         topos = topologies(relation)
+        if not topos or len({t['label'] for t in topos})!=len(topos):
+            raise ValueError('empty or duplicate string obligations')
         rows = []
         for idx, topo in enumerate(topos):
             rem = timeout_s - (time.monotonic() - start)
@@ -854,8 +1029,30 @@ def verify(c: dict, r: dict, relation: dict, croot: Path, rroot: Path, out: Path
                 cex['string_lengths'] = topo['lengths']
                 result.update(status='DIFFERENT', counterexample=cex)
                 break
+            if checked['status'] == 'UNKNOWN' and 'timeout' not in str(checked.get('reason') or '').lower():
+                result['reason']=checked.get('reason') or 'unresolved string topology '+topo['label']
+                violations=rows[-1]['safety_violations'] or []
+                result['safety_violations']=violations
+                # A constant search may lower to a switch after full unrolling.
+                # Re-run *every* topology with one build configuration. Never
+                # change the domain or budget, or retry a concrete defect.
+                remaining=timeout_s-(time.monotonic()-start)
+                if (not _expanded and remaining>1 and not c.get('link_units') and violations and
+                        all(v.get('kind')=='loop_bound_cutoff' and v.get('language')=='c' for v in violations)):
+                    opts=['-mllvm','-unroll-threshold=4096','-mllvm','-unroll-max-count=128',
+                          '-mllvm','-inline-threshold=2000']
+                    expanded=verify(c,r,relation,croot,rroot,out/'expanded',remaining,
+                                    list(c_flags or [])+opts,crate_config,_expanded=True)
+                    expanded['initial_cutoff']={'reason':result['reason'],'topology_results':rows}
+                    expanded['optimization_flags']=opts
+                    for row in expanded.get('topology_results',[]):
+                        row['artifacts']='expanded/'+row['artifacts']
+                    result=expanded
+                break
         else:
-            if rows and all(x['status'] == 'PROVED_SCOPED' for x in rows):
+            if len(rows)==len(topos) and all(x['status']=='PROVED_SCOPED' and
+                    (x['native_validation'] or {}).get('all_agree') and
+                    (x['query_replay'] or {}).get('matches') for x in rows):
                 result['status'] = 'PROVED_SCOPED'
                 result['native_validation'] = {'all_agree': True, 'topologies_validated': len(rows)}
                 result['query_replay'] = {'matches': True, 'scope': 'safety and equivalence queries at every bounded string/slice topology'}

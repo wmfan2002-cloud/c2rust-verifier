@@ -305,7 +305,7 @@ def main() -> int:
         "benchmark_name": "Real-World Fuzzing-Driven C-to-Rust Verification, Executable C-Oracle Adjudication & Coupled Repair (v1.7)",
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "endpoint": {
-            "base_url": "https://desktop4025.host:3443/v1",
+            "base_url": "<configured gateway>",
             "model": "DeepSeek-Flash",
         },
         "equal_budget_protocol": {
@@ -599,7 +599,7 @@ def main() -> int:
         "## 10. Reproducibility",
         "",
         "```bash",
-        "export DEEPSEEK_BASE_URL=https://desktop4025.host:3443/v1",
+        "export DEEPSEEK_BASE_URL='https://api.deepseek.com/v1'",
         "export DEEPSEEK_MODEL=DeepSeek-Flash",
         "export DEEPSEEK_API_KEY=<your-key>",
         "python scripts/evaluate_v17_realworld.py \\",

@@ -501,13 +501,47 @@ def plan(c: dict, r: dict, rel: dict, crate_context: bool = False) -> dict:
     return {"c_scalar": c_sc, "r_scalar": r_sc, "c_types": ct, "r_types": rt, "output": "u64", "permutation": perm}
 
 
+def _two_lists(roots, bound, allow_alias):
+    """Every finite acyclic pair is two disjoint prefixes and one shared suffix.
+
+    Allocate one physical node per logical identity. Nullable roots are
+    independent. An exclusive Rust owner cannot share a suffix.
+    """
+    if roots[0]['struct_map'] != roots[1]['struct_map']:
+        raise ValueError("heterogeneous list roots require different node layouts")
+    if allow_alias and any(rt.get('owned') or
+            (rt['rust_form'] != 'raw' and rt.get('mutable')) for rt in roots):
+        raise ValueError("shared suffix violates separation of exclusive roots")
+    labels = {(0,0,0):'empty_empty',(0,1,0):'empty_len1',(1,0,0):'len1_empty',
+              (1,1,0):'disjoint_1_1',(2,1,0):'disjoint_2_1',(0,0,2):'aliased_roots_2',
+              (1,1,1):'shared_tail_3'}
+    order={key:i for i,key in enumerate(labels)}
+    cases=[]
+    for total in range(bound+1):
+        for tail in range(total+1 if allow_alias else 1):
+            for left in range(total-tail+1):
+                right=total-left-tail
+                paths=[list(range(left)),list(range(left,left+right))]
+                shared=list(range(left+right,total))
+                heads=[(prefix+shared+[None])[0] for prefix in paths]
+                if any(h is None and not r['nullable'] for h,r in zip(heads,roots)):
+                    continue
+                edges=[]
+                for chain,after in [(paths[0],shared[:1]),(paths[1],shared[:1]),(shared,[])]:
+                    edges.extend((i,0,j) for i,j in zip(chain,chain[1:]+after+[None]))
+                key=left,right,tail
+                cases.append((order.get(key,99),dict(label=labels.get(key,f'prefix_{left}_{right}_suffix_{tail}'),
+                    mode='aliased' if tail else 'nullable' if None in heads else 'disjoint',
+                    nodes=total,edges=edges,root_nodes=heads)))
+    return [t for _,t in sorted(cases,key=lambda item:item[0])]
+
+
 def topologies(rel: dict) -> list[dict]:
     """Enumerate explicit bounded graph topologies for the declared graph_kind and aliasing policy."""
     gkind = rel["graph_kind"]
     roots = rel["roots"]
     max_n = rel["max_nodes"]
     allow_alias = bool(rel.get("allow_aliasing", False))
-    any_nullable = all(rt.get("nullable", True) for rt in roots)
     out = []
 
     if gkind == "singly_linked_list":
@@ -518,18 +552,7 @@ def topologies(rel: dict) -> list[dict]:
                 edges = [(i, 0, i + 1 if i + 1 < n else None) for i in range(n)]
                 out.append({"label": f"len_{n}", "mode": "disjoint", "nodes": n, "edges": edges, "root_nodes": [0]})
         else:
-            if any_nullable:
-                out.append({"label": "empty_empty", "mode": "nullable", "nodes": 0, "edges": [], "root_nodes": [None, None]})
-                out.append({"label": "empty_len1", "mode": "nullable", "nodes": 1, "edges": [(0, 0, None)], "root_nodes": [None, 0]})
-                out.append({"label": "len1_empty", "mode": "nullable", "nodes": 1, "edges": [(0, 0, None)], "root_nodes": [0, None]})
-            out.append({"label": "disjoint_1_1", "mode": "disjoint", "nodes": 2, "edges": [(0, 0, None), (1, 0, None)], "root_nodes": [0, 1]})
-            if max_n >= 3:
-                out.append({"label": "disjoint_2_1", "mode": "disjoint", "nodes": 3, "edges": [(0, 0, 1), (1, 0, None), (2, 0, None)], "root_nodes": [0, 2]})
-            if allow_alias:
-                out.append({"label": "aliased_roots_2", "mode": "aliased", "nodes": 2, "edges": [(0, 0, 1), (1, 0, None)], "root_nodes": [0, 0]})
-                if max_n >= 3:
-                    # Y-shaped shared tail: root0 -> n0 -> n2, root1 -> n1 -> n2
-                    out.append({"label": "shared_tail_3", "mode": "aliased", "nodes": 3, "edges": [(0, 0, 2), (1, 0, 2), (2, 0, None)], "root_nodes": [0, 1]})
+            out.extend(_two_lists(roots,max_n,allow_alias))
     elif gkind == "doubly_linked_list":
         # self_ptrs ordered as [0=prev, 1=next]
         if len(roots) == 1:
@@ -551,6 +574,8 @@ def topologies(rel: dict) -> list[dict]:
                                 "edges": [(0, 0, None), (0, 1, 1), (1, 0, 0), (1, 1, 2), (2, 0, 1), (2, 1, None)],
                                 "root_nodes": [0, 1]})
     elif gkind == "binary_tree":
+        if max_n > 3 and len(roots)==1:
+            raise ValueError("tree observation requires depth at most three")
         # self_ptrs: [0=left, 1=right]
         if len(roots) == 1:
             if roots[0].get("nullable", True):
@@ -562,6 +587,10 @@ def topologies(rel: dict) -> list[dict]:
             if max_n >= 3:
                 out.append({"label": "full_3", "mode": "disjoint", "nodes": 3, "edges": [(0, 0, 1), (0, 1, 2), (1, 0, None), (1, 1, None), (2, 0, None), (2, 1, None)], "root_nodes": [0]})
                 out.append({"label": "chain_left_2", "mode": "disjoint", "nodes": 3, "edges": [(0, 0, 1), (0, 1, None), (1, 0, 2), (1, 1, None), (2, 0, None), (2, 1, None)], "root_nodes": [0]})
+                for side in (0,1):
+                    edges=[(i,j,i+1 if (i==0 and j==side) or (i==1 and j!=side) else None)
+                           for i in range(3) for j in range(2)]
+                    out.append(dict(label=f"zigzag_{side}",mode="disjoint",nodes=3,edges=edges,root_nodes=[0]))
                 out.append({"label": "chain_right_2", "mode": "disjoint", "nodes": 3, "edges": [(0, 0, None), (0, 1, 1), (1, 0, None), (1, 1, 2), (2, 0, None), (2, 1, None)], "root_nodes": [0]})
         else:
             out.append({"label": "disjoint_leaves", "mode": "disjoint", "nodes": 2, "edges": [(0, 0, None), (0, 1, None), (1, 0, None), (1, 1, None)], "root_nodes": [0, 1]})
@@ -570,6 +599,8 @@ def topologies(rel: dict) -> list[dict]:
                 if max_n >= 3:
                     out.append({"label": "shared_subtree_3", "mode": "aliased", "nodes": 3, "edges": [(0, 0, 2), (0, 1, None), (1, 0, None), (1, 1, 2), (2, 0, None), (2, 1, None)], "root_nodes": [0, 1]})
     elif gkind == "nested_heap":
+        if len(roots)!=1:
+            raise ValueError("nested heap adapter requires one complete root")
         # Non-recursive nested heap structure (depth <= 3)
         smap = roots[0]["struct_map"]
         # Full non-null nested chain
@@ -586,7 +617,7 @@ def topologies(rel: dict) -> list[dict]:
                     if cps[i]["c_target"] == cps[j]["c_target"]:
                         out.append({"label": f"aliased_{cps[i]['c_field']}_{cps[j]['c_field']}", "mode": "aliased", "null_fields": [], "aliased_children": [i, j], "root_null": False})
                         break
-    return out
+    return [t for t in out if t.get("nodes",0)<=max_n]
 
 
 def contract(rel: dict) -> dict:
@@ -597,7 +628,9 @@ def contract(rel: dict) -> dict:
         "graph_kind": rel["graph_kind"],
         "max_nodes": rel["max_nodes"],
         "topologies": [t["label"] for t in topos],
-        "aliasing_checked": bool(rel.get("allow_aliasing", False)),
+        "aliasing_checked": any(t.get("mode")=="aliased" for t in topos),
+        "topology_scope": "Only enumerated cases. No extrapolation beyond this list.",
+        "obligations": topos,
         "heap_lifecycle_checked": bool(rel.get("heap_lifecycle", False)),
         "memory": {
             "policy": f"bounded_{rel['graph_kind']}_heap_graph",
@@ -1322,8 +1355,15 @@ def verify(c: dict, r: dict, rel: dict, croot: Path, rroot: Path, out: Path, tim
     before = None
     try:
         plan(c, r, rel, crate_config is not None or (Path(rroot) / "Cargo.toml").is_file())
+        from .finite_contracts import validate_sources
+        validate_sources(c,r,croot,rroot,c_flags)
+        if rel not in proposals(c,r,croot,rroot,limit=96,loop_bound=rel["loop_bound"],
+                                c_flags=c_flags or (),max_nodes=rel["max_nodes"]):
+            raise ValueError("unvalidated graph ownership, shape or field relation")
         result["observation_contract"] = contract(rel)
         topos = topologies(rel)
+        if not topos or len({t["label"] for t in topos})!=len(topos):
+            raise ValueError("empty or duplicate heap obligations")
         result["scope"] = f"Bounded {rel['graph_kind']} heap-graph equivalence across {len(topos)} topologies (max_nodes={rel['max_nodes']}); return value, reachable node scalar fields, canonical graph edges, and memory safety verified"
         result["excludes"] = result["observation_contract"]["excludes"]
         before = [_tree_hashes(Path(p)) for p in [croot, rroot]]
@@ -1353,6 +1393,11 @@ def verify(c: dict, r: dict, rel: dict, croot: Path, rroot: Path, out: Path, tim
             }
             if checked.get("safety_violations") or checked.get("solver", {}).get("safety_violations"):
                 rec_item["safety_violations"] = checked.get("safety_violations") or checked.get("solver", {}).get("safety_violations")
+            rec_item['summary_reuses']=(checked.get('solver') or {}).get('summary_reuses',[])
+            if checked['status']=='PROVED_SCOPED' and not (
+                    checked.get('native_validation',{}).get('all_agree') and
+                    checked.get('query_replay',{}).get('matches')):
+                raise ValueError("missing topology validation")
             records.append(rec_item)
             result["extent_results"] = records
             if checked["status"] == "DIFFERENT":
@@ -1362,7 +1407,7 @@ def verify(c: dict, r: dict, rel: dict, croot: Path, rroot: Path, out: Path, tim
                 result.update(status="DIFFERENT", counterexample=ce)
                 break
         else:
-            if all(x["status"] == "PROVED_SCOPED" for x in records):
+            if records and len(records)==len(topos) and all(x["status"] == "PROVED_SCOPED" for x in records):
                 result.update(
                     status="PROVED_SCOPED",
                     native_validation={"all_agree": True, "topologies_validated": len(records), "final_memory_compared": True},

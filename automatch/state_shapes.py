@@ -6,11 +6,11 @@ from .process_env import native_environment
 import subprocess
 
 MAX_LEAVES=24
-LEAF_TYPES={s+str(w) for s in ('u','i') for w in (8,16,32,64)}|{'bool','f64'}
+LEAF_TYPES={s+str(w) for s in ('u','i') for w in (8,16,32,64,128)}|{'bool','f64'}
 
 def leaves(node,prefix=''):
     if node['kind']=='scalar':
-        extra={k:node[k] for k in ('option_inner','option_kind','vec_role','vec_inner','vec_canonical','via_box') if k in node}
+        extra={k:node[k] for k in ('option_inner','option_kind','vec_role','vec_inner','vec_canonical','via_box','str_ascii','str_max','bulk_elem','bulk_count') if k in node}
         return [{'name':prefix,'type':node['type'],**extra}]
     if node['kind']=='vec_header':
         return [x for f in node['fields'] for x in leaves(f['shape'],prefix+f['name'])]
@@ -28,7 +28,7 @@ def check(node):
     if not 1<=len(found)<=MAX_LEAVES:raise ValueError('state record requires 1..24 scalar leaves')
     return {'type':node['type'],'tree':node,'fields':found}
 
-def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=False):
+def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=False,allow_opt_strings=False,enum_field=None,compact_arrays=False,byte_cursors=False,readonly_text=False):
     from .extract import _walk
     from .verify import _source,_c_type
     path=_source(Path(root).resolve(),fn)
@@ -42,14 +42,26 @@ def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=
         if len(ancestors)>4:raise ValueError('state record nesting exceeds four levels')
         a=re.fullmatch(r'(.+?)\s*\[(\d+)\]',t)
         if a:
-            if not 1<=int(a[2])<=16:raise ValueError('state array requires 1..16 elements')
-            return {'kind':'array','type':t,'count':int(a[2]),'element':descend(a[1].strip(),'',ancestors+('array',))}
+            cnt=int(a[2])
+            if 1<=cnt<=16 and not compact_arrays:
+                return {'kind':'array','type':t,'count':cnt,'element':descend(a[1].strip(),'',ancestors+('array',))}
+            if (1<=cnt<=512 if compact_arrays else 17<=cnt<=256):
+                el=descend(a[1].strip(),'',ancestors+('array',))
+                if el.get('kind')=='scalar' and el['type'] in {'u8','i8','u16','i16','u32','i32','u64','i64'}:
+                    return {'kind':'scalar','type':f"bulk_{el['type']}_{cnt}",'bulk_elem':el['type'],'bulk_count':cnt,'nominal':t}
+            raise ValueError('state array requires 1..16 elements (or 17..256 integer bulk elements)')
+        if enum_field and t==enum_field and ancestors:
+            return dict(kind='scalar',type='enum',nominal=t)
         underlying=desugared or aliases.get(t,'');seen_alias=set()
         while underlying in aliases and underlying not in seen_alias:seen_alias.add(underlying);underlying=aliases[underlying]
         try:s=_c_type(t,underlying)
         except ValueError:s=None
         if s in LEAF_TYPES:return {'kind':'scalar','type':s,'nominal':t}
         if '*' in t or '*' in underlying:
+            if byte_cursors and ancestors and t in ('const unsigned char *','unsigned char *'):
+                return {'kind':'scalar','type':'byte_cursor','nominal':t}
+            if allow_opt_strings and ancestors and re.fullmatch(r'(?:const\s+)?(?:unsigned\s+)?char\s*\*',t):
+                return {'kind':'scalar','type':'opt_string','nominal':t,'str_max':3}
             if allow_nested_heap and ancestors:
                 pm=re.fullmatch(r'(?:const\s+)?((?:struct\s+)?[A-Za-z_]\w*)\s*\*',t)
                 if pm and '**' not in underlying and pm.group(1) not in {'void','char','FILE'}:
@@ -76,7 +88,7 @@ def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=
         for n in record.get('inner',[]):
             if n.get('kind')!='FieldDecl':continue
             name=n.get('name','');nt=n.get('type',{}).get('qualType','')
-            if n.get('isBitfield') or not re.fullmatch(r'[A-Za-z_]\w*',name) or re.search(r'\b(?:const|volatile|_Atomic|restrict)\b',nt):raise ValueError('bit/anonymous/qualified state fields unsupported')
+            if n.get('isBitfield') or not re.fullmatch(r'[A-Za-z_]\w*',name) or (re.search(r'\b(?:const|volatile|_Atomic|restrict)\b',nt) and not (byte_cursors and nt=='const unsigned char *') and not (readonly_text and allow_opt_strings and nt=='const char *')):raise ValueError('bit/anonymous/qualified state fields unsupported')
             try:shape=descend(nt,n.get('type',{}).get('desugaredQualType',''),ancestors+(record['id'],))
             except ValueError as exc:raise ValueError(t+'.'+name+': '+str(exc)) from exc
             fields.append({'name':name,'shape':shape})
@@ -84,12 +96,15 @@ def c_record(fn,root,ty,c_flags=(),*,allow_pointer_tags=False,allow_nested_heap=
         return {'kind':'record','type':t,'fields':fields}
     result=check(descend(ty));result['type']=ty;return result
 
-def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_nested_heap=False):
+def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_nested_heap=False,allow_opt_strings=False,compact_arrays=False):
     from .extract import _mask_trivia,_match_brace,split_top_level,_excluded_file
     definitions={}
+    const_ints={}
     for p in sorted(Path(root).rglob('*.rs')):
         if _excluded_file(p,Path(root)):continue
         text=p.read_text();masked=_mask_trivia(text)
+        for cm in re.finditer(r'\bconst\s+([A-Za-z_]\w*)\s*:\s*usize\s*=\s*(\d+)\s*;',masked):
+            const_ints[cm[1]]=int(cm[2])
         for m in re.finditer(r'\bstruct\s+([A-Za-z_]\w*)\s*\{',masked):
             end=_match_brace(text,m.end()-1)
             prefix=masked[max(0,m.start()-300):m.start()]
@@ -104,6 +119,14 @@ def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_ne
                 inner=descend(box_m[1],ancestors)
                 if inner.get('kind')=='record':
                     return {'kind':'boxed_record','type':t.strip(),'target':box_m[1],'inner':inner}
+        if (allow_opt_strings or advanced_memory) and ancestors:
+            ts=t.strip()
+            if re.fullmatch(r'(?:(?:core|std)::option::)?Option<\s*(?:(?:alloc|std)::string::)?String\s*>',ts):
+                return {'kind':'scalar','type':'opt_string','nominal':ts,'option_kind':'opt_string','str_ascii':True,'str_max':3}
+            if re.fullmatch(r'(?:(?:core|std)::option::)?Option<\s*(?:(?:alloc|std)::vec::)?Vec<\s*u8\s*>\s*>',ts):
+                return {'kind':'scalar','type':'opt_string','nominal':ts,'option_kind':'opt_vec_u8','str_ascii':False,'str_max':3}
+            if re.fullmatch(r'(?:(?:alloc|std)::string::)?String',ts):
+                return {'kind':'scalar','type':'opt_string','nominal':ts,'option_kind':'string','str_ascii':True,'str_max':3}
         if allow_option_tags and ancestors:
             ts=t.strip()
             opt=re.fullmatch(r'(?:(?:core|std)::option::)?Option<\s*([A-Za-z_]\w*)\s*>',ts)
@@ -130,10 +153,17 @@ def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_ne
                                 {'name':'@len','shape':{'kind':'scalar','type':'u64','nominal':'usize','vec_role':'len','vec_inner':vec_m[1],'vec_canonical':vcanon}},
                             ],
                         }
-        a=re.fullmatch(r'\[\s*(.+)\s*;\s*(\d+)\s*\]',t)
+        a=re.fullmatch(r'\[\s*(.+)\s*;\s*(\d+|[A-Za-z_]\w*)\s*\]',t)
         if a:
-            if not 1<=int(a[2])<=16:raise ValueError('state array requires 1..16 elements')
-            return {'kind':'array','type':t,'count':int(a[2]),'element':descend(a[1].strip(),ancestors+('array',))}
+            cnt_tok=a[2]
+            cnt=int(cnt_tok) if cnt_tok.isdigit() else const_ints.get(cnt_tok,-1)
+            if 1<=cnt<=16 and not compact_arrays:
+                return {'kind':'array','type':t,'count':cnt,'element':descend(a[1].strip(),ancestors+('array',))}
+            if (1<=cnt<=512 if compact_arrays else 17<=cnt<=256):
+                el=descend(a[1].strip(),ancestors+('array',))
+                if el.get('kind')=='scalar' and el['type'] in {'u8','i8','u16','i16','u32','i32','u64','i64'}:
+                    return {'kind':'scalar','type':f"bulk_{el['type']}_{cnt}",'bulk_elem':el['type'],'bulk_count':cnt,'nominal':t}
+            raise ValueError('state array requires 1..16 elements (or 17..256 integer bulk elements)')
         if not re.fullmatch(r'(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*',t):raise ValueError('pointer/generic state field unsupported')
         name=t.split('::')[-1];matches=definitions.get(name,[])
         if len(matches)!=1 or name in ancestors:raise ValueError('state Rust record missing, ambiguous or recursive: '+t)
@@ -152,7 +182,7 @@ def rust_record(root,ty,*,allow_option_tags=False,advanced_memory=False,allow_ne
 
 def construct(node,values,prefix=''):
     if node['kind']=='scalar':
-        if node['type']=='ptr_option':return values[prefix]
+        if node['type'] in {'ptr_option','opt_string'} or node['type'].startswith('bulk_'):return values[prefix]
         return '('+values[prefix]+' as '+node['nominal']+')'
     if node['kind']=='vec_header':
         return values[prefix]

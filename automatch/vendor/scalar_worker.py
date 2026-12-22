@@ -171,8 +171,9 @@ def _worker(spec_path):
         if answers != [proof['solver_result']]:
             raise ValueError('saved SMT query did not reproduce')
         from buffer_worker import replay_query
+        replay_query(directory/'domain.smt2',spec['timeout_ms'],'sat')
         replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')
-        output['query_replay'] = {'result': answers[0], 'matches': True, 'query_file': replay_target, 'definedness':'unsat'}
+        output['query_replay'] = {'result': answers[0], 'matches': True, 'query_file': replay_target, 'definedness':'unsat', 'domain':'sat'}
         del command, parser, solver
         if proof['status'] == 'PROVED_SCOPED':
             output['status'] = 'PROVED_SCOPED'

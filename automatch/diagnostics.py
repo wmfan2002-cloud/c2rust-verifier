@@ -3,6 +3,11 @@ from collections import Counter
 
 def diagnose(result, artifact_dir=None):
     status=result.get('status'); reason=str(result.get('reason','')).lower()
+    if status=='UNKNOWN' and artifact_dir is not None and (result.get('solver') or {}).get('memory_safety_query')=='sat':
+        from .checked_numeric import boundary_diagnosis
+        boundary=boundary_diagnosis(result, artifact_dir)
+        if boundary:
+            return boundary
     if status=='PROVED_SCOPED': return {'category':'scoped_proof','translation_identity':'unestablished'}
     if status=='DIFFERENT' and result.get('counterexample',{}).get('confirmed'):
         return {'category':'replayed_candidate_difference','translation_identity':'unestablished',
@@ -79,6 +84,12 @@ def diagnose(result, artifact_dir=None):
                 if 'evidence_log' in answer:break
     answer.update(detail=detail,next_step=next_step)
     return answer
+
+def _memory(contract):
+    # Historical evidence may describe a frame in prose.
+    memory=(contract or {}).get('memory')
+    return memory if isinstance(memory,dict) else {}
+
 
 def function_resolution(row):
     """Report the reached stage without inventing causes for unexecuted checks."""
@@ -158,8 +169,8 @@ def coverage(rows, diagnostics, *, summary_store=None, compositional_enabled=Tru
             'solver_execution_seconds':round(total_solver_seconds,4),
             'function_resolution_counts':dict(Counter(e['resolution']['stage'] for e in entries)),
             'coverage_warning':'Inventory-scoped function coverage and attempted candidate-check proof rate have different denominators; neither establishes repository equivalence or intended correspondence.',
-            'functions_with_bounded_buffer_proof':sum(any(c and c.get('memory',{}).get('policy')=='readonly_single_byte_buffer' or c and c.get('memory',{}).get('policy')=='bounded_disjoint_regions' for c in e['contracts']) for e in entries),
-            'functions_with_unrestricted_scalar_proof':sum(any(c and c.get('memory',{}).get('policy')=='no_observable_access' and c.get('inputs')=='all_c_defined' for c in e['contracts']) for e in entries),
+            'functions_with_bounded_buffer_proof':sum(any(c and _memory(c).get('policy')=='readonly_single_byte_buffer' or c and _memory(c).get('policy')=='bounded_disjoint_regions' for c in e['contracts']) for e in entries),
+            'functions_with_unrestricted_scalar_proof':sum(any(c and _memory(c).get('policy')=='no_observable_access' and c.get('inputs')=='all_c_defined' for c in e['contracts']) for e in entries),
             'functions_with_restricted_scalar_proof':sum(any(c and isinstance(c.get('inputs'),dict) for c in e['contracts']) for e in entries),
             'functions_with_final_memory_proof':sum(any(c and any(o in c.get('observations',[]) for o in ['all_final_region_bytes','all_final_logical_integer_fields','all final logical field bits for every record']) for c in e['contracts']) for e in entries),
             'functions_with_record_state_proof':sum(any(c and c.get('kind') in {'logical_flat_record','logical_record_state'} for c in e['contracts']) for e in entries),
@@ -179,10 +190,12 @@ def feature_coverage(rows):
     for row in rows:
         attempted=set();proved=set()
         for attempt in row.get('attempts',[]):
-            v=attempt['verification'];c=v.get('observation_contract') or {};memory=c.get('memory',{});policy=memory.get('policy')
+            v=attempt['verification'];c=v.get('observation_contract') or {};memory=_memory(c);policy=memory.get('policy')
             labels=set()
             if policy=='no_observable_access':labels.add('scalar_integer_ranges' if isinstance(c.get('inputs'),dict) else 'scalar')
             if policy=='readonly_single_byte_buffer':labels.add('readonly_bytes')
+            if policy=='readonly_footprint':labels.add('borrowed_heap')
+            if c.get('kind')=='composite_contract':labels.add('composite_'+c['family'])
             if policy=='one_live_record_with_flat_integer_fields':labels.update(['logical_record','final_memory'])
             if c.get('kind')=='logical_record_return':labels.add('record_return')
             if c.get('kind')=='logical_record_state':labels.update(['nested_logical_state','final_memory'])

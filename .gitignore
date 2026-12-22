@@ -28,3 +28,6 @@ pdf_preview/
 *.profdata
 *.log
 !evidence/v1.7-generalization/*.log
+.verifier-cache/
+verification-output/
+*.profraw.tmp

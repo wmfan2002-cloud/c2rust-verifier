@@ -509,8 +509,58 @@ def build_function_summary(
             "disjoint_required_pairs": [] if alias_ok else [[i, j] for i in range(len(roots)) for j in range(i + 1, len(roots))],
         }
 
+    elif rel_kind == "composite_contract" and isinstance(mapping, dict):
+        # Record non-null pointer arity for verified composite callees (e.g. callback_observer, argv_state)
+        c_ptrs = [p for p in c_fn.get("params", []) if "*" in p.get("type", "") or "(*)" in p.get("desugared_type", "")]
+        for idx, cp in enumerate(c_ptrs):
+            pointer_params.append({
+                "arg_index": idx,
+                "c_arg": cp["name"],
+                "rust_arg": cp["name"],
+                "element": "u8",
+                "mutable": "const" not in cp.get("type", ""),
+                "nullable": True,
+                "rust_form": "composite",
+                "max_elements": mapping.get("max_length", 4),
+            })
+        aliasing_contract = {"mode": "alias_aware" if len(c_ptrs) >= 2 else "single_pointer", "allowed_alias_pairs": [], "disjoint_required_pairs": []}
+
+    elif rel_kind == "bounded_c_string_slice" and isinstance(mapping, dict):
+        bregs = mapping.get("byte_regions", [])
+        for idx, b in enumerate(bregs):
+            pointer_params.append({
+                "arg_index": idx,
+                "c_arg": b["c_arg"],
+                "rust_arg": b["rust_arg"],
+                "element": "u8",
+                "mutable": bool(b.get("mutable", False)),
+                "nullable": bool(b.get("nullable", False)),
+                "rust_form": b.get("rust_form", "u8_slice"),
+                "max_elements": mapping.get("max_length", 3),
+            })
+        disjoint_req = [[i, j] for i in range(len(bregs)) for j in range(i + 1, len(bregs)) if bregs[i].get("mutable") or bregs[j].get("mutable")]
+        aliasing_contract = {
+            "mode": "disjoint_only" if disjoint_req else ("alias_aware" if len(bregs) >= 2 else "single_pointer"),
+            "allowed_alias_pairs": [[i, j] for i in range(len(bregs)) for j in range(i + 1, len(bregs)) if [i, j] not in disjoint_req],
+            "disjoint_required_pairs": disjoint_req,
+        }
+        for tr in verification.get("topology_results") or []:
+            if tr.get("status") != "PROVED_SCOPED":
+                continue
+            sub = tr.get("artifacts")
+            if sub:
+                sub_dir = artifact_path / sub
+                c_ll = sub_dir / "c.ll"
+                if c_ll.is_file() and sample_ir_text is None:
+                    sample_ir_text = c_ll.read_text()
+                    break
+
     if sample_ir_text is None and (artifact_path / "c.ll").is_file():
         sample_ir_text = (artifact_path / "c.ll").read_text()
+    if sample_ir_text is None and artifact_path.is_dir():
+        for sub_ll in sorted(artifact_path.glob("*/c.ll")):
+            sample_ir_text = sub_ll.read_text()
+            break
 
     mem_effects_summary = _analyze_ir_memory_effects(sample_ir_text, c_fn["name"], len(pointer_params))
     if rel_kind == "bounded_memory" and isinstance(mapping, dict):
@@ -627,6 +677,10 @@ class SummaryStore:
             if dep_id not in self.summaries:
                 raise ValueError(f"Cannot register summary with missing/invalidated dependency {dep_id}")
         sid = summary["summary_id"]
+        expected=hashlib.sha256(json.dumps({k:v for k,v in summary.items()
+            if k not in {"summary_id","solver_seconds","artifact_directory"}},sort_keys=True).encode()).hexdigest()[:24]
+        if sid!=expected:
+            raise ValueError("Summary digest does not bind the supplied postcondition")
         self.summaries[sid] = copy.deepcopy(summary)
         pair = (summary["c_entry"], summary["rust_entry"])
         self.by_pair[pair] = sid

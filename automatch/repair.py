@@ -31,13 +31,30 @@ import time
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def patches(fn,text,witness,budget):
+def patches(fn,text,witness,budget,*,relation=None):
     from .extract import _mask_trivia
     lines=text.splitlines(keepends=True);start=sum(map(len,lines[:fn['line']-1]))+fn['column']-1
     end=sum(map(len,lines[:fn['end_line']-1]))+fn['end_column']-1
     opening=text.find('{',start,end)
     if opening<0 or text[end-1:end]!='}':raise ValueError('repair source span is stale')
     body=text[opening:end];masked=_mask_trivia(body);choices=[]
+    if isinstance(relation,dict) and relation.get('family')=='record_pool':
+        from .record_pool import preserve_writes
+        choices.extend(preserve_writes(fn,body,relation,witness))
+    # strncmp(view, literal, view_size)==0 is a prefix test. Suggest a
+    # whole classifier edit only for the compiler-checked counted view.
+    if (isinstance(relation,dict) and relation.get('mode')=='counted_text'
+            and witness.get('confirmed') and witness.get('difference_kind')=='return'
+            and [p['type'] for p in fn.get('params',[])]==['&str']):
+        param=fn['params'][0]['name']
+        pattern=r'(?<![\w.])'+re.escape(param)+r'\s*==\s*("[^"\\\n]*")'
+        def replace_literal(match):
+            if not masked[match.start():].startswith(param):
+                return match[0]
+            return f'{match[1]}.starts_with({param})'
+        revised=re.sub(pattern,replace_literal,body)
+        if revised!=body:
+            choices.append((0,len(body),revised,'counted_prefix'))
     # 1. A differing logical return field localizes a literal initializer.
     for field in witness.get('returned_record_fields',[]):
         if field.get('equal') or type(field.get('c_value')) is not int:continue
@@ -198,7 +215,7 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
 
         def _patch_priority(item):
             kind=item[3]['kind']
-            order={'deepseek_localized':0,'spurious_guard_unwrap':1,'paired_operator_flip':2,'nan_comparison_dual':3,'replayed_return_field':4,'operator':5,'integer_literal':6}
+            order={'deepseek_localized':0,'counted_prefix':1,'preserve_slot_field':1,'spurious_guard_unwrap':1,'paired_operator_flip':2,'nan_comparison_dual':3,'replayed_return_field':4,'operator':5,'integer_literal':6}
             return order.get(kind, 9)
 
         for round_idx in range(max_rounds):
@@ -233,7 +250,7 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
 
             for target in targets:
                 text=(current_root/target['file']).read_text()
-                for changed,description in patches(target,text,counterexample_history[-1],remaining_budget*2):
+                for changed,description in patches(target,text,counterexample_history[-1],remaining_budget*2,relation=mapping if target.get('file')==rf['file'] and target.get('name')==rf['name'] else None):
                     proposals.append((target,text,changed,description))
             proposals.sort(key=_patch_priority)
 
@@ -252,8 +269,20 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
 
                 folder=out/f'patch-{global_patch_idx:03d}'; global_patch_idx+=1; round_tried+=1
                 root=folder/'rust'; shutil.copytree(current_root,root,ignore=shutil.ignore_patterns('target','.git','__pycache__'))
-                (root/target['file']).write_text(changed)
                 orig_text=(rroot/target['file']).read_text()
+                from .fuzz_repair import assert_no_new_unsafe, _strip_test_module_start
+                try:
+                    assert_no_new_unsafe(
+                        orig_text[:_strip_test_module_start(orig_text)],
+                        changed[:_strip_test_module_start(changed)],
+                        target['file'],
+                    )
+                except ValueError as unsafe_exc:
+                    row={'round':round_idx,'edit':{**description,'file':target['file'],'qualified_name':target.get('qualified_name')},'directory':folder.name,'proof_status':'REJECTED','status':'REJECTED','reason':str(unsafe_exc)}
+                    result['patches'].append(row)
+                    prior_attempt_summaries.append({'round':round_idx,'edit':description,'status':'REJECTED','reason':str(unsafe_exc)})
+                    continue
+                (root/target['file']).write_text(changed)
                 (folder/'change.patch').write_text(''.join(difflib.unified_diff(orig_text.splitlines(keepends=True),changed.splitlines(keepends=True),fromfile=target['file'],tofile=target['file'])))
 
                 rustc_fixes=[]
@@ -274,6 +303,14 @@ def repair(check,croot,rroot,out,*,max_patches=6,max_rounds=3,timeout=90,test_ti
                         comp_log=_read_rust_build_log(attempt_vdir)
                         fixed_src, fixes = apply_rustc_repairs(target, changed, comp_log)
                         if fixes and fixed_src != changed:
+                            try:
+                                assert_no_new_unsafe(
+                                    orig_text[:_strip_test_module_start(orig_text)],
+                                    fixed_src[:_strip_test_module_start(fixed_src)],
+                                    target['file'],
+                                )
+                            except ValueError:
+                                break
                             changed=fixed_src
                             rustc_fixes.extend(fixes)
                             result['rustc_repairs_applied']+=len(fixes)

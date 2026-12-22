@@ -14,6 +14,10 @@ def build(root):
                                ('benchmarks/v15-extended-suite', '*')]:
         for path in sorted((root / directory).rglob(pattern)):
             relative = path.relative_to(root)
+            # Exclude local credentials and repository-only reporting tools.
+            if relative.as_posix() in {'automatch/config.json', 'scripts/aggregate_formal.py',
+                                       'scripts/generate_formal_verification_report_pdf.py'}:
+                continue
             if any(part in {'target', '__pycache__', '.git'} for part in relative.parts):
                 continue
             if path.is_file() and path.suffix in {'.py', '.c', '.h', '.rs', '.toml', '.json'}:

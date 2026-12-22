@@ -355,7 +355,7 @@ def build_pdf(out_pdf: Path) -> None:
     story.append(Paragraph("RESEARCH EVALUATION REPORT  |  C2RUST EQUIVALENCE VERIFIER v1.7", st["kicker"]))
     story.append(Paragraph("Real-World Fuzzing-Driven C-to-Rust Verification, Executable C-Oracle Adjudication & Coupled Repair", st["title"]))
     story.append(Paragraph(
-        f"Model: <b>DeepSeek-Flash</b> (https://desktop4025.host:3443/v1)  |  Equal Budget: 12 LLM calls, 360k tokens/repo  |  "
+        f"Model: <b>DeepSeek-Flash</b> (<configured gateway>)  |  Equal Budget: 12 LLM calls, 360k tokens/repo  |  "
         f"6 Unsolved Real-World Repos ({agg['mean_c_line_coverage_pct']:.2f}% mean exact llvm-cov C line cov)  |  "
         f"1,358 Strictly Unseen Holdout Fuzz Tests (SHA-256 overlap = 0)",
         st["subtitle"],

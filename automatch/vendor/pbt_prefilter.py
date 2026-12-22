@@ -12,6 +12,20 @@ import random
 import time
 
 
+def check_native_strings(vec,sizes,constraints):
+    for bc in constraints or ():
+        if bc['kind']!='utf8_cstring':continue
+        k=int(bc['allocation'])
+        n=int(bc['payload_length'])
+        if not 0<=k<len(sizes) or not 0<=n<sizes[k]:
+            raise ValueError("invalid native UTF-8 domain")
+        start=sum(sizes[:k])
+        data=bytes(vec[start:start+n])
+        if len(data)!=n or 0 in data or vec[start+n]!=0:
+            raise ValueError("malformed native UTF-8 input")
+        data.decode("utf-8","strict")
+
+
 def apply_byte_constraints(vector, sizes, byte_constraints, rng):
     """Project a flat byte+scalar vector onto the declared byte_constraints domain."""
     if not byte_constraints:
@@ -29,7 +43,16 @@ def apply_byte_constraints(vector, sizes, byte_constraints, rng):
         base = offsets[aid]
         sz = sizes[aid]
         kind = bc.get('kind')
-        if kind == 'cstring':
+        if kind == 'utf8_cstring':
+            n=int(bc['payload_length'])
+            if not 0<=n<sz:raise ValueError("invalid UTF-8 length")
+            for j in range(n):
+                vec[base+j]=(vec[base+j] & 127) or 1
+            if n>=2 and rng.randrange(2):
+                word=rng.choice(['é','Ω']+(['€','中'] if n>=3 else [])).encode()
+                vec[base:base+len(word)]=word
+            vec[base+n]=0
+        elif kind == 'cstring':
             plen = int(bc['payload_length'])
             ascii_only = bool(bc.get('ascii_only', False))
             hi = 0x7F if ascii_only else 0xFF
@@ -59,6 +82,31 @@ def apply_byte_constraints(vector, sizes, byte_constraints, rng):
             span = max(1, hi - lo + 1)
             for j in range(start, end):
                 vec[base + j] = lo + (vec[base + j] % span)
+        elif kind == 'byte_eq':
+            idx = int(bc['index'])
+            val = int(bc['value']) & 0xFF
+            if 0 <= idx < sz:
+                vec[base + idx] = val
+        elif kind == 'byte_neq':
+            start = int(bc.get('start', 0))
+            end = min(int(bc.get('end', sz)), sz)
+            val = int(bc['value']) & 0xFF
+            for j in range(start, end):
+                if vec[base + j] == val:
+                    vec[base + j] = (val + 1) & 0x7F or 1
+        elif kind == 'signed_int_range':
+            off = int(bc['offset'])
+            w = int(bc['width'])
+            lo = int(bc['min'])
+            hi = int(bc['max'])
+            if w in (1, 2, 4, 8) and 0 <= off and off + w <= sz:
+                raw_b = bytes(vec[base + off:base + off + w])
+                val = int.from_bytes(raw_b, 'little', signed=True)
+                if val < lo or val > hi:
+                    span = hi - lo + 1
+                    val = lo + (abs(val) % span)
+                    for k, b_val in enumerate(val.to_bytes(w, 'little', signed=True)):
+                        vec[base + off + k] = b_val
     return vec
 
 
@@ -170,6 +218,7 @@ def make_memory_pbt_callback(
         tested = 0
         seen = set()
         for vec in cases:
+            check_native_strings(vec,sizes,byte_constraints)
             key = tuple(vec)
             if key in seen:
                 continue

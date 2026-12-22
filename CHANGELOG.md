@@ -2,12 +2,37 @@
 
 All notable releases of **C2Rust Equivalence Verifier**. Historical detailed reports and logs for prior releases remain preserved in Git tags (`v1.4.0`, `v1.5.0`, `v1.7.0`).
 
-### [1.7.0] Generalization, Ablation & Independent Audit Addendum — 2026-12-07
+## [2.1.0.dev1] — development
 
-- **Frozen v1.7 Baseline Unchanged**: Core verifier implementation (`automatch/`, `tests/`, `c2rust_verifier.py`) remains strictly frozen at `v1.7.0` (`ba2f48f`).
-- **17-Repository Unseen Generalization Study (`docs/v1.7-Generalization-and-Ablation-Study.{md,pdf}`, `evidence/v1.7-generalization/`)**: Screened `54` unseen real-world C repositories and evaluated `17` qualifying repositories (`>= 80%` `llvm-cov` C line coverage, ASan/UBSan clean, `3,266` fresh sealed holdout tests). Frozen v1.7 achieved **`79.73%`** micro (`80.24%` macro, `+5.08%`, `0` regressions, `1,653,056` tokens) vs. Baseline `74.65%`, Offline `74.65%`, Direct LLM `74.62%` (`2` regressions), and Fluorine-Style Fuzz-Feedback LLM `75.87%`.
-- **Independent C-Oracle Audit & 10-Repository Component Ablation**: Standalone ASan/UBSan C drivers confirmed **`6/6` (`100.0%`)** adjudicated unit-test contradictions (`3` original + `3` unseen). Controlled 10-repo ablations (`1,746` fresh sealed tests) quantified positive marginal contributions for dependency-coupled clusters (`+12.20%`), SBFL + call-graph localization (`+9.74%`, `-33.2%` tokens), and C-oracle adjudication (`+9.68%`), beating Fluorine-Style by `+11.86%` with `46.9%` fewer tokens.
-- **Re-Verified Regression & Soundness**: Confirmed `369/369` regression tests (`801.16s`) and `20/20` adversarial soundness probes (`P01`–`P20`) on untouched `v1.7.0`.
+* Schedule by transitive caller demand and resolve same-name candidates using module context.
+* Check prefix readers, overlapping output copies, fixed-word arithmetic and packed byte streams.
+* Keep generated configuration out of the standalone distribution.
+
+* Infer paired sequence, record and tree views and validate reachable definitions.
+* Check library conditions, path progress and frame obligations using cvc5 and Z3.
+* Bind preprocessed sources and transitive definitions to proof evidence.
+* Exercise changed callees, index errors, ordering, byte effects and stale proof inputs on actual pairs.
+
+## [2.0.0.dev1] — development
+
+- Infer typed relational views for partially initialized arenas, byte streams, consuming vectors and owned binary tree searches.
+- Check bounds, write permissions, byte observations and strict child descent on supported compiled transitions.
+- Validate recovered feasibility certificates, schedule by callee reuse and reject altered proof inputs.
+- Exercise corrupted compiled memory effects, recursion and feasibility receipts in regression tests.
+
+## [1.9.0.dev1] — development
+
+- Infer bounded contracts for pointer trees paired with index arenas, decimal cursors and independent counted text.
+- Validate paired immutable traversals with inductive invariants, Horn clauses and independent SMT checks when the solver portfolio is installed.
+- Require explicit feasibility evidence for summary reuse and invalidate dependent summaries on changed inputs.
+- Report candidate mismatches, unsupported behavior, resource limits and failed safety conditions separately.
+
+## [1.8.0.dev1] — development
+
+- Infer exact returned offsets, shared cursor locations, enum-tagged record pools and owned byte operations under explicit bounded domains.
+- Check reader wrappers in the compiled crate and compare logical cursor and output state.
+- Require input ABI and comparator assumptions to be justified in inductive checks. Reject ambiguous Rust definitions and stale attributes.
+- Propose a slot-preservation edit only for a replayed memory difference.
 
 ## [1.7.0] — 2026-12-02
 

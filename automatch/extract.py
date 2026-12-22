@@ -159,6 +159,24 @@ def _excluded_file(path: Path, root: Path) -> bool:
     return any(p.lower() in {"test", "tests", "examples", "benchmark", "benchmarks", "target", ".git"} for p in rel.parts[:-1]) or path.stem.lower() in {"test", "tests"} or bool(re.match(r"(?:test_|.*_test\.)", path.name, re.I))
 
 
+def _header_impl_defines(src: Path, c_root: Path) -> list[str]:
+    """Detect stb-style single-header implementation guards (#ifdef *_IMPLEMENTATION / *_IMPL)."""
+    if src.suffix != ".h":
+        return []
+    # Only activate when no .c source in the tree already implements or defines the guard.
+    c_files = [p for p in c_root.rglob("*.c") if p.is_file() and not _excluded_file(p, c_root)]
+    text = src.read_text(encoding="utf-8", errors="replace")
+    guards = re.findall(r"^\s*#\s*ifdef\s+([A-Z][A-Z0-9_]*(?:_IMPLEMENTATION|_IMPL))\b", text, re.M)
+    if not guards:
+        return []
+    # If a .c file already defines one of these guards, let normal .c extraction own it.
+    for cf in c_files:
+        ctext = cf.read_text(encoding="utf-8", errors="replace")
+        if any(re.search(rf"^\s*#\s*define\s+{re.escape(g)}\b", ctext, re.M) for g in guards):
+            return []
+    return [f"-D{guards[0]}"]
+
+
 def extract_c(c_root: Path, diagnostics: list | None = None, c_flags: list[str] | None = None, compile_config: dict | None = None) -> list[Function]:
     c_root = Path(c_root).resolve()
     if not c_root.is_dir():
@@ -174,6 +192,8 @@ def extract_c(c_root: Path, diagnostics: list | None = None, c_flags: list[str] 
                 _diagnose(diagnostics,'c',rel,'missing_compile_configuration','No unique supported compilation-database entry; definition inventory incomplete.')
                 continue
             configured=compile_config[rel]
+        else:
+            configured = _header_impl_defines(src, c_root)
         source_bytes = src.read_bytes()
         source = source_bytes.decode("utf-8", errors="replace")
         command = ["clang", "-I", str(c_root), "-I", str(src.parent), *configured, *(c_flags or []), "-Xclang", "-ast-dump=json", "-fsyntax-only", str(src)]

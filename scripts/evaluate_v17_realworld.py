@@ -159,7 +159,7 @@ def main() -> int:
     if not os.environ.get(api_key_env):
         print(f"ERROR: {api_key_env} environment variable is required.", file=sys.stderr)
         return 2
-    base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://desktop4025.host:3443/v1")
+    base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
     model = os.environ.get("DEEPSEEK_MODEL", "DeepSeek-Flash")
 
     out = args.out.resolve()

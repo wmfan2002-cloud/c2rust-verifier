@@ -41,10 +41,14 @@ C_TYPES = {
     "unsigned int": "u32", "int64_t": "i64", "uint64_t": "u64",
     "long long": "i64", "long long int": "i64", "signed long long": "i64",
     "signed long long int": "i64", "unsigned long long": "u64",
-    "unsigned long long int": "u64", "_Bool": "bool", "bool": "bool", "double": "f64",
+    "unsigned long long int": "u64",
+    "__int128": "i128", "__int128_t": "i128", "int128_t": "i128",
+    "unsigned __int128": "u128", "__uint128_t": "u128", "uint128_t": "u128",
+    "_Bool": "bool", "bool": "bool", "double": "f64",
 }
 C_CANONICAL = {**{f"{s}{n}": f"{'u' if s == 'u' else ''}int{n}_t"
                  for s in ("i", "u") for n in (8, 16, 32, 64)},
+               "i128": "__int128_t", "u128": "__uint128_t",
                "bool": "_Bool", "f64": "double"}
 RUST_TYPES = set(C_CANONICAL)
 SCOPE = ("Equality of the selected scalar return observation for all inputs in the "
@@ -248,7 +252,7 @@ def _execute(argv, remaining, log, *, cwd=None):
 
 
 def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
-                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, _ownership_obligation=None, _io_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, _ownership_obligation=None, _io_obligation=None, _composite_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
     """Verify one untrusted candidate with compiler-checked generated adapters.
 
     Set AUTOMATCH_SOLVER_PYTHON to a Python interpreter containing cvc5 if it is
@@ -268,6 +272,7 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             _string_obligation=_string_obligation,
             _ownership_obligation=_ownership_obligation,
             _io_obligation=_io_obligation,
+            _composite_obligation=_composite_obligation,
             scalar_loop_bound=scalar_loop_bound,
             callee_summaries=active_summaries,
         )
@@ -276,7 +281,23 @@ def verify_pair(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
 
 
 def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
-                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, _ownership_obligation=None, _io_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+                rust_root: Path, out: Path, timeout_s=30, *, c_flags=None, crate_config=None, contract=None, _buffer_obligation=None, _memory_obligation=None, _record_obligation=None, _record_return_obligation=None, _char_obligation=None, _finite_obligation=None, _state_obligation=None, _heap_graph_obligation=None, _string_obligation=None, _ownership_obligation=None, _io_obligation=None, _composite_obligation=None, scalar_loop_bound=16, callee_summaries=None) -> dict:
+    if isinstance(mapping,dict) and mapping.get('kind')=='relational_family':
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract overrides inferred family'}
+        from .family_proof import verify
+        return verify(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind') in ('inductive_heap','region_view'):
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by a heap induction'}
+        from .inductive_heap import verify as induct
+        return induct(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='borrowed_heap':
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by a heap footprint'}
+        from .borrowed_heap import verify as verify_footprint
+        return verify_footprint(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
+    if isinstance(mapping,dict) and mapping.get('kind')=='composite_contract' and _composite_obligation is None:
+        if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by composite contract inference'}
+        from .composite_contracts import verify as verify_composite
+        return verify_composite(c_fn,r_fn,mapping,c_root,rust_root,out,timeout_s,c_flags,crate_config)
     if isinstance(mapping,dict) and mapping.get('kind')=='bounded_ownership' and _ownership_obligation is None:
         if contract is not None:return {'status':'UNKNOWN','reason':'explicit contract cannot be replaced by ownership inference'}
         from .ownership_contracts import verify as verify_ownership
@@ -340,11 +361,16 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
     try:
         from .contracts import validate
         _is_special_obligation = any(x is not None for x in (
-            _ownership_obligation, _io_obligation, _string_obligation, _heap_graph_obligation,
+            _composite_obligation, _ownership_obligation, _io_obligation, _string_obligation, _heap_graph_obligation,
             _state_obligation, _finite_obligation, _record_return_obligation, _char_obligation,
             _record_obligation, _memory_obligation, _buffer_obligation,
         ))
-        if _ownership_obligation is not None:
+        if _composite_obligation is not None:
+            from .composite_contracts import contract as comp_contract
+            result['observation_contract'] = comp_contract(mapping)
+            result['scope'] = f"Bounded composite {mapping['family']} equivalence on topology {_composite_obligation['topology']['label']}"
+            result['backend'] = f"composite-{mapping['family']}-llvm-smt"
+        elif _ownership_obligation is not None:
             from .ownership_contracts import contract as own_contract
             result['observation_contract'] = own_contract(mapping)
             result['scope'] = f"Bounded heap ownership ({mapping['ownership_mode']}) on topology {_ownership_obligation['topology']['label']}"
@@ -409,7 +435,13 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             raise ValueError("c_flags must be a list of strings")
         result["build_configuration"] = {"c_flags": flags, "rust_edition": "2021"}
         use_crate = crate_config is not None or (roots["rust"] / "Cargo.toml").is_file()
-        if _ownership_obligation is not None:
+        if _composite_obligation is not None:
+            from .composite_contracts import plan as comp_plan, adapters as comp_adapters
+            comp_plan(c_fn, r_fn, mapping, use_crate)
+            c_path_tmp, r_path_tmp = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)
+            _ct_pre, _rt_pre, _ms_pre = comp_adapters(c_fn, r_fn, c_path_tmp, r_path_tmp, mapping, _composite_obligation['topology'], use_crate)
+            c_types = list(_ms_pre['inputs']); r_types = list(_ms_pre['inputs']); output = _ms_pre['output']; permutation = list(range(len(c_types)))
+        elif _ownership_obligation is not None:
             from .ownership_contracts import plan as own_plan, adapters as own_adapters
             own_plan(c_fn, r_fn, mapping, use_crate)
             c_path_tmp, r_path_tmp = _source(roots["c"], c_fn), _source(roots["rust"], r_fn)
@@ -472,7 +504,14 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                               "rust_argument_indices": permutation, "domain": "all C-defined inputs"}
         if not _is_special_obligation and result['observation_contract']['inputs']!='all_c_defined':result['contract']['domain']='recorded integer input ranges'
         _write(out / "source-sha256.json", initial)
-        if _ownership_obligation is not None:
+        if _composite_obligation is not None:
+            from .composite_contracts import adapters as comp_adapters
+            c_text, r_text, memory_spec = comp_adapters(c_fn, r_fn, c_path, r_path, mapping, _composite_obligation['topology'], use_crate)
+            result['contract']['domain'] = f"all bounded composite {mapping['family']} values under topology {_composite_obligation['topology']['label']}"
+            result['contract']['allocations'] = memory_spec['allocations']
+            if 'pointer_map' in memory_spec: result['contract']['pointer_map'] = memory_spec['pointer_map']
+            if 'byte_constraints' in memory_spec: result['contract']['byte_constraints'] = memory_spec['byte_constraints']
+        elif _ownership_obligation is not None:
             from .ownership_contracts import adapters as own_adapters
             c_text, r_text, memory_spec = own_adapters(c_fn, r_fn, c_path, r_path, mapping, _ownership_obligation['topology'], use_crate)
             result['contract']['domain'] = f"all bounded ownership values under topology {_ownership_obligation['topology']['label']} (zero heap leaks)"
@@ -562,6 +601,15 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             # Prevent clang dead-allocation / builtin heap elision from silently erasing
             # double-free, use-after-free, uninitialized heap reads, or leaked malloc() calls.
             cc.extend(["-fno-builtin-malloc", "-fno-builtin-calloc", "-fno-builtin-free", "-fno-builtin-realloc"])
+        if _composite_obligation is not None and mapping.get('family') in ('array_count','bulk_state','decimal_tokens'):
+            cc.extend(['-mllvm','-inline-threshold=2500','-mllvm','-unroll-threshold=4096'])
+        if _composite_obligation is not None and mapping.get('family') in ('owned_bytes','view_state','tree_views'):
+            # The generated dylib exports just the bridge. Bind lifecycle helpers
+            # to this translation unit for the IR and native builds alike.
+            cc.extend(['-fvisibility=hidden','-mllvm','-inline-threshold=2000'])
+        if _composite_obligation is not None and mapping.get('family')=='enum_context':
+            # Specialize the declared context through inlined helper calls.
+            cc.extend(['-mllvm','-inline-threshold=10000'])
         rc = [rustc, "--edition=2021", "--crate-name=automatch_candidate", "-C", "opt-level=3",
               "-C", "no-vectorize-loops", "-C", "no-vectorize-slp"]
         build = [
@@ -591,7 +639,8 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             from .crate import build as build_crate
             bridge = r_text.split("#[no_mangle]", 1)[1].rsplit("}", 1)[0]
             bridge = "#[unsafe(no_mangle)]" + bridge
-            if _state_obligation is not None or _heap_graph_obligation is not None:
+            if (_state_obligation is not None or _heap_graph_obligation is not None or
+                    (_composite_obligation is not None and memory_spec.get('external'))):
                 from .external_crate import build as external_build
                 bridge_fn={**r_fn,'receiver':None,'is_method':False}
                 result['build_configuration']['cargo']=external_build(roots['rust'],bridge_fn,memory_spec['external'],out,_execute,deadline,crate_config or {})
@@ -602,17 +651,21 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                 from .record_returns import external_adapter
                 from .external_crate import build as external_build
                 result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,external_adapter(c_fn,r_fn,mapping),out,_execute,deadline,crate_config or {})
-            elif _memory_obligation is None and _buffer_obligation is None and _record_obligation is None and _string_obligation is None and _ownership_obligation is None and _io_obligation is None:
+            elif _memory_obligation is None and _buffer_obligation is None and _record_obligation is None and _string_obligation is None and _ownership_obligation is None and _io_obligation is None and _composite_obligation is None:
                 from .external_crate import build as external_build, scalar_adapter
                 result["build_configuration"]["cargo"] = external_build(roots["rust"],r_fn,scalar_adapter(bridge),out,_execute,deadline,crate_config or {})
             else:
-                result["build_configuration"]["cargo"] = build_crate(roots["rust"], r_fn, bridge, out, _execute, deadline, crate_config or {})
+                bridge_fn = {**r_fn, 'receiver': None, 'is_method': False} if _composite_obligation is not None else r_fn
+                if _composite_obligation is not None and mapping.get('family') in ('borrowed_cursor','bit_reader','scalar_views'):
+                    bridge_fn={**bridge_fn,'scope_kinds':[]}
+                result["build_configuration"]["cargo"] = build_crate(roots["rust"], bridge_fn, bridge, out, _execute, deadline, crate_config or {})
         use_memory_worker = any(x is not None for x in (
-            _ownership_obligation, _io_obligation, _string_obligation, _heap_graph_obligation,
+            _composite_obligation, _ownership_obligation, _io_obligation, _string_obligation, _heap_graph_obligation,
             _state_obligation, _record_obligation, _memory_obligation, _record_return_obligation,
         ))
         worker = HERE / ("vendor/memory_worker.py" if use_memory_worker else "vendor/buffer_worker.py" if _buffer_obligation is not None else "vendor/scalar_worker.py")
         contract_kind = (
+            'composite_contract' if _composite_obligation is not None else
             'bounded_ownership' if _ownership_obligation is not None else
             'bounded_stream_io' if _io_obligation is not None else
             'bounded_string' if _string_obligation is not None else
@@ -659,6 +712,13 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
             if 'pointer_map' in memory_spec:spec['pointer_map']=memory_spec['pointer_map']
             if memory_spec.get('check_no_heap_leak'):spec['check_no_heap_leak']=True
             if memory_spec.get('byte_constraints'):spec['byte_constraints']=memory_spec['byte_constraints']
+            if (_composite_obligation is not None and mapping.get('family')=='owned_bytes'
+                    and mapping.get('mode')=='duplicate'):
+                spec['subject']['isolated_duplicate']=True
+            if memory_spec.get('context_frame'):
+                if _composite_obligation is None or mapping.get('family')!='enum_context':
+                    raise ValueError('unbound context frame')
+                spec['subject']['context_frame']=memory_spec['context_frame']
             if _heap_graph_obligation is not None and memory_spec.get('heap_graph'):spec['heap_graph']=memory_spec['heap_graph']
         if _char_obligation is not None or _finite_obligation is not None:spec.update(input_ranges=[],loop_bound=mapping['loop_bound'])
         if _buffer_obligation is not None:spec['buffer_length']=_buffer_obligation['length']
@@ -696,10 +756,11 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
         result.update(checked)
         if callee_summaries is not None:
             ir_reuses = result.get("solver", {}).get("summary_reuses", [])
-            used_ids = sorted({s["summary_id"] for s in callee_summaries})
+            supplied_ids = {s["summary_id"] for s in callee_summaries}
+            used_ids = sorted(supplied_ids & {r.get("summary_id") for r in ir_reuses})
             result["compositional"] = {
                 "enabled": True,
-                "supplied_summaries": used_ids,
+                "supplied_summaries": sorted(supplied_ids),
                 "ir_summary_reuses": ir_reuses,
                 "ir_reuse_count": len(ir_reuses),
                 "used_summaries": used_ids if result.get("status") == "PROVED_SCOPED" else [],
@@ -728,7 +789,7 @@ def _verify_pair_impl(c_fn: dict, r_fn: dict, mapping: list[dict], c_root: Path,
                                         "restricted LLVM interpreter", "cvc5", "native replay ABI"]
         result["checker_sha256"] = {str(p.relative_to(HERE)): _hash(p) for p in [Path(__file__),
                                         HERE / "vendor/scalar_worker.py", HERE / "vendor/verify_ir.py", HERE / "buffer.py",
-                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/memory_worker.py", HERE / "vendor/pbt_prefilter.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "heap_graph.py", HERE / "string_contracts.py", HERE / "ownership_contracts.py", HERE / "io_contracts.py", HERE / "proof_cache.py", HERE / "parallel.py", HERE / "adaptive_timeout.py", HERE / "diff_fuzz.py", HERE / "fuzz_corpus.py", HERE / "fuzz_repair.py", HERE / "unbounded_proof.py", HERE / "rustc_repair.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"] if p.is_file()}
+                                        HERE / "vendor/buffer_ir.py", HERE / "vendor/buffer_worker.py", HERE / "memory.py", HERE / "vendor/memory_ir.py", HERE / "vendor/vector_growth.py", HERE / "vendor/memory_worker.py", HERE / "vendor/pbt_prefilter.py", HERE / "vendor/integer_ir.py", HERE / "link_c.py", HERE / "vendor/lto_worker.py", HERE / "records.py", HERE / "record_returns.py", HERE / "char_contracts.py", HERE / "finite_contracts.py", HERE / "external_crate.py", HERE / "auto_link.py", HERE / "aggregate_shapes.py", HERE / "state_records.py", HERE / "state_shapes.py", HERE / "heap_graph.py", HERE / "string_contracts.py", HERE / "ownership_contracts.py", HERE / "io_contracts.py", HERE / "proof_cache.py", HERE / "borrowed_heap.py", HERE / "inductive_heap.py", HERE / "descent_ir.py", HERE / "scan_ir.py", HERE / "owned_bytes.py", HERE / "vector_cursor.py", HERE / "tagged_state.py", HERE / "array_count.py", HERE / "bulk_state.py", HERE / "bit_reader.py", HERE / "scalar_views.py", HERE / "view_state.py", HERE / "record_pool.py", HERE / "bit_writer.py", HERE / "tree_views.py", HERE / "decimal_tokens.py", HERE / "cursor_contracts.py", HERE / "enum_context.py", HERE / "borrowed_slice.py", HERE / "paired_text.py", HERE / "counted_text.py", HERE / "composite_contracts.py", HERE / "fixed_buffer_contracts.py", HERE / "parallel.py", HERE / "adaptive_timeout.py", HERE / "diff_fuzz.py", HERE / "fuzz_corpus.py", HERE / "fuzz_repair.py", HERE / "unbounded_proof.py", HERE / "rustc_repair.py", HERE / "vendor/layout_ir.py", HERE / "vendor/aggregate_ir.py", HERE / "compositional.py"] if p.is_file()}
         result["untracked_build_inputs"] = "System headers and dependencies outside the project roots remain trusted."
         if result.get("status") == "UNKNOWN" and _EXPORT_VERUS_CTX.get():
             r_low = str(result.get("reason", "")).lower()

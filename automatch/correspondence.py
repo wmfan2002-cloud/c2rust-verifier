@@ -172,27 +172,120 @@ class RegionIndex:
             self._summaries[key]=frozenset(features)
         return self._summaries[key]
 
-def rank(c,rust,k=8,preferred=(),*,c_index=None,rust_index=None):
+def _name_similarity(c_name, r_fn):
+    """Hypothesis-only lexical name similarity supporting prefix stripping & inherent impl names."""
+    ct = tokens(c_name)
+    rt = tokens(r_fn['name'])
+    qn = r_fn.get('qualified_name') or r_fn['name']
+    rqt = tokens(qn)
+    best = max(overlap(ct, rt), 0.95 * overlap(ct, rqt))
+    # Also compare after stripping a single leading C library prefix token (e.g. ini_lskip -> lskip, parg_reorder -> reorder)
+    if '_' in c_name:
+        stripped = c_name.split('_', 1)[1]
+        st = tokens(stripped)
+        if st:
+            best = max(best, 0.92 * overlap(st, rt), 0.88 * overlap(st, rqt))
+    # Constructor hint: *_init / *_new / *_alloc / *_create <-> Type::new / Type::empty
+    c_low = c_name.lower()
+    if any(c_low.endswith(sfx) for sfx in ('_init', '_new', '_alloc', '_create')) and r_fn['name'] in {'new', 'default', 'empty'}:
+        best = max(best, 0.90)
+    # Some C APIs concatenate the opaque handle type with the operation.
+    owner=qn.partition('::')[0].split('<')[0].replace('_','').lower()
+    op=r_fn['name'].replace('_','').lower()
+    compact=c_low.replace('_','')
+    if '::' in qn and (compact==owner+op or compact==op):best=max(best,0.99)
+    elif '::' in qn and compact+'len'==owner+op:best=max(best,0.89)
+    elif '::' in qn and compact in {owner+s for s in ('dup','copy','clone')} and op in ('newlen','frombytes'):
+        best=max(best,0.82)
+    if r_fn['name'].endswith('_byte'):
+        from .enum_context import _byte_name
+        if _byte_name(c_name,r_fn['name']):best=max(best,0.86)
+    return best
+
+
+def _ranking_interface(c,r):
+    from .paired_text import compatible
+    if compatible(c,r):return 1.0,1.0,1.0
+    """Account for receiver, result and context lifting only during retrieval."""
+    ps=c['params']
+    rs=r['params']
+    recv=r.get('receiver')
+    arity=1/(1+abs(len(ps)-len(rs)-bool(recv)))
+    interface=_interface_overlap(c,r)
+    returns=_return_overlap(c,r)
+    if recv and recv.get('type')=='&mut self' and c.get('body') and r.get('body'):
+        from .region_views import proposals as updates
+        if updates(c,r):return 1.0,1.0,1.0
+    owner=r.get('qualified_name','').partition('::')[0].replace('_','').lower()
+    if (owner and '::' in r.get('qualified_name','') and
+            ((recv and ps and ps[0]['type'].removeprefix('const ').replace('_','').lower()==owner)
+             or (not recv and r.get('return_type')=='Self' and c.get('return_type','').lower()==owner))):
+        # A shared owner alone says little about an operation. Check the
+        # remaining arguments, accounting for a C data/extent pair becoming a slice.
+        args=[p['type'].removeprefix('const ') for p in ps[1 if recv else 0:]]
+        dst=[p['type'] for p in rs]
+        same_owner=lambda t: t.replace('_','').lower()==owner
+        body_ok=(not args and not dst or args==['size_t'] and dst==['usize']
+                 or len(args)==1 and same_owner(args[0]) and len(dst)==1
+                 and (same_owner(dst[0].removeprefix('&')) or dst==['&[u8]'])
+                 or args in (['char *'],['void *','size_t'],['char *','size_t'],['unsigned char *','size_t']) and dst==['&[u8]']
+                 or args==['char *','char *','size_t'] and dst==['&[u8]','&[u8]'])
+        ct=c['return_type'];rt=r['return_type']
+        if body_ok and (same_owner(ct) and rt in ('Self','()') or (ct,rt) in
+                        {('void','()'),('size_t','usize'),('int','i32')}):
+            return 1.0,1.0,1.0
+    if len(ps)==1 and '*' in ps[0]['type']:
+        if (not rs and not recv and c['return_type']=='void' and
+                'const' not in ps[0]['type'] and r['return_type'] in ('Self',r.get('qualified_name','').split('::')[0])
+                and r['name'] in {'new','default','empty'}):
+            return 1.0,1.0,1.0
+        if (recv and recv['type']=='&self' and len(rs)==1 and rs[0]['type']=='Option<usize>'
+                and 'struct ' in ps[0]['type'] and c['return_type']=='int' and r['return_type']=='bool'):
+            return 1.0,1.0,1.0
+        if recv and not rs and recv['type'] in ('&self','&mut self'):
+            interface=1.0
+    if (rs and not recv and rs[0]['type'] in r.get('enum_types',{}) and c.get('enum_types')
+            and c['return_type'] in ('bool','_Bool') and r['return_type']=='bool'):
+        if ([p['type'] for p in ps], [p['type'] for p in rs[1:]]) in [
+            (['const char *'],['u8']),(['const char *','size_t'],['&str','usize'])]:
+            return 1.0,1.0,1.0
+    # Two C result slots become one Rust borrowed return. Lifetime names
+    # identify the input borrow and never affect the amount of evidence.
+    if (len(rs)==2 and not recv and rs[0]['type'] in r.get('enum_types',{})
+            and c.get('enum_types') and [p['type'] for p in ps]==['const char *','const char **','size_t *']
+            and c['return_type']=='void' and re.fullmatch(r"&(?:'\w+ )?str",rs[1]['type'])
+            and r['return_type']=='Option<'+rs[1]['type']+'>'):
+        return 1.0,1.0,1.0
+    if (len(rs)==2 and not recv and rs[0]['type'] in r.get('enum_types',{})
+            and rs[1]['type']=='&str' and c.get('enum_types') and ps and ps[0]['type']=='const char *'):
+        if len(ps)==1:return 1.0,1.0,returns
+        if len(ps)==2 and ps[1]['type']=='size_t *' and c['return_type']=='void' and r['return_type']=='usize':
+            return 1.0,1.0,1.0
+    return arity,interface,returns
+
+
+def rank(c,rust,k=8,preferred=(),*,c_index=None,rust_index=None,caller_ties=None):
     rows=[]
+    from .adaptive import role_conflict
     cb=tokens(_code(c.get('body','')));preferred=set(preferred)
     cfeatures=semantic_features(c);csummary=c_index.summary(c) if c_index else cfeatures
     for r in rust:
-        name=overlap(tokens(c['name']),tokens(r['name']))
+        name=_name_similarity(c['name'], r)
         body=overlap(cb,tokens(_code(r.get('body',''))))
         calls=overlap(set(c.get('callees',[])),set(r.get('callees',[])))
-        arity=1/(1+abs(len(c['params'])-len(r['params'])))
+        arity,interface,returns=_ranking_interface(c,r)
         rid=identity(r)
         rfeatures=semantic_features(r);rsummary=rust_index.summary(r) if rust_index else rfeatures
         const=overlap({x for x in csummary if x.startswith('constant:')},{x for x in rsummary if x.startswith('constant:')})
-        structure=overlap(cfeatures,rfeatures);interface=_interface_overlap(c,r);returns=_return_overlap(c,r)
+        structure=overlap(cfeatures,rfeatures)
         neighborhood=overlap(set(csummary),set(rsummary))
         score=.22*name+.03*body+.02*calls+.05*arity+.08*const+.14*structure+.18*interface+.10*returns+.18*neighborhood
         rows.append({'rust_id':rid,'score':round(score,6),'provenance_hint':rid in preferred,
-                     'hypothesis':True,'translation_identity':'unestablished',
+                     'role_conflict':role_conflict(c['name'],r['name']),'hypothesis':True,'translation_identity':'unestablished',
                      'signals':{'name':name,'body_tokens':body,'calls':calls,'arity':arity,'constants':const,'normalized_operations':structure,'interface':interface,'return_type':returns,'call_neighborhood':neighborhood}})
     # Provenance is a bounded tie-break hint. It cannot crowd out a much stronger
     # independently retrieved hypothesis and never substitutes for checking.
-    rows.sort(key=lambda x:(-(x['score']+.01*x['provenance_hint']),x['rust_id']))
+    rows.sort(key=lambda x:(bool(x['role_conflict']),-(x['score']+.01*x['provenance_hint']),-(caller_ties or {}).get(x['rust_id'],0),x['rust_id']))
     return rows[:k]
 
 
@@ -328,6 +421,13 @@ class CandidateIndex:
         stop={'return','fn','pub','int','uint','let','mut','u','i','t','const','void'}
         direct=semantic_features(f);summary=regions.summary(f) if regions else direct
         features={'name:'+x for x in tokens(f['name'])}
+        op=f['name'].replace('_','').lower()
+        features.add('operation:'+op)
+        owner,sep,_=(f.get('qualified_name') or '').partition('::')
+        if sep:
+            combined=owner.replace('_','').lower()+op
+            features.add('operation:'+combined)
+            if combined.endswith('len'):features.add('operation:'+combined[:-3])
         features.update('lex:'+x for x in tokens(_code(f.get('body','')))-stop)
         features.update(direct)
         features.update('neighborhood:'+x for x in summary)
@@ -342,7 +442,12 @@ class CandidateIndex:
         # an interface hypothesis only; it neither invents an extent contract
         # nor removes any parameter from the later adapter check.
         inferred=range(max(0,arity-memory_count),arity+memory_count+1) if memory_count else ()
-        arities=sorted({a for a in [arity,*extra_arities,*inferred] if type(a)==int and a>=0})
+        lifted=[]
+        if f.get('enum_types') and f['params'] and f['params'][0]['type']=='const char *':
+            lifted.append(arity+1)
+        if arity>=2 and f['params'][-1]['type']=='size_t' and any('*' in p['type'] for p in f['params'][:-1]):
+            lifted.append(arity-1)
+        arities=sorted({a for a in [arity,*extra_arities,*inferred,*lifted] if type(a)==int and a>=0})
         arity_set=set(arities);pool_size=sum(len(self.arity[a]) for a in arities);scores=Counter()
         features=self.features(f,source_index or self.source_regions)
         posting_counts={token:sum(len(self.postings.get((a,token),())) for a in arities) for token in features}
@@ -393,8 +498,8 @@ def decision(ranked,min_score=0.55,min_margin=0.05):
     """Similarity-based abstention; exploratory proofs cannot establish identity."""
     if not 0<=min_score<=1 or not 0<=min_margin<=1:raise ValueError('invalid matching decision thresholds')
     score=ranked[0]['score'] if ranked else None
-    margin=score-ranked[1]['score'] if len(ranked)>1 else score
-    selected=bool(ranked) and score>=min_score and margin>=min_margin
+    margin=score-ranked[1]['score'] if len(ranked)>1 and not ranked[1].get('role_conflict') else score
+    selected=bool(ranked) and not ranked[0].get('role_conflict') and score>=min_score and margin>=min_margin
     return {'status':'PROPOSED' if selected else 'ABSTAIN','rust_entry':ranked[0]['rust_id'] if selected else None,
             'score':score,'margin':margin,'min_score':min_score,'min_margin':min_margin,
             'score_kind':'weighted similarity, not a probability','semantic_equivalence':'UNESTABLISHED'}

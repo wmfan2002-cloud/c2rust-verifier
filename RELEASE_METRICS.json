@@ -1,230 +1,135 @@
 {
-  "version": "1.7.0",
-  "date": "2026-12-02",
-  "author": "Luqman Arshad",
-  "environment": {
-    "platform": "macOS-27.2.1-arm64-arm-64bit",
-    "machine": "arm64",
-    "cpu_count": 10,
-    "python": "3.12.14",
-    "solver_python": "<WORK_ROOT>/work/equivalence-automation-env/bin/python",
-    "cvc5": "1.3.1",
-    "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
-    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
-    "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
-    "timestamp_utc": "2026-12-02T14:07:43Z"
+  "by_repository_proved_total": {
+    "b64_c": [
+      1,
+      5
+    ],
+    "bencode": [
+      10,
+      19
+    ],
+    "brieflz": [
+      7,
+      19
+    ],
+    "btree_c": [
+      12,
+      68
+    ],
+    "csyncmers": [
+      3,
+      5
+    ],
+    "cwalk": [
+      13,
+      51
+    ],
+    "inih": [
+      7,
+      10
+    ],
+    "jsmn": [
+      3,
+      6
+    ],
+    "json_parser": [
+      0,
+      10
+    ],
+    "kd3": [
+      18,
+      26
+    ],
+    "lib2bit": [
+      4,
+      22
+    ],
+    "libvcd": [
+      2,
+      8
+    ],
+    "match_c": [
+      0,
+      1
+    ],
+    "optparse": [
+      12,
+      15
+    ],
+    "parg": [
+      3,
+      9
+    ],
+    "rbtree_c": [
+      5,
+      30
+    ],
+    "rect_pack_h": [
+      3,
+      12
+    ],
+    "sds": [
+      20,
+      49
+    ],
+    "semver": [
+      17,
+      33
+    ],
+    "siphash": [
+      2,
+      2
+    ],
+    "smaz": [
+      1,
+      2
+    ],
+    "tinf": [
+      16,
+      22
+    ],
+    "tiny_aes_c": [
+      19,
+      20
+    ],
+    "tiny_bignum_c": [
+      21,
+      27
+    ]
   },
-  "test": {
-    "modules_run": 50,
-    "run": 369,
-    "passed": 369,
-    "failures": 0,
-    "errors": 0,
-    "skipped": 0,
-    "wall_seconds": 607.67,
-    "successful": true
+  "evidence": "Local research snapshot. The private corpus and raw solver receipts are not bundled.",
+  "inventory": 471,
+  "ledger_sha256": "037d6a5390d9a05c23e8100f69cc65ae7228567e3facfb27483c1cbe9c396da4",
+  "original_research_distribution_sha256": "7383bed35a1eb1f60e50ac78b65f22a8f213bca29df0be64bd4630004529714a",
+  "proved": 199,
+  "scope": {
+    "has_source_induction": 45,
+    "only_block_repeat_bounded": 137,
+    "unrestricted_repository_claims": 0
   },
-  "soundness_audit": {
-    "total_probes": 20,
-    "passed_probes": 20,
-    "all_passed": true
+  "snapshot_counts": {
+    "development or repair snapshot": [
+      103,
+      226
+    ],
+    "original snapshot": [
+      96,
+      245
+    ]
   },
-  "executable_embedded_files": 179,
-  "executable_bytes": 2526078,
-  "executable_sha256": "25a12f6b0fc2ddf21674dd74435bfd0fad38f92052afcb8c59d2c179e4ac7d34",
-  "benchmarks": {
-    "set_f_real_differential_fuzzing": {
-      "repos_evaluated": 7,
-      "repos_meeting_80pct_line_coverage": 7,
-      "aggregate_c_line_coverage_pct": 92.13,
-      "total_c_lines_covered": 4240,
-      "total_c_lines": 4602,
-      "aggregate_c_branch_coverage_pct": 73.92,
-      "total_c_branches_covered": 2171,
-      "total_c_branches": 2937,
-      "total_heldout_tests": 1785,
-      "baseline_passed": 1287,
-      "baseline_pass_rate_pct": 72.1,
-      "baseline_semantic_mismatches": 498,
-      "rust_memory_or_panic_violations": 0,
-      "post_repair_passed": 1377,
-      "post_repair_pass_rate_pct": 77.14,
-      "tests_recovered_offline_repair": 90,
-      "injected_defect_detection": "3/3 (100.0%)",
-      "repos_formally_proved_by_fuzzing_alone": 0,
-      "total_eval_seconds": 1.1619
-    },
-    "set_a_real_3_repos": {
-      "denominator": 52,
-      "v1_4_proved": 11,
-      "v1_5_proved": 11,
-      "v1_5_coverage_pct": 21.15,
-      "v1_4_solver_seconds": 8.4283,
-      "v1_5_solver_seconds": 5.0354,
-      "v1_4_wall_seconds": 244.06,
-      "v1_5_cold_j4_wall_seconds": 60.94,
-      "v1_5_warm_cache_wall_seconds": 5.93,
-      "cold_speedup_x": 4.0,
-      "warm_speedup_x": 41.16,
-      "false_proofs": 0
-    },
-    "set_b_real_9_repos": {
-      "denominator": 188,
-      "v1_4_proved": 26,
-      "v1_5_proved": 26,
-      "v1_5_coverage_pct": 13.83,
-      "v1_4_solver_seconds": 24.5511,
-      "v1_5_solver_seconds": 14.0167,
-      "v1_4_wall_seconds": 918.83,
-      "v1_5_cold_j4_wall_seconds": 262.88,
-      "cold_speedup_x": 3.5,
-      "false_proofs": 0
-    },
-    "set_c_synth_frozen_v12": {
-      "denominator": 23,
-      "v1_4_proved": 15,
-      "v1_5_proved": 15,
-      "ground_truth_matches": 23,
-      "v1_4_wall_seconds": 136.82,
-      "v1_5_cold_j4_wall_seconds": 54.22,
-      "v1_5_warm_cache_wall_seconds": 0.39,
-      "cold_speedup_x": 2.52,
-      "warm_speedup_x": 350.82,
-      "false_proofs": 0
-    },
-    "set_d_synth_frozen_v13": {
-      "denominator": 27,
-      "v1_4_proved": 17,
-      "v1_5_proved": 17,
-      "ground_truth_matches": 26,
-      "v1_4_wall_seconds": 253.9,
-      "v1_5_cold_j4_wall_seconds": 91.17,
-      "v1_5_warm_cache_wall_seconds": 1.56,
-      "cold_speedup_x": 2.78,
-      "warm_speedup_x": 162.76,
-      "false_proofs": 0
-    },
-    "set_e_crosspaper_rustassure_vert": {
-      "denominator": 26,
-      "v1_4_proved": 17,
-      "v1_5_proved": 17,
-      "ground_truth_matches": 26,
-      "v1_4_solver_seconds": 23.8373,
-      "v1_5_solver_seconds": 9.0356,
-      "v1_4_wall_seconds": 461.62,
-      "v1_5_cold_j4_wall_seconds": 113.74,
-      "v1_5_warm_cache_wall_seconds": 0.87,
-      "cold_speedup_x": 4.06,
-      "warm_speedup_x": 530.6,
-      "false_proofs": 0
-    },
-    "set_g_synth_extended_v15": {
-      "denominator": 18,
-      "v1_4_proved": 2,
-      "v1_4_ground_truth_matches": 5,
-      "v1_5_proved": 11,
-      "v1_5_different_caught": 5,
-      "v1_5_sound_unknown": 2,
-      "v1_5_ground_truth_matches": 18,
-      "v1_5_cold_j1_wall_seconds": 56.24,
-      "v1_5_cold_j4_wall_seconds": 14.2,
-      "v1_5_warm_cache_wall_seconds": 0.05,
-      "parallel_speedup_vs_j1_x": 3.96,
-      "warm_speedup_vs_j1_x": 1124.8,
-      "false_proofs": 0
-    },
-    "v17_realworld_equal_budget_fuzz_repair": {
-      "repos_evaluated": 6,
-      "mean_c_line_coverage_pct": 95.84,
-      "mean_c_branch_coverage_pct": 83.73,
-      "total_independent_holdout_tests": 1358,
-      "split_overlap_count": 0,
-      "baseline_passed": 480,
-      "baseline_pct": 35.35,
-      "offline_passed": 492,
-      "offline_pct": 36.23,
-      "direct_llm_equal_budget_passed": 563,
-      "direct_llm_equal_budget_pct": 41.46,
-      "direct_llm_total_tokens": 529689,
-      "verifier_v17_passed": 1074,
-      "verifier_v17_pct": 79.09,
-      "verifier_v17_total_tokens": 648831,
-      "verifier_v17_delta_vs_baseline": 594,
-      "verifier_v17_delta_vs_offline": 582,
-      "verifier_v17_delta_vs_direct_llm": 511,
-      "shared_5_v16_repos_v17_passed": 840,
-      "shared_5_v16_repos_v17_valid": 1124,
-      "shared_5_v16_repos_v17_pct": 74.73,
-      "v16_baseline_5_repos_pct": 32.62,
-      "repos_improved_count": 6,
-      "repos_at_100pct_count": 4,
-      "adjudicated_c_oracle_conflicts": 3,
-      "cargo_tests_passed": 275,
-      "cargo_tests_failed": 0,
-      "rust_memory_or_panic_violations": 0,
-      "formally_proved": false,
-      "original_sources_unchanged": true
-    },
-    "v17_generalization_and_ablation_study": {
-      "date": "2026-12-07",
-      "frozen_verifier_commit": "ba2f48f4aa87a91d3443f59b22affa0c87fd37c8",
-      "formally_proved": false,
-      "all_original_sources_unchanged": true,
-      "all_overlap_zero": true,
-      "pillar1_independent_unit_test_audit": {
-        "total_audited": 6,
-        "confirmed_true_positives": 6,
-        "false_positives": 0,
-        "precision_pct": 100.0,
-        "original_v17_confirmed": 3,
-        "unseen_cohort_confirmed": 3
-      },
-      "pillar3_unseen_generalization": {
-        "total_repos_screened": 54,
-        "qualified_and_evaluated": 17,
-        "excluded_already_100pct_baseline": 15,
-        "excluded_upstream_c_sanitizer_or_portability": 17,
-        "excluded_below_80pct_cov_or_transpile": 5,
-        "total_sealed_holdout_tests": 3266,
-        "baseline_passed": 2438,
-        "baseline_pct": 74.65,
-        "offline_passed": 2438,
-        "offline_pct": 74.65,
-        "direct_llm_passed": 2437,
-        "direct_llm_pct": 74.62,
-        "direct_llm_regressed_repos": 2,
-        "direct_llm_tokens": 1835830,
-        "fluorine_style_passed": 2478,
-        "fluorine_style_pct": 75.87,
-        "fluorine_style_tokens": 1832959,
-        "frozen_v17_passed": 2604,
-        "frozen_v17_pct": 79.73,
-        "frozen_v17_macro_pct": 80.24,
-        "frozen_v17_solved_repos": 3,
-        "frozen_v17_improved_repos": 7,
-        "frozen_v17_regressed_repos": 0,
-        "frozen_v17_tokens": 1653056
-      },
-      "pillar4_10repo_ablation": {
-        "repos_evaluated": 10,
-        "total_sealed_holdout_tests": 1746,
-        "baseline_pct": 51.55,
-        "full_v17_pct": 72.34,
-        "full_v17_tokens": 781531,
-        "no_coupled_pct": 60.14,
-        "no_sbfl_pct": 62.6,
-        "no_sbfl_tokens": 1169685,
-        "no_adjudication_pct": 62.66,
-        "fluorine_style_pct": 60.48,
-        "fluorine_style_tokens": 1472418
-      },
-      "pillar6_regression_and_soundness_reverified": {
-        "regression_passed": 369,
-        "regression_total": 369,
-        "regression_seconds": 801.157,
-        "soundness_probes_passed": 20,
-        "soundness_probes_total": 20
-      }
-    }
-  }
+  "unit": "Unique C functions with scoped candidate proofs. No unrestricted repository claim.",
+  "unresolved": {
+    "callee_summary": 7,
+    "candidate_difference": 12,
+    "heap_or_global_model": 3,
+    "loop_bound": 1,
+    "no_admitted_contract": 233,
+    "rejected_correspondence": 1,
+    "resource_budget": 1,
+    "safety_unestablished": 6,
+    "solver_or_resource_limit": 1,
+    "undefined_source_behavior": 3,
+    "unsupported_ir": 4
+  },
+  "version": "2.1.0.dev1"
 }

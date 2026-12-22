@@ -11,12 +11,37 @@ def extended(e, op, env):
     def ext(x,n,signed=False): return e.s.mkTerm(e.s.mkOp(K.BITVECTOR_SIGN_EXTEND if signed else K.BITVECTOR_ZERO_EXTEND,n),x)
     # LLVM LangRef: scmp/ucmp produce exactly -1, 0 or 1 in the return
     # type (at least i2); argument signedness selects the comparison.
-    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(?P<ret>i(?:2|8|16|32|64)) @llvm\.(?P<cmp>scmp|ucmp)\.(?P=ret)\.(?P<arg>i(?:1|8|16|32|64))\((?P=arg) (?P<a>[^,)]+), (?P=arg) (?P<b>[^,)]+)\)(?: #\d+)?',op)
+    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(?P<ret>i(?:2|8|16|32|64|128)) @llvm\.(?P<cmp>scmp|ucmp)\.(?P=ret)\.(?P<arg>i(?:1|8|16|32|64|128))\((?P=arg) (?:noundef )?(?P<a>[^,)]+), (?P=arg) (?:noundef )?(?P<b>[^,)]+)\)(?: #\d+)?',op)
     if m:
         ret,name,ty,av,bval=m.group('ret','cmp','arg','a','b')
         a,b=e.const(ty,av,env),e.const(ty,bval,env);w=int(ret[1:])
         lt=e.t(K.BITVECTOR_SLT if name=='scmp' else K.BITVECTOR_ULT,a,b)
         return e.t(K.ITE,lt,bv(w,-1),e.t(K.ITE,e.t(K.EQUAL,a,b),bv(w,0),bv(w,1))),e.true
+    # Saturating arithmetic intrinsics (Rust saturating_add / saturating_sub).
+    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:8|16|32|64|128)) @llvm\.([us])(add|sub)\.sat\.\1\(\1 (?:noundef )?([^,)]+), \1 (?:noundef )?([^)]+)\)(?: #\d+)?',op)
+    if m:
+        ty,sign,kind,av,bval=m.groups();w=int(ty[1:])
+        a,b=e.const(ty,av,env),e.const(ty,bval,env)
+        if sign=='u' and kind=='sub':
+            res=e.t(K.ITE,e.t(K.BITVECTOR_ULT,a,b),bv(w,0),e.t(K.BITVECTOR_SUB,a,b))
+            return res,e.true
+        if sign=='u' and kind=='add':
+            aw=ext(a,1,False);bw=ext(b,1,False);sw=e.t(K.BITVECTOR_ADD,aw,bw)
+            maxv=bv(w,(1<<w)-1)
+            ov=e.t(K.BITVECTOR_UGT,sw,bv(w+1,(1<<w)-1))
+            return e.t(K.ITE,ov,maxv,e.t(K.BITVECTOR_ADD,a,b)),e.true
+        aw=ext(a,1,True);bw=ext(b,1,True)
+        sw=e.t(K.BITVECTOR_ADD if kind=='add' else K.BITVECTOR_SUB,aw,bw)
+        smin_w=bv(w,1<<(w-1));smax_w=bv(w,(1<<(w-1))-1)
+        smin_e=ext(smin_w,1,True);smax_e=ext(smax_w,1,True)
+        raw=e.t(K.BITVECTOR_ADD if kind=='add' else K.BITVECTOR_SUB,a,b)
+        res=e.t(K.ITE,e.t(K.BITVECTOR_SLT,sw,smin_e),smin_w,e.t(K.ITE,e.t(K.BITVECTOR_SGT,sw,smax_e),smax_w,raw))
+        return res,e.true
+    # Branch prediction intrinsic @llvm.expect.* returns its first argument unchanged.
+    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:1|8|16|32|64|128)) @llvm\.expect\.\1\(\1 (?:noundef )?([^,)]+), \1 (?:noundef )?[^)]+\)(?: #\d+)?',op)
+    if m:
+        ty,av=m.groups()
+        return e.const(ty,av,env),e.true
     m=re.fullmatch(r'icmp samesign (eq|ne|ugt|uge|ult|ule|sgt|sge|slt|sle) (i\d+) ([^,]+), (.+)',op)
     if m:
         pred,ty,av,bval=m.groups();w=int(ty[1:])
@@ -61,7 +86,7 @@ def extended(e, op, env):
         if not 1<w<dw:return None
         a=e.const(ty,av,env)
         return ext(a,dw-w),e.t(K.BITVECTOR_SGE,a,bv(w,0))
-    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:8|16|32|64)) @llvm\.(ctpop|ctlz|cttz|abs)\.\1\(\1 ([^,)]+)(?:, i1 (true|false))?\)(?: #\d+)?',op)
+    m=re.fullmatch(r'(?:tail )?call (?:noundef )?(i(?:8|16|32|64|128)) @llvm\.(ctpop|ctlz|cttz|abs)\.\1\(\1 (?:noundef )?([^,)]+)(?:, i1 (true|false))?\)(?: #\d+)?',op)
     if m:
         ty,name,av,flag=m.groups();w=int(ty[1:]);a=e.const(ty,av,env)
         if (name=='ctpop')!=(flag is None):return None

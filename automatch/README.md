@@ -1,6 +1,6 @@
-# `automatch` Package (v1.7)
+# `automatch` Package (v2.1)
 
-Core Python package powering C2Rust Equivalence Verifier v1.7: repository-level differential fuzzing, Rust LLVM Ochiai SBFL localization, fail-closed executable ASan/UBSan C-oracle unit-test adjudication, dependency-coupled repair, and `cvc5`-backed bounded/compositional SMT verification.
+Core Python package powering C2Rust Equivalence Verifier v2.1: repository-level differential fuzzing, Rust LLVM Ochiai SBFL localization, fail-closed executable ASan/UBSan C-oracle unit-test adjudication, dependency-coupled repair, and `cvc5`-backed bounded/compositional SMT verification.
 
 ## Quick Start
 
@@ -9,7 +9,7 @@ Requires Python 3.11+ (3.12 tested), Clang (`llvm-profdata`, `llvm-cov`, ASan/UB
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[solver]'
+python -m pip install -e '.[families]'
 
 # Formal SMT verification with v1.5+ parallel/cache/adaptive-timeout stack
 python -m automatch.pipeline \

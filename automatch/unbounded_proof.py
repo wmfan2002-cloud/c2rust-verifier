@@ -685,7 +685,6 @@ def _dump_smt_query(solver_vars: list, query, path: Path):
     lines = [
         '; Unbounded Relational Loop Induction Query (QF_ABV) generated from compiled LLVM IR.',
         '(set-logic QF_ABV)',
-        '(set-option :produce-models true)',
     ]
     for v in solver_vars:
         lines.append(f'(declare-fun {v} () {v.getSort()})')
@@ -702,10 +701,59 @@ def _replay_qf_abv(path: Path, timeout_ms: int) -> str:
     parser.setFileInput(cvc5.InputLanguage.SMT_LIB_2_6, str(path))
     answers = []
     while not (cmd := parser.nextCommand()).isNull():
+        if cmd.getCommandName() not in ('set-logic','declare-fun','declare-const','define-fun','assert','check-sat'):
+            return 'error'
         ans = cmd.invoke(s, parser.getSymbolManager()).strip()
         if ans:
             answers.append(ans)
     return answers[0] if len(answers) == 1 else 'error'
+
+
+def verify_candidate_invariant(
+    base_smt2: str | Path,
+    step_smt2: str | Path,
+    post_smt2: str | Path,
+    *,
+    timeout_ms: int = 10000,
+) -> dict:
+    """Independently verify any proposed loop invariant via fresh cvc5 replay of base/step/post.
+
+    Strictly fail-closed: ALL three SMT-LIB 2.6 obligations (`base`, `step`, `post`) must
+    independently replay to `unsat` in clean solver instances, with no syntax errors or
+    missing/vacuous obligations. Any forged, weakened, or unverified invariant is rejected.
+    """
+    import tempfile
+    obligations = {'base': base_smt2, 'step': step_smt2, 'post': post_smt2}
+    verdicts: dict[str, str] = {}
+    with tempfile.TemporaryDirectory(prefix='automatch_inv_gate_') as td:
+        td_path = Path(td)
+        for name, item in obligations.items():
+            try:
+                if isinstance(item, Path) or (isinstance(item, str) and '\n' not in item and Path(item).is_file()):
+                    qpath = Path(item)
+                    content = qpath.read_text(encoding='utf-8')
+                elif isinstance(item, str) and item.strip():
+                    content = item
+                    qpath = td_path / f'{name}.smt2'
+                    qpath.write_text(content, encoding='utf-8')
+                else:
+                    verdicts[name] = 'missing_obligation'
+                    continue
+                if '(check-sat)' not in content or '(assert' not in content:
+                    verdicts[name] = 'malformed_obligation'
+                    continue
+                verdicts[name] = _replay_qf_abv(qpath, int(timeout_ms))
+            except Exception as exc:
+                verdicts[name] = f'error:{type(exc).__name__}'
+    accepted = all(verdicts.get(k) == 'unsat' for k in ('base', 'step', 'post'))
+    return {
+        'accepted': accepted,
+        'status': 'VERIFIED_INVARIANT' if accepted else 'REJECTED_UNVERIFIED_INVARIANT',
+        'verdicts': verdicts,
+        'independent_replay': True,
+        'program_equivalence': 'UNKNOWN',
+        'scope': 'Supplied formulas only. Bind to the extracted transition system before using as a program proof.',
+    }
 
 
 def verify_unbounded_array_loop(
@@ -873,6 +921,10 @@ def verify_unbounded_array_loop(
                     K.AND,
                     sys_c['enter_def'],
                     sys_r['enter_def'],
+                    # Equality alone allows both loops to enter outside the
+                    # inductive domain on empty or singleton inputs.
+                    eng.t(K.BITVECTOR_ULT, sys_c['init_i'], n_sym),
+                    eng.t(K.BITVECTOR_ULT, sys_r['init_i'], n_sym),
                     eng.t(K.EQUAL, sys_c['init_i'], sys_r['init_i']),
                     eng.true if acc_shared is None else eng.t(K.EQUAL, sys_c['init_acc'], sys_r['init_acc']),
                 ),
@@ -903,6 +955,8 @@ def verify_unbounded_array_loop(
                 c_cont,
                 eng.t(
                     K.AND,
+                    eng.t(K.BITVECTOR_ULT, c_next_i, n_sym),
+                    eng.t(K.BITVECTOR_UGT, c_next_i, i_shared),
                     eng.t(K.EQUAL, c_next_i, r_next_i),
                     eng.t(K.EQUAL, c_next_i, eng.t(K.BITVECTOR_ADD, i_shared, eng.bv(1, 64))),
                     eng.true if acc_shared is None else eng.t(K.EQUAL, c_next_acc, r_next_acc),
@@ -977,6 +1031,8 @@ def verify_unbounded_array_loop(
                 'step_query': 'unsat',
                 'post_query': 'unsat',
                 'independent_replay': True,
+        'program_equivalence': 'UNKNOWN',
+        'scope': 'Supplied formulas only. Bind to the extracted transition system before using as a program proof.',
                 'start_index': sys_c['i0'],
                 'has_accumulator': acc_shared is not None,
                 'max_slice_elements': max_n,

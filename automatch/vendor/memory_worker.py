@@ -9,7 +9,7 @@ import sys
 from scalar_worker import TYPE_INFO,_write,_hash,_bits_to_native,_normalize_output,_model_value
 from buffer_worker import replay_query
 from memory_ir import MemoryEngine,verify_memory
-from pbt_prefilter import apply_byte_constraints, make_memory_pbt_callback
+from pbt_prefilter import check_native_strings, apply_byte_constraints, make_memory_pbt_callback
 
 
 def _decode_typed_region(raw_bytes, element):
@@ -66,7 +66,8 @@ def run(spec_path):
             natives=[getattr(lib,symbol) for lib in libs]
             for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]
             pbt_cb=make_memory_pbt_callback(natives,sizes,pointer_map,types,ret,TYPE_INFO,_bits_to_native,_normalize_output,byte_constraints=byte_constraints)
-        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints,pbt_callback=pbt_cb)
+        live_box={}
+        proof=verify_memory(*irs,symbol,regions,spec['timeout_ms'],directory/'query.smt2',spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints,pbt_callback=pbt_cb,_live_out=live_box)
         result['solver']=proof;_write(directory/'solver-result.json',proof)
         if proof.get('pbt_prefilter'):
             result['pbt_prefilter']=proof['pbt_prefilter']
@@ -81,8 +82,11 @@ def run(spec_path):
         if natives is None:
             libs=[ctypes.CDLL(str(directory/(lang+spec['extension']))) for lang in ['c','rust']];natives=[getattr(lib,symbol) for lib in libs]
             for fn in natives:fn.argtypes=[ctypes.c_void_p]*ptr_count+[TYPE_INFO[t][1] for t in types];fn.restype=TYPE_INFO[ret][1]
-        engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints)
-        expressions=[engine.execute(ir,symbol,initialize=i==0)[0] for i,ir in enumerate(irs)]
+        if 'engine' in live_box and 'expressions' in live_box:
+            engine=live_box['engine'];expressions=live_box['expressions']
+        else:
+            engine=MemoryEngine(regions,spec['timeout_ms'],spec['loop_bound'],callee_summaries=callee_summaries,subject=subject,pointer_map=pointer_map,advanced_memory=advanced_memory,heap_graph=heap_graph,check_no_heap_leak=check_no_heap_leak,byte_constraints=byte_constraints)
+            expressions=[engine.execute(ir,symbol,initialize=i==0)[0] for i,ir in enumerate(irs)]
         flat=['u8']*total+types;rng=random.Random(725271)
         patterns=[0,1,127,128,255,0xffffffffffffffff]
         if 'f64' in types:patterns+=[0x7ff0000000000000,0xfff0000000000000,0x7ff8000000000000,0x7ff8000000000001,0x3ff0000000000000]
@@ -109,9 +113,19 @@ def run(spec_path):
                 data.reverse();groups=[];offset=0
                 for size in sizes:groups.append(data[offset:offset+size]);offset+=size
                 return {'return_bits':bool(number) if ret=='bool' else number,'region_bytes':groups}
+        const_syms=[];const_eval_vals=[]
+        if getattr(engine,'_const_table_decls',None):
+            from cvc5 import Kind as _K
+            for tbl_sym, cbytes in engine._const_table_decls:
+                etbl=engine.s.mkConstArray(tbl_sym.getSort(),engine.s.mkBitVector(8,0))
+                for j,bv_val in enumerate(cbytes):
+                    etbl=engine.s.mkTerm(_K.STORE,etbl,engine.s.mkBitVector(64,j),engine.s.mkBitVector(8,bv_val))
+                const_syms.append(tbl_sym);const_eval_vals.append(etbl)
         for vector in cases:
+            check_native_strings(vector,sizes,byte_constraints)
             constants=[engine.s.mkBoolean(bool(x)) if t=='bool' else engine.s.mkBitVector(TYPE_INFO[t][2],x) for x,t in zip(vector,flat)]
-            expected=[decode(int(engine.s.simplify(expr.substitute(engine.inputs,constants) if constants else expr).getBitVectorValue(10))) for expr in expressions]
+            sub_syms=list(engine.inputs)+const_syms;sub_vals=list(constants)+const_eval_vals
+            expected=[decode(int(engine.s.simplify(expr.substitute(sub_syms,sub_vals) if sub_syms else expr).getBitVectorValue(10))) for expr in expressions]
             observed=[]
             for side_idx, fn in enumerate(natives):
                 if heap_graph:
@@ -199,8 +213,10 @@ def run(spec_path):
                     diff_kind = 'memory' if observed[0]['region_bytes']!=observed[1]['region_bytes'] else 'return'
                     witness={'confirmed':True,'input_bits':vector,'initial_region_bytes':init_regions,'initial_typed_regions':init_typed,'scalar_input_bits':vector[total:],'c_observation':observed[0],'rust_observation':observed[1],'c_typed_regions':c_typed,'rust_typed_regions':r_typed,'difference_kind':diff_kind,'discovery_tier':proof.get('discovery_tier','smt_cvc5'),'summary':f"Memory/return divergence ({diff_kind}): initial={init_typed}, C={c_typed} (ret={observed[0]['return_bits']}), Rust={r_typed} (ret={observed[1]['return_bits']})"}
         replay_target=proof.get('query_replay_target','query.smt2')
-        replay_query(directory/replay_target,spec['timeout_ms'],proof['solver_result']);replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')
-        result.update(native_validation={'vectors':len(cases),'unique_vectors':len(set(map(tuple,cases))),'all_agree':True,'final_memory_compared':True,'canaries_intact':True},query_replay={'matches':True,'query_file':replay_target,'result':proof['solver_result'],'memory_safety':'unsat'})
+        replay_query(directory/'domain.smt2',spec['timeout_ms'],'sat')
+        replay_query(directory/replay_target,spec['timeout_ms'],proof['solver_result'])
+        replay_query(directory/'memory-safety.smt2',spec['timeout_ms'],'unsat')
+        result.update(native_validation={'vectors':len(cases),'unique_vectors':len(set(map(tuple,cases))),'all_agree':True,'final_memory_compared':True,'canaries_intact':True},query_replay={'matches':True,'query_file':replay_target,'result':proof['solver_result'],'memory_safety':'unsat','domain':'sat'})
         if proof['status']=='PROVED_SCOPED':result['status']='PROVED_SCOPED'
         elif witness:result.update(status='DIFFERENT',counterexample=witness)
         else:result['reason']='unconfirmed memory difference'

@@ -59,18 +59,18 @@ class MockOpenAITransport:
 
 class TestOpenAICompatDeepSeek(unittest.TestCase):
     def test_endpoint_joining_and_https_required(self):
-        self.assertEqual(_join_endpoint('https://desktop4025.host:3443/v1', '/models'), 'https://desktop4025.host:3443/v1/models')
-        self.assertEqual(_join_endpoint('https://desktop4025.host:3443/v1', '/v1/chat/completions'), 'https://desktop4025.host:3443/v1/chat/completions')
+        self.assertEqual(_join_endpoint('https://gateway.example.invalid:3443/v1', '/models'), 'https://gateway.example.invalid:3443/v1/models')
+        self.assertEqual(_join_endpoint('https://gateway.example.invalid:3443/v1', '/v1/chat/completions'), 'https://gateway.example.invalid:3443/v1/chat/completions')
         self.assertEqual(_join_endpoint('https://api.deepseek.com', '/chat/completions'), 'https://api.deepseek.com/chat/completions')
         with self.assertRaises(DeepSeekError):
-            Client('k', base_url='http://desktop4025.host:3443/v1')
+            Client('k', base_url='http://gateway.example.invalid:3443/v1')
 
     def test_openai_compat_discovery_usage_and_response_cache(self):
         with tempfile.TemporaryDirectory() as td:
             tr = MockOpenAITransport(OPENAI_MODELS, openai_reply('```json\n{"ok": true}\n```'))
             c = Client(
                 'secret-test-key',
-                base_url='https://desktop4025.host:3443/v1',
+                base_url='https://gateway.example.invalid:3443/v1',
                 authorized=True,
                 limits=Limits(budget_usd=1.0),
                 opener=tr,
@@ -78,8 +78,8 @@ class TestOpenAICompatDeepSeek(unittest.TestCase):
             )
             r1 = c.json([{'role': 'user', 'content': 'return json'}], model='DeepSeek-Flash')
             self.assertEqual(r1, {'ok': True})
-            self.assertEqual(tr.urls[0], 'https://desktop4025.host:3443/v1/models')
-            self.assertEqual(tr.urls[1], 'https://desktop4025.host:3443/v1/chat/completions')
+            self.assertEqual(tr.urls[0], 'https://gateway.example.invalid:3443/v1/models')
+            self.assertEqual(tr.urls[1], 'https://gateway.example.invalid:3443/v1/chat/completions')
             # Proprietary DeepSeek fields must NOT be sent on generic OpenAI-compat model metadata
             self.assertNotIn('thinking', tr.payloads[1])
             self.assertNotIn('reasoning_effort', tr.payloads[1])
@@ -113,7 +113,7 @@ class TestOpenAICompatDeepSeek(unittest.TestCase):
         tc2 = [{'id': 'call_2', 'type': 'function', 'function': {'name': 'get_source_snippets', 'arguments': '{"language":"rust"}'}}]
         final = json.dumps({'category': 'semantic', 'explanation': 'Off-by-one return', 'next_action': 'Replace +2 with +1'})
         tr = MockOpenAITransport(OPENAI_MODELS, openai_reply(None, tool_calls=tc1), openai_reply(None, tool_calls=tc2), openai_reply(final))
-        cfg = LLMConfig(base_url='https://desktop4025.host:3443/v1', model='DeepSeek-Flash', api_key='unit-test-secret-key', source_authorized=True, budget_usd=1.0)
+        cfg = LLMConfig(base_url='https://gateway.example.invalid:3443/v1', model='DeepSeek-Flash', api_key='unit-test-secret-key', source_authorized=True, budget_usd=1.0)
         cfg._client = Client('unit-test-secret-key', base_url=cfg.base_url, authorized=True, limits=Limits(budget_usd=1.0), opener=tr)
         diag = diagnose_with_tools(
             {'status': 'DIFFERENT', 'reason': 'return mismatch', 'heldout_secret': 'DO_NOT_EXPOSE'},
@@ -137,7 +137,7 @@ class TestOpenAICompatDeepSeek(unittest.TestCase):
             ]
         })
         tr = MockOpenAITransport(OPENAI_MODELS, openai_reply(model_json))
-        cfg = LLMConfig(base_url='https://desktop4025.host:3443/v1', model='DeepSeek-Flash', api_key='unit-test-secret-key', source_authorized=True, budget_usd=1.0)
+        cfg = LLMConfig(base_url='https://gateway.example.invalid:3443/v1', model='DeepSeek-Flash', api_key='unit-test-secret-key', source_authorized=True, budget_usd=1.0)
         cfg._client = Client('unit-test-secret-key', base_url=cfg.base_url, authorized=True, limits=Limits(budget_usd=1.0), opener=tr)
         c_fn = {'name': 'f', 'file': 'a.c', 'params': [{'name': 'a', 'type': 'int8_t'}, {'name': 'b', 'type': 'int'}], 'return_type': 'int', 'body': '{ return a / b; }'}
         r_fn = {'name': 'f', 'file': 'lib.rs', 'params': [{'name': 'a', 'type': 'i8'}, {'name': 'b', 'type': 'i32'}], 'return_type': 'i32', 'body': '{ (a as i32) / b }'}
@@ -160,7 +160,7 @@ class TestOpenAICompatDeepSeek(unittest.TestCase):
             clients = [
                 Client(
                     'unit-test-secret-key',
-                    base_url='https://desktop4025.host:3443/v1',
+                    base_url='https://gateway.example.invalid:3443/v1',
                     authorized=True,
                     limits=Limits(budget_usd=1.0),
                     opener=MockOpenAITransport(OPENAI_MODELS, openai_reply('{"ok":true}')),

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""C-to-Rust verifier, single-file distribution (1.7.0).
+"""C-to-Rust verifier, single-file distribution (2.1.0.dev1).
 
 REQUIREMENTS: Python 3.11+ (tested with 3.12), Clang, rustc, cvc5==1.3.1.
-Install cvc5 in the Python environment used to run this file:
+For relational families, install the source package with pip install '.[families]'.
+For the basic solver only:
     python3 -m venv .venv
     .venv/bin/python -m pip install cvc5==1.3.1
     .venv/bin/python c2rust_verifier.py
@@ -78,7 +79,7 @@ import sys
 import time
 from uuid import uuid4
 
-VERSION = "1.7.0"
+VERSION = "2.1.0.dev1"
 
 # EMBEDDED_FILES_INSERTED_HERE
 
@@ -303,6 +304,7 @@ def save_report(out, report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--buffer-max-length", type=int, choices=range(0,9), default=3)
     parser.add_argument("--check-env", action="store_true")

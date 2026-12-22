@@ -50,10 +50,14 @@ def rust_enums(root):
         text=file.read_text();masked=_mask_trivia(text)
         for m in re.finditer(r'\benum\s+([A-Za-z_]\w*)\s*\{',masked):
             close=_match_brace(text,m.end()-1);variants=[];value=-1
-            for part in split_top_level(masked[m.end():close]):
-                f=re.fullmatch(r'\s*([A-Za-z_]\w*)(?:\s*=\s*(-?(?:0x[0-9A-Fa-f]+|\d+)))?\s*',part)
-                if not f:break
-                value=int(f[2],0) if f[2] else value+1;variants.append({'name':f[1],'value':value})
+            # Only fieldless variants. A shift is a discriminant expression,
+            # never a generic type argument. No eval or cfg-dependent variants.
+            parts=masked[m.end():close].strip().removesuffix(',').split(',')
+            for part in parts:
+                f=re.fullmatch(r'\s*(?:#\s*\[\s*default\s*\]\s*)?([A-Za-z_]\w*)(?:\s*=\s*(-?(?:0x[0-9A-Fa-f]+|\d+))(?:\s*<<\s*(\d+))?)?\s*',part)
+                if not f or (f[3] and int(f[3])>=64):break
+                value=(int(f[2],0)<<int(f[3] or 0)) if f[2] else value+1
+                variants.append({'name':f[1],'value':value})
             else:
                 if variants and len(variants)<=64:found.setdefault(m[1],[]).append(variants)
     return {name:values[0] for name,values in found.items() if len(values)==1}
@@ -236,5 +240,17 @@ def validate_sources(c,r,croot,rroot,c_flags=None):
             if failures:raise ValueError('finite source re-extraction build failed: '+str(failures[0]))
         if len(fresh)!=1 or any(fresh[0].get(k)!=fn.get(k) for k in fields):
             raise ValueError('finite interface body/signature inventory is stale or fabricated')
+        if fn is r:
+            # The generated bridge invokes a symbol, not a lexical line number.
+            # Resolve attributes against the extracted inventory before trusting
+            # the span, including cfg on an enclosing module or impl.
+            attrs = fresh[0].get('attributes') or []
+            if attrs != (fn.get('attributes') or []):
+                raise ValueError('Rust attribute inventory is stale or fabricated')
+            if any(re.search(r'\bcfg(?:_attr)?\b', attr) for attr in attrs):
+                raise ValueError('conditional Rust definition needs compiler-resolved identity')
+            if sum(x.file == fn['file'] and x.qualified_name == fn['qualified_name']
+                   for x in items) != 1:
+                raise ValueError('ambiguous Rust definition in selected module')
         if fn is c and fresh[0].get('enum_types')!=c.get('enum_types'):
             raise ValueError('finite interface enum inventory is incomplete or stale')

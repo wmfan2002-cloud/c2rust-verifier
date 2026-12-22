@@ -70,14 +70,14 @@ def c_shape(fn, advanced_memory=True):
         return True
 
 
-def associated_scope(source, fn):
+def associated_scope(source, fn, *, method_location=False):
     """Locate an exact nongeneric file-level inherent impl for a static function.
 
     Returned offsets are source character offsets, used to insert a bridge after
     the impl rather than inside it. Traits, generics and receivers are refused.
     """
     from .extract import _mask_trivia, _match_brace
-    if fn.get('scope_kinds') != ['impl'] or fn.get('receiver') or fn.get('is_method'):
+    if fn.get('scope_kinds') != ['impl'] or (not method_location and (fn.get('receiver') or fn.get('is_method'))):
         raise ValueError('only receiver-free functions in a file-level inherent impl are supported')
     parts = fn.get('qualified_name', '').split('::')
     if len(parts) != 2 or parts[1] != fn.get('name') or not all(IDENTIFIER.fullmatch(p) for p in parts):

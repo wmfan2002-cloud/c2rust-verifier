@@ -11,7 +11,7 @@ except ImportError:
 
 class Layout:
     def __init__(self,ir):
-        self.names={m[1]:m[2] for m in re.finditer(r'^(%[-\w.$]+) = type (.+)$',ir,re.M)}
+        self.names={m[1]:m[2] for m in re.finditer(r'^(%(?:"[^"]+"|[-\w.$]+)) = type (.+)$',ir,re.M)}
         m=re.search(r'^target datalayout = "([^"]+)"',ir,re.M)
         self.layout=m[1] if m else None
         # LLVM LangRef defaults; module entries override these.
@@ -47,8 +47,11 @@ class Layout:
             if not 1<=count<=4096:raise Unsupported('array layout extent')
             return {'kind':'array','size':count*element['size'],'align':element['align'],'count':count,'element':element,'type':ty}
         if ty.startswith('{') and ty.endswith('}'):
+            inner = ty[1:-1].strip()
+            if not inner:
+                return {'kind':'struct','size':0,'align':1,'fields':[],'type':ty}
             fields=[];offset=0;alignment=self.struct_align
-            for part in split_args(ty[1:-1]):
+            for part in split_args(inner):
                 field=self.describe(part,seen);a=field['align'];offset=(offset+a-1)//a*a;fields.append((offset,field));offset+=field['size'];alignment=max(alignment,a)
             return {'kind':'struct','size':(offset+alignment-1)//alignment*alignment,'align':alignment,'fields':fields,'type':ty}
         raise Unsupported('unsupported aggregate layout: '+ty)

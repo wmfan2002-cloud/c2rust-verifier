@@ -306,7 +306,7 @@ def _run_cargo_test(rust_dir: Path) -> tuple[bool, str]:
 def main() -> None:
     OUT_DATASETS.mkdir(parents=True, exist_ok=True)
     cfg = config_from_env(
-        base_url=os.environ.get("DEEPSEEK_BASE_URL", "https://desktop4025.host:3443/v1"),
+        base_url=os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
         model=os.environ.get("DEEPSEEK_MODEL", "DeepSeek-Flash"),
         source_authorized=True,
         budget_usd=5.0,
