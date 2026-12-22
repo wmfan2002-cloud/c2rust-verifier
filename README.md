@@ -4,6 +4,10 @@
 
 The verifier matches C functions to Rust candidates in a Cargo crate, infers observation contracts, and checks supported behavior with SMT solvers. A match is a hypothesis. Each successful result applies to the recorded inputs, observable effects, bounds, and build configuration.
 
+## Verification architecture
+
+[![C and Rust candidates share a relational contract. Proof checks yield scoped equivalence, a counterexample or an unresolved result.](docs/architecture-v2.1.svg)](docs/architecture-v2.1.svg)
+
 ## Run the included example
 
 Use Python 3.11 or newer, Clang, Rust and Cargo. Run these commands from the repository root. Only run builds for source trees you trust. No model API key is needed.

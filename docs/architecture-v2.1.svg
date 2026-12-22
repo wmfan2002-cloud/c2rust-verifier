@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="992" viewBox="0 0 1200 992" role="img" aria-labelledby="title desc">
+<title id="title">C2Rust Verifier v2.1 — Shared semantic models</title>
+<desc id="desc">Match C and Rust functions, infer a shared contract and check proof obligations. Success establishes scoped equivalence. Review counterexamples separately from unknown results. Optionally refine the model or repair the translation and verify again.</desc>
+<defs>
+ <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L10 6 1 11" fill="none" stroke="#9db4c8" stroke-width="1.8"/></marker>
+ <style>
+ text{font-family:Arial,Helvetica,sans-serif;text-anchor:middle;fill:#c3d4e5;font-size:22px}
+ .title{font-size:38px;text-anchor:start;font-weight:700;fill:#f3f7fc}
+ .head{font-size:27px;font-weight:700;fill:#a2d5ff}
+ .label{font-size:18px;font-weight:700;letter-spacing:2px;fill:#8ebfe8}
+ .box{fill:#082e50;stroke:#29577b;stroke-width:2}
+ .edge{fill:none;stroke:#9db4c8;stroke-width:2.5;marker-end:url(#arrow)}
+ .tag{font-size:21px;font-weight:700;fill:#b4dfff}
+ </style>
+</defs>
+<rect width="1200" height="992" fill="#111820" rx="22"/>
+<text class="title" x="48" y="65">Shared semantic models</text>
+<text class="label" x="988" y="59">C2RUST VERIFIER  /  v2.1</text>
+<path d="M48 96H1152" stroke="#344454" stroke-width="2"/>
+<g class="edge">
+ <path d="M205 232V249Q205 262 218 262H290V292"/>
+ <path d="M555 232V249Q555 262 542 262H470V292"/>
+ <path d="M380 394V437"/>
+ <path d="M380 540V583"/>
+ <path d="M380 686V728"/>
+ <path d="M380 806V858"/>
+ <path d="M681 768H945Q960 768 960 753V696"/>
+ <path d="M960 440V400"/>
+ <path d="M793 342H694" stroke-dasharray="7 6"/>
+</g>
+<rect class="box" x="48" y="132" width="314" height="100" rx="22"/>
+<text class="head" x="205" y="174">Original C</text>
+<text x="205" y="207">Functions and pointers</text>
+<rect class="box" x="398" y="132" width="314" height="100" rx="22"/>
+<text class="head" x="555" y="174">Translated Rust</text>
+<text x="555" y="207">Crate and dependencies</text>
+<rect class="box" x="78" y="298" width="604" height="96" rx="22"/>
+<text class="head" x="380" y="338">Identify candidate functions</text>
+<text x="380" y="371">Rank signatures, operations and callers</text>
+<rect x="48" y="444" width="664" height="96" rx="22" fill="#0c3e68" stroke="#569fd3" stroke-width="2"/>
+<text class="head" x="380" y="484">Infer a shared relational contract</text>
+<text x="380" y="517">Relate inputs, returns and observable memory changes</text>
+<rect class="box" x="78" y="590" width="604" height="96" rx="22"/>
+<text class="head" x="380" y="630">Check proof obligations</text>
+<text x="380" y="663">Use SMT solving and supported induction rules</text>
+<rect x="80" y="735" width="600" height="71" rx="20" fill="#071d2e" stroke="#5794bd" stroke-dasharray="6 6" stroke-width="2"/>
+<text class="head" x="380" y="780">Are all obligations discharged?</text>
+<rect x="398" y="816" width="72" height="36" rx="18" fill="#091e2b" stroke="#326485"/>
+<text class="tag" x="434" y="841">Yes</text>
+<rect x="166" y="865" width="428" height="86" rx="22" fill="#093934" stroke="#32857d" stroke-width="2"/>
+<text class="head" x="380" y="902" style="fill:#92edda">Scoped equivalence</text>
+<text x="380" y="932">Under the recorded contract</text>
+<rect x="748" y="750" width="68" height="36" rx="18" fill="#091e2b" stroke="#326485"/>
+<text class="tag" x="782" y="775">No</text>
+<rect x="772" y="440" width="378" height="247" rx="22" fill="#10263a" stroke="#355c7a" stroke-width="2"/>
+<text class="label" x="961" y="479" style="fill:#ffc48c">DIFFERENT</text>
+<text x="961" y="516">Replay the counterexample</text>
+<text x="961" y="544">and check the pairing</text>
+<path d="M801 565H1121" stroke="#355c7a" stroke-width="2"/>
+<text class="label" x="961" y="598" style="fill:#ffda91">UNKNOWN</text>
+<text x="961" y="634">Inspect unsupported behavior,</text>
+<text x="961" y="662">build errors or solver limits</text>
+<rect class="box" x="793" y="286" width="334" height="104" rx="22"/>
+<text class="head" x="960" y="329">Optional retry</text>
+<text x="960" y="363">Refine the model or fix Rust</text>
+<text class="label" x="960" y="186">FEEDBACK LOOP</text>
+<text x="960" y="221">Recheck every change</text>
+<text x="960" y="250">before accepting a proof</text>
+<path d="M772 865H1150" stroke="#344454" stroke-width="2"/>
+<text x="961" y="906">A function proof alone cannot</text>
+<text x="961" y="936">establish crate equivalence.</text>
+</svg>
